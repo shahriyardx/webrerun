@@ -144,11 +144,15 @@ func (w *Writer) accept(msg jetstream.Msg, now time.Time) {
 	s := w.sessions[key]
 	if s != nil && s.seen && seq <= s.seq {
 		// Duplicates wait for the same durable write as the original batch.
-		if len(w.pending) > 0 {
-			w.pending = append(w.pending, pending{msg: msg, part: s.part})
-		} else {
-			_ = msg.Ack()
+		for i := len(w.pending) - 1; i >= 0; i-- {
+			original := w.pending[i]
+			if original.msg.Subject() == msg.Subject() && original.msg.Headers().Get("Wr-Project") == project &&
+				original.msg.Headers().Get("Wr-Seq") == h.Get("Wr-Seq") {
+				w.pending = append(w.pending, pending{msg: msg, part: original.part})
+				return
+			}
 		}
+		_ = msg.Ack()
 		return
 	}
 	meta, err := metadata(d[:n])

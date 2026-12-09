@@ -112,7 +112,7 @@ func (h handler) post(w http.ResponseWriter, r *http.Request) {
 	start, startErr := strconv.ParseInt(q.Get("t"), 10, 64)
 	now := time.Now()
 	if !model.SessionID.MatchString(sid) || seqErr != nil || lenErr != nil || metaLen < 2 || metaLen > model.MaxBatch-2 ||
-		startErr != nil || start > now.UnixMilli() || start < now.Add(-h.store.Settings().Retention()).UnixMilli() {
+		startErr != nil || start > now.Add(model.MaxClockSkew).UnixMilli() || start < now.Add(-h.store.Settings().Retention()).UnixMilli() {
 		httpx.Error(w, 400, "invalid batch parameters")
 		return
 	}

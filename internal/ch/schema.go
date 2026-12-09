@@ -49,9 +49,13 @@ func (c *Client) Migrate(ctx context.Context, days int) error {
 	for _, t := range schema {
 		sql := fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (project_id String, session_id String, %s)
 		ENGINE = %s PARTITION BY toDate(%s) ORDER BY (%s)
-		TTL toDateTime(%s) + toIntervalDay({days:UInt16}) SETTINGS ttl_only_drop_parts = 1`, t.name, t.columns, t.engine, t.clock, t.order, t.clock)
+		TTL toDateTime(%s) + toIntervalDay({days:UInt16}) SETTINGS ttl_only_drop_parts = 1, non_replicated_deduplication_window = 1000`, t.name, t.columns, t.engine, t.clock, t.order, t.clock)
 		if err := c.Exec(ctx, sql, p); err != nil {
 			return fmt.Errorf("create %s: %w", t.name, err)
+		}
+		// Tables made by older versions lack the window that insert tokens need.
+		if err := c.Exec(ctx, "ALTER TABLE "+t.name+" MODIFY SETTING non_replicated_deduplication_window = 1000", nil); err != nil {
+			return fmt.Errorf("dedupe window %s: %w", t.name, err)
 		}
 	}
 	// Install the membership columns on databases created before user erasure

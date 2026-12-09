@@ -145,9 +145,21 @@
     return read("localStorage", "wr_lock:" + id);
   }
 
+  // A tab whose timers were throttled can lose its session to another tab. Once lost, it stays lost:
+  // the next activity starts a new session.
   function ownLock() {
+    if (state.lost) return false;
     const lock = readLock(state.id);
-    return !lock || lock.owner === owner || Date.now() - lock.at > 6000;
+    // A released lock only means loss when another tab has moved the session on.
+    if (lock ? lock.owner !== owner : read("localStorage", "wr_s:" + state.id)?.next > state.next) state.lost = true;
+    return !state.lost;
+  }
+
+  // Batch numbers are reserved in storage, so a tab that lost its session never reuses one.
+  function syncNext(session) {
+    const saved = read("localStorage", "wr_s:" + session.id);
+    if (Number.isSafeInteger(saved?.next) && saved.next > session.next) session.next = saved.next;
+    return saved;
   }
 
   function refreshLock() {
@@ -160,6 +172,7 @@
 
   function saveSession() {
     if (!state || !ownLock()) return;
+    syncNext(state);
     write("localStorage", "wr_s:" + state.id, state);
     lastSaved = Date.now();
   }
@@ -244,8 +257,7 @@
     const now = Date.now();
     if (!active() || !ownLock()) {
       // Queue the old batch before changing the session the rrweb callback sees.
-      if (ownLock()) flush(false);
-      else captured = emptyBatch();
+      flush(false);
       stopRecording?.();
       stopRecording = undefined;
       releaseLock();
@@ -540,6 +552,7 @@
   let encoding = Promise.resolve();
   function flush(hidden) {
     if (!state) return;
+    if (hidden) beaconQueue();
     if (state.sample && (captured.events.length || captured.logs.length || captured.network.length ||
         captured.pages.length || captured.dirty)) {
       const batch = captured;
@@ -550,10 +563,13 @@
         logs: batch.logs, network: batch.network, pages: batch.pages,
       };
       captured = emptyBatch();
+      const lost = !ownLock();
+      const saved = syncNext(session);
       const sequence = session.next;
-      // Reserve sequence numbers before compression so a reload cannot reuse them.
+      // Reserve sequence numbers before compression so a reload or another tab cannot reuse them.
       session.next += Math.max(1, batch.events.length + meta.logs.length + meta.network.length + meta.pages.length);
-      saveSession();
+      if (!lost) saveSession();
+      else if (saved) write("localStorage", "wr_s:" + session.id, { ...saved, next: session.next });
       encoding = encoding.then(async () => {
         await encode(meta, batch.events, session, sequence);
       }).catch(() => {});
@@ -561,16 +577,20 @@
     encoding.then(() => deliver(hidden));
   }
 
+  // Beacons go in order and stop at the first that cannot go, because the writer skips a batch
+  // number below one it already stored. The batch in flight is sent again: its plain fetch dies with
+  // the page, and ingest drops a repeated batch number.
+  function beaconQueue() {
+    while (queue.length && queue[0].body.size < 60_000 && nativeBeacon?.(queue[0].url, queue[0].body)) queue.shift();
+  }
+
   async function deliver(hidden) {
+    if (hidden) beaconQueue();
     if (sending) return;
     sending = true;
     try {
       while (queue.length) {
         const next = queue[0];
-        if (hidden && next.body.size < 60_000 && nativeBeacon?.(next.url, next.body)) {
-          if (queue[0] === next) queue.shift();
-          continue;
-        }
         try {
           const res = await nativeFetch(next.url, {
             method: "POST", body: next.body, credentials: "omit",

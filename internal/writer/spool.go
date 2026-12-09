@@ -157,6 +157,19 @@ func (w *Writer) recover() error {
 			s.last = info.ModTime()
 		}
 	}
+	if w.shared != nil {
+		// Record what is already on disk before consuming, so a redelivered batch
+		// does not store its screen data twice, even after this session expires
+		// here or its partition moves to another writer.
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		for key, s := range w.sessions {
+			p := kv.RecordingProgress{Started: s.start.UnixMilli(), Bytes: s.bytes, Screen: s.recoveredSeq, Fresh: true}
+			if err := w.shared.SaveProgress(ctx, strings.Replace(key, "/", ".", 1), p); err != nil {
+				slog.Warn("save recovered recording progress", "session", key, "error", err)
+			}
+		}
+	}
 	return nil
 }
 

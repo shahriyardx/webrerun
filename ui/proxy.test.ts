@@ -28,3 +28,11 @@ test("the public login proxy limits password submissions for a trusted client IP
     vi.unstubAllEnvs();
   }
 });
+
+test("without a trusted proxy the login limit applies per flow, so one flow cannot lock out another", async () => {
+  const login = (flow: string) => proxy(new NextRequest("http://localhost:3000/.ory/self-service/login?flow=" + flow, { method: "POST" }));
+  for (let i = 0; i < 13; i++) {
+    expect((await login("attacker")).status).toBe(i < 12 ? 200 : 429);
+  }
+  expect((await login("admin")).status).toBe(200);
+});

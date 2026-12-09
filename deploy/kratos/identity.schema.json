@@ -12,7 +12,9 @@
           "ory.sh/kratos": {
             "credentials": {
               "password": { "identifier": true },
-              "webauthn": { "identifier": true }
+              "webauthn": { "identifier": true },
+              "passkey": { "display_name": true },
+              "totp": { "account_name": true }
             },
             "recovery": { "via": "email" },
             "verification": { "via": "email" }

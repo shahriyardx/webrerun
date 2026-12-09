@@ -55,7 +55,7 @@ func TestIngestRejects(t *testing.T) {
 		{"no origin", p.Key, sid, "", now, b, 403},
 		{"sid", p.Key, "x", p.Origins[0], now, b, 400},
 		{"gzip", p.Key, sid, p.Origins[0], now, make([]byte, len(b)), 400},
-		{"future", p.Key, sid, p.Origins[0], now + 60000, b, 400},
+		{"future", p.Key, sid, p.Origins[0], time.Now().Add(model.MaxClockSkew + time.Minute).UnixMilli(), b, 400},
 		{"large", p.Key, sid, p.Origins[0], now, append(bytes.Clone(b), make([]byte, model.MaxBatch)...), 413},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -123,5 +123,15 @@ func TestSameOriginConfig(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != 200 {
 		t.Fatalf("same-origin config %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestFastBrowserClockAccepted(t *testing.T) {
+	_, p, h := fixture(t)
+	m := testutil.Gzip("{}")
+	b := append(bytes.Clone(m), testutil.Gzip("[]")...)
+	// A visitor clock a minute fast must not lose the first batch (the full snapshot).
+	if r := post(h, p.Key, sid, p.Origins[0], 0, time.Now().Add(time.Minute).UnixMilli(), len(m), b); r.Code != 202 {
+		t.Fatalf("%d: %s", r.Code, r.Body.String())
 	}
 }

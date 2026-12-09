@@ -63,10 +63,19 @@ func (l *Limiter) Allow(ip string) bool {
 		}
 		l.nextSweep = now.Add(time.Minute)
 	}
+	// One IPv6 user usually owns a whole /64, so count the /64 as one client.
+	if addr, err := netip.ParseAddr(ip); err == nil && addr.Is6() && !addr.Is4In6() {
+		ip = netip.PrefixFrom(addr, 64).Masked().String()
+	}
 	entry, ok := l.ips[ip]
 	if !ok {
 		if len(l.ips) >= 200000 {
-			return false
+			// Full: forget a random client instead of refusing every new visitor.
+			// ponytail: random eviction; an LRU list if attackers can exploit it.
+			for k := range l.ips {
+				delete(l.ips, k)
+				break
+			}
 		}
 		entry.limiter = rate.NewLimiter(l.limit, 100)
 	}

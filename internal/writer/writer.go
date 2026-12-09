@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -39,6 +41,8 @@ type Writer struct {
 	pending  []pending
 	rows     map[string][]any
 	rowCount int
+	rowBytes int
+	chunks   map[string]chunk // in-flight ClickHouse insert per table, kept for exact retries
 	uploadMu sync.Mutex
 	indexMu  sync.Mutex
 }
@@ -65,7 +69,7 @@ func New(dir string, blobs blob.Store, index Index, settings func() kv.Settings,
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
-	w := &Writer{shared: shared, dir: dir, blobs: blobs, index: index, settings: settings, parts: map[string]*Part{}, sessions: map[string]*session{}, rows: map[string][]any{}}
+	w := &Writer{shared: shared, dir: dir, blobs: blobs, index: index, settings: settings, parts: map[string]*Part{}, sessions: map[string]*session{}, rows: map[string][]any{}, chunks: map[string]chunk{}}
 	return w, w.recover()
 }
 
@@ -139,7 +143,7 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 	n, ne := strconv.Atoi(h.Get("Wr-Meta-Len"))
 	settings := w.settings()
 	if !model.SessionID.MatchString(sid) || !model.ProjectID.MatchString(project) || se != nil || te != nil || ne != nil ||
-		start < now.Add(-settings.Retention()).UnixMilli() || start > now.UnixMilli() ||
+		start < now.Add(-settings.Retention()).UnixMilli() || start > now.Add(model.MaxClockSkew).UnixMilli() ||
 		len(d) > model.MaxBatch || n < 2 || n > len(d)-2 || !model.GzipMagic(d[n:]) {
 		_ = msg.Term()
 		return
@@ -147,12 +151,27 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	key := project + "/" + sid
+	s := w.sessions[key]
+	started := time.UnixMilli(start)
+	if s == nil {
+		s = &session{start: started, last: now}
+		w.sessions[key] = s
+	}
+	// retry NAKs this batch and holds back every later batch of the session, so a
+	// later batch cannot advance the sequence and make this one look like a duplicate.
+	retry := func() {
+		if !s.blockedSet || seq < s.blocked {
+			s.blocked, s.blockedSet = seq, true
+		}
+		s.last = now
+		_ = msg.NakWithDelay(2 * time.Second)
+	}
 	if w.shared != nil {
 		call, cancel := context.WithTimeout(ctx, time.Second)
 		deleted, err := w.shared.Deleted(call, project, sid)
 		cancel()
 		if err != nil {
-			_ = msg.NakWithDelay(2 * time.Second)
+			retry()
 			return
 		}
 		if deleted {
@@ -160,24 +179,24 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 			return
 		}
 	}
-	s := w.sessions[key]
-	started := time.UnixMilli(start)
-	if s == nil {
-		s = &session{start: started, last: now}
-		w.sessions[key] = s
-	}
 	if !s.progressLoaded && w.shared != nil {
 		call, cancel := context.WithTimeout(ctx, time.Second)
 		progress, found, err := w.shared.Progress(call, project, sid)
 		cancel()
 		if err != nil {
-			_ = msg.NakWithDelay(2 * time.Second)
+			retry()
 			return
 		}
 		if found {
 			s.start = time.UnixMilli(progress.Started)
 			s.bytes = max(s.bytes, progress.Bytes)
-			s.seq, s.seen = progress.Seq, true
+			if !progress.Fresh {
+				s.seq, s.seen = progress.Seq, true
+			}
+			// Screen data up to progress.Screen is already in a spool part on some node.
+			if progress.Screen > s.recoveredSeq {
+				s.recovered, s.recoveredSeq = true, progress.Screen
+			}
 		}
 		s.progressLoaded = true
 	}
@@ -199,7 +218,7 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 		return
 	}
 	meta, err := metadata(d[:n])
-	if err != nil {
+	if err != nil || len(meta.Logs)+len(meta.Network)+len(meta.Pages) > model.MaxBatchRows {
 		_ = msg.Term()
 		return
 	}
@@ -217,16 +236,25 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 	}
 	stored := int64(0)
 	events := d[n:]
-	if w.rowCount+len(meta.Logs)+len(meta.Network)+len(meta.Pages)+1 > 1_000_000 {
-		if !s.blockedSet || seq < s.blocked {
-			s.blocked, s.blockedSet = seq, true
+	rows := makeRows(meta, project, sid, started, now, h.Get("Wr-UA"), 0)
+	size := 0
+	for _, group := range rows {
+		for _, r := range group {
+			size += rowSize(r)
 		}
-		s.last = now
-		_ = msg.NakWithDelay(2 * time.Second)
+	}
+	if w.rowCount+len(meta.Logs)+len(meta.Network)+len(meta.Pages)+1 > maxBufferedRows || w.rowBytes+size > maxBufferedBytes {
+		retry()
 		return
 	}
 	screenOnDisk := s.recovered && seq <= s.recoveredSeq
-	if !screenOnDisk && s.bytes+int64(len(events)) <= int64(settings.SessionMB)<<20 {
+	capBytes := int64(settings.SessionMB) << 20
+	if !screenOnDisk && s.bytes+int64(len(events)) > capBytes {
+		// Once one batch is over the cap, store no more screen data for this session.
+		// Storing a later, smaller batch would leave a hole that breaks the replay.
+		s.bytes = capBytes
+	}
+	if !screenOnDisk && s.bytes+int64(len(events)) <= capBytes {
 		if s.part != nil && (now.Sub(time.UnixMilli(s.part.Start)) >= time.Duration(settings.PartMinutes)*time.Minute ||
 			s.part.Size+int64(len(events)) > int64(settings.PartMB)<<20) {
 			w.rotate(s)
@@ -258,10 +286,11 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 	if screenOnDisk {
 		indexedBytes = int64(len(events))
 	}
-	rows := makeRows(meta, project, sid, started, now, h.Get("Wr-UA"), indexedBytes)
+	rows["sessions"][0] = withBytes(rows["sessions"][0], indexedBytes)
 	for _, group := range rows {
 		w.rowCount += len(group)
 	}
+	w.rowBytes += size
 	var part *Part
 	if stored > 0 {
 		part = s.part
@@ -344,17 +373,27 @@ func (w *Writer) flush(ctx context.Context, now time.Time) {
 	for _, table := range []string{"logs", "network", "pageviews", "sessions"} {
 		group := w.rows[table]
 		for len(group) > 0 {
-			n := min(len(group), 2000)
-			call, cancel := context.WithTimeout(ctx, 5*time.Second)
-			err := w.index.Insert(call, table, group[:n])
+			// A timed-out insert may have been committed. Retry the same rows with the
+			// same token, so ClickHouse drops the second copy.
+			c, ok := w.chunks[table]
+			if !ok {
+				c = chunk{n: min(len(group), 2000), token: randomToken()}
+				w.chunks[table] = c
+			}
+			call, cancel := context.WithTimeout(ch.WithDedupToken(ctx, c.token), 5*time.Second)
+			err := w.index.Insert(call, table, group[:c.n])
 			cancel()
 			if err != nil {
 				slog.Warn("index recording batch", "table", table, "error", err)
 				break
 			}
-			w.rowCount -= n
-			clear(group[:n])
-			group = group[n:]
+			delete(w.chunks, table)
+			w.rowCount -= c.n
+			for _, r := range group[:c.n] {
+				w.rowBytes -= rowSize(r)
+			}
+			clear(group[:c.n])
+			group = group[c.n:]
 		}
 		if len(group) == 0 {
 			delete(w.rows, table)
@@ -376,7 +415,7 @@ func makeRows(m model.Meta, project, sid string, start, now time.Time, ua string
 	case device.Mobile:
 		kind = "mobile"
 	}
-	row := ch.Session{Key: key, Start: ch.Date(start), LastSeen: ch.Date(now), UserID: m.User.ID, Name: m.User.Name, Email: m.User.Email,
+	row := ch.Session{Key: key, Start: ch.Date(start), LastSeen: ch.Date(now), UserID: cut(m.User.ID, 256), Name: cut(m.User.Name, 256), Email: cut(m.User.Email, 256),
 		Browser: device.Name, OS: device.OS, Device: kind, Width: m.Width, Height: m.Height, Pages: uint64(len(m.Pages)), Bytes: uint64(bytes), URLs: []string{}}
 	if row.UserID != "" {
 		row.IDs = []string{row.UserID}
@@ -395,26 +434,80 @@ func makeRows(m model.Meta, project, sid string, start, now time.Time, ua string
 		if log.Level == "error" {
 			row.Errors++
 		}
-		rows["logs"] = append(rows["logs"], ch.Log{Key: key, TS: clock(log.TS), Level: log.Level, Message: log.Message})
+		rows["logs"] = append(rows["logs"], ch.Log{Key: key, TS: clock(log.TS), Level: log.Level, Message: cut(log.Message, maxMessage)})
 	}
 	for _, req := range m.Network {
 		if req.Status == 0 || req.Status >= 400 {
 			row.Failed++
 		}
-		rows["network"] = append(rows["network"], ch.Network{Key: key, TS: clock(req.TS), Method: req.Method, URL: req.URL, Status: req.Status,
-			Duration: req.Duration, Size: req.Size, Error: req.Error, RequestBody: req.RequestBody, ResponseBody: req.ResponseBody})
+		rows["network"] = append(rows["network"], ch.Network{Key: key, TS: clock(req.TS), Method: cut(req.Method, 16), URL: cut(req.URL, maxURL), Status: req.Status,
+			Duration: req.Duration, Size: req.Size, Error: cut(req.Error, maxMessage), RequestBody: cut(req.RequestBody, maxBody), ResponseBody: cut(req.ResponseBody, maxBody)})
 	}
 	seen := map[string]bool{}
 	for _, page := range m.Pages {
 		if page.URL != "" && !seen[page.URL] {
-			row.URLs = append(row.URLs, page.URL)
+			row.URLs = append(row.URLs, cut(page.URL, maxURL))
 			seen[page.URL] = true
 		}
-		rows["pageviews"] = append(rows["pageviews"], ch.Page{Key: key, TS: clock(page.TS), URL: page.URL, Title: page.Title})
+		rows["pageviews"] = append(rows["pageviews"], ch.Page{Key: key, TS: clock(page.TS), URL: cut(page.URL, maxURL), Title: cut(page.Title, maxMessage)})
 	}
 	if m.URL != "" && !seen[m.URL] {
-		row.URLs = append(row.URLs, m.URL)
+		row.URLs = append(row.URLs, cut(m.URL, maxURL))
 	}
 	rows["sessions"] = []any{row}
 	return rows
+}
+
+// Limits on text the server stores. The recorder already cuts to these sizes; the
+// server cuts again because anyone with the public key can send a batch.
+const (
+	maxMessage       = 2_000
+	maxURL           = 2_000
+	maxBody          = 10_000
+	maxBufferedRows  = 1_000_000
+	maxBufferedBytes = 256 << 20 // ClickHouse retry buffer limit while ClickHouse is down
+)
+
+type chunk struct {
+	n     int
+	token string
+}
+
+func randomToken() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// cut shortens s to at most n bytes without splitting a UTF-8 character.
+func cut(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return strings.ToValidUTF8(s[:n], "")
+}
+
+func withBytes(r any, b int64) any {
+	row := r.(ch.Session)
+	row.Bytes = uint64(b)
+	return row
+}
+
+// rowSize estimates the memory a buffered row holds.
+func rowSize(r any) int {
+	switch v := r.(type) {
+	case ch.Log:
+		return 128 + len(v.Message)
+	case ch.Network:
+		return 128 + len(v.URL) + len(v.Error) + len(v.RequestBody) + len(v.ResponseBody)
+	case ch.Page:
+		return 128 + len(v.URL) + len(v.Title)
+	case ch.Session:
+		n := 512 + len(v.UserID) + len(v.Name) + len(v.Email)
+		for _, u := range v.URLs {
+			n += len(u)
+		}
+		return n
+	}
+	return 512
 }

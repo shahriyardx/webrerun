@@ -5,7 +5,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { appOrigin, sessionCookie } from "./lib/auth";
 
 const loginLimit = new RateLimiterMemory({ points: 12, duration: 60 });
-const localLoginLimit = new RateLimiterMemory({ points: 60, duration: 60 });
+// Without a trusted client IP, flows are limited one by one. The ceiling only stops guessing spread over
+// many fresh flows; one client at 1 request per second cannot reach it.
+const allFlowsLimit = new RateLimiterMemory({ points: 600, duration: 60 });
 
 const publicPages = new Set(["/", "/login", "/setup", "/recovery", "/verification", "/error", "/service-unavailable"]);
 const oryPath = /^\/(?:self-service\/(?:login|logout|settings|recovery|verification|errors)(?:\/|$)|sessions\/whoami$|\.well-known\/ory\/)/;
@@ -63,7 +65,8 @@ async function proxyOry(request: NextRequest) {
   const client = process.env.WR_TRUST_PROXY === "true" && isIP(lastForwarded) ? lastForwarded : "";
   if (path === "/self-service/login" && request.method === "POST") {
     try {
-      await (client ? loginLimit.consume(client) : localLoginLimit.consume("direct"));
+      await loginLimit.consume(client || "flow:" + (request.nextUrl.searchParams.get("flow") ?? ""));
+      if (!client) await allFlowsLimit.consume("all");
     } catch {
       return NextResponse.json({ error: { message: "Too many sign-in attempts. Try again in a minute." } }, {
         status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" },

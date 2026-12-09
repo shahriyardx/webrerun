@@ -33,8 +33,10 @@ reverse proxy and set the following values in `.env`.
 | `WR_SMTP_URI` | Your SMTP connection URI for recovery and verification codes |
 | `WR_SMTP_FROM` | `replay@example.com` |
 
-Keep the proxy's host header set to the browser's host. For a trusted proxy that
-appends the client IP to `X-Forwarded-For`, set `WR_TRUST_PROXY=true`. The UI
+Keep the proxy's host header set to the browser's host. Behind an HTTPS reverse
+proxy, `WR_TRUST_PROXY=true` is required, and the proxy must append the client IP
+to `X-Forwarded-For`; without it sign-in attempts are rate limited per login flow
+rather than per client IP. The UI
 and ingest listen on host ports 3000 and 8080 by default. Override them with
 `WR_UI_PORT` and `WR_INGEST_PORT`. Allow traffic to the UI and the public ingest
 listener only. The Go API and service ports are internal to the Compose network.

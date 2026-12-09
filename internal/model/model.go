@@ -10,6 +10,14 @@ import (
 const MaxBatch = 5 << 20
 const MaxMeta = 16 << 20
 
+// MaxBatchRows caps log, network and page entries in one batch. The recorder sends a
+// batch every 10 seconds, so a bigger batch is abuse, not traffic.
+const MaxBatchRows = 50_000
+
+// MaxClockSkew is how far ahead of the server a browser's session start may be.
+// Browser clocks are often wrong; rejecting them would drop the first full snapshot.
+const MaxClockSkew = 24 * time.Hour
+
 var (
 	SessionID  = regexp.MustCompile("^[A-Za-z0-9_-]{16,64}$")
 	ProjectID  = regexp.MustCompile("^[a-f0-9]{12}$")

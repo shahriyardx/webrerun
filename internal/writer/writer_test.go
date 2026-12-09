@@ -265,3 +265,80 @@ func TestWriterEnforcesNetworkBodySetting(t *testing.T) {
 		t.Fatal("network bodies recorded while disabled")
 	}
 }
+
+func TestCapStopsAllLaterScreenData(t *testing.T) {
+	w, _, _ := testWriter(t)
+	s := kv.DefaultSettings()
+	s.SessionMB = 1
+	w.settings = func() kv.Settings { return s }
+	now := time.Now()
+	w.accept(t.Context(), batch(now, 1), now)
+	w.flush(t.Context(), now)
+	state := w.sessions[testProject+"/"+testSID]
+	size := state.part.Size
+	state.bytes = 1<<20 - 100
+	big := batch(now, 2)
+	big.data = append(big.data, make([]byte, 1000)...) // over the cap
+	w.accept(t.Context(), big, now)
+	w.accept(t.Context(), batch(now, 3), now) // small enough to fit, but must not
+	w.flush(t.Context(), now)
+	if state.part.Size != size || !big.acked {
+		t.Fatalf("screen data stored after the cap: size %d -> %d", size, state.part.Size)
+	}
+}
+
+func TestOversizedBatchTerminated(t *testing.T) {
+	w, _, _ := testWriter(t)
+	now := time.Now()
+	logs := bytes.Repeat([]byte(`{},`), 50_001)
+	meta := testutil.Gzip(`{"logs":[` + string(logs[:len(logs)-1]) + `]}`)
+	d := batch(now, 1)
+	d.hdr.Set("Wr-Meta-Len", fmt.Sprint(len(meta)))
+	d.data = append(meta, testutil.Gzip("[]")...)
+	w.accept(t.Context(), d, now)
+	if !d.terminated {
+		t.Fatal("a batch over the row limit was not dropped")
+	}
+}
+
+func TestRecoveredScreenNotStoredTwiceAfterHandoff(t *testing.T) {
+	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	store, err := blob.Open("file://" + t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	// Writer A syncs batch 7 to disk, then crashes before saving progress.
+	dir := t.TempDir()
+	a, err := New(dir, store, &index{inserted: map[string]int{}}, kv.DefaultSettings, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	a.accept(t.Context(), batch(now, 7), now)
+	a.flush(t.Context(), now)
+	a.Close()
+	// A restarts and records what is on its disk.
+	restarted, err := New(dir, store, &index{inserted: map[string]int{}}, kv.DefaultSettings, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	// The partition moved: writer B gets the redelivery of batch 7.
+	i := &index{inserted: map[string]int{}}
+	b, err := New(t.TempDir(), store, i, kv.DefaultSettings, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	again := batch(now, 7)
+	b.accept(t.Context(), again, now)
+	b.flush(t.Context(), now)
+	if !again.acked || len(b.parts) != 0 || i.inserted["logs"] != 1 {
+		t.Fatalf("redelivery stored screen data twice or lost its rows: acked=%v parts=%d %+v", again.acked, len(b.parts), i)
+	}
+}

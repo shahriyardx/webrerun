@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+
 export interface Project {
   id: string;
   key: string;
@@ -71,6 +73,8 @@ export interface Admin {
   traits: { email: string };
 }
 
+// notFound() makes pages, route handlers and server actions answer 404 for ids the API could never issue.
 export function sessionPath(project: string, session: string) {
-  return encodeURIComponent(project) + "/" + encodeURIComponent(session);
+  if (!/^[0-9a-f]{12}$/.test(project) || !/^[A-Za-z0-9_-]{16,64}$/.test(session)) notFound();
+  return project + "/" + session;
 }

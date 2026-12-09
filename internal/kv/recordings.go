@@ -33,6 +33,11 @@ type RecordingProgress struct {
 	Started int64  `json:"started"`
 	Seq     uint64 `json:"seq"`
 	Bytes   int64  `json:"bytes"`
+	// Screen is the last batch whose screen data is in a spool part on some node.
+	// A redelivered batch at or below it still writes its rows, but not its screen data.
+	Screen uint64 `json:"screen,omitempty"`
+	// Fresh means no batch has been acknowledged yet, so Seq carries no meaning.
+	Fresh bool `json:"fresh,omitempty"`
 }
 
 func (s *Store) Progress(ctx context.Context, project, sid string) (RecordingProgress, bool, error) {
@@ -65,11 +70,12 @@ func (s *Store) SaveProgress(ctx context.Context, key string, p RecordingProgres
 	if old.Started != p.Started {
 		return errors.New("session start changed while saving recording progress")
 	}
-	if old.Seq > p.Seq {
+	merged := RecordingProgress{Started: p.Started, Seq: max(p.Seq, old.Seq), Bytes: max(p.Bytes, old.Bytes),
+		Screen: max(p.Screen, old.Screen), Fresh: p.Fresh && old.Fresh}
+	if merged == old {
 		return nil
 	}
-	p.Bytes = max(p.Bytes, old.Bytes)
-	data, _ := json.Marshal(p)
+	data, _ := json.Marshal(merged)
 	_, err = s.progress.Update(ctx, key, data, entry.Revision())
 	return err
 }

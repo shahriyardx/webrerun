@@ -277,6 +277,11 @@ func (d *Data) deleteSession(ctx context.Context, s Session) error {
 	if d.isLive(s) {
 		return fault{409, "live sessions cannot be deleted"}
 	}
+	// ClickHouse can lag behind the writers, so also ask the writers. A session
+	// with parts still on a writer's disk is recording or about to upload.
+	if d.writers != nil && len(d.writers.list(ctx, s.Project, s.SID)) > 0 {
+		return fault{409, "live sessions cannot be deleted; try again in a minute"}
+	}
 	p, err := sessionParams(s.Project, s.SID)
 	if err != nil {
 		return err

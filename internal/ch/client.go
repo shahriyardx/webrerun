@@ -46,6 +46,9 @@ func (c *Client) request(ctx context.Context, sql string, params Params, data io
 	for k, v := range params {
 		query.Set("param_"+k, v)
 	}
+	if token, ok := ctx.Value(dedupKey{}).(string); ok && data != nil {
+		query.Set("insert_deduplication_token", token)
+	}
 	if data == nil {
 		data = strings.NewReader(sql)
 	} else {
@@ -132,6 +135,14 @@ func (c *Client) Insert(ctx context.Context, table string, rows []any) error {
 	defer body.Close()
 	_, err = io.Copy(io.Discard, body)
 	return err
+}
+
+type dedupKey struct{}
+
+// WithDedupToken marks the inserts made with ctx so ClickHouse drops a repeated insert
+// with the same token (tables keep a window of recent tokens).
+func WithDedupToken(ctx context.Context, token string) context.Context {
+	return context.WithValue(ctx, dedupKey{}, token)
 }
 
 func Millis(ms int64) string  { return strconv.FormatInt(ms, 10) }

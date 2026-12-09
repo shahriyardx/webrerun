@@ -40,11 +40,13 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
       await page.getByLabel("Email address").fill(adminEmail);
       await page.getByLabel("Password", { exact: true }).fill(adminPassword);
       await page.getByRole("button", { name: "Create administrator" }).click();
+      await expect(page).toHaveURL(/\/login\?flow=/);
     }
     await login(page, adminEmail, adminPassword);
     await expect(page.context().cookies()).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ name: "ory_kratos_session" })]));
   });
 
+  let replayPage = "";
   const projectName = "Browser Demo " + Date.now();
   let key = "";
   await test.step("configure a recording project", async () => {
@@ -53,7 +55,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     const projectForm = page.locator("details").filter({ has: page.getByText("New project", { exact: true }) });
     if (!(await projectForm.getByLabel("Project name").isVisible())) await projectForm.locator("summary").click();
     await projectForm.getByLabel("Project name").fill(projectName);
-    await projectForm.getByLabel("Allowed websites").fill(demo);
+    await projectForm.getByLabel("Allowed websites").fill(demo + "\nhttp://localhost:8080");
     await projectForm.getByRole("button", { name: "Create project" }).click();
     const project = page.locator("details").filter({ hasText: projectName });
     await expect(project).toBeVisible();
@@ -61,6 +63,10 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     const snippet = await project.locator("pre").first().textContent();
     key = snippet?.match(/data-key="([a-f0-9]{24})"/)?.[1] ?? "";
     expect(key).toMatch(/^[a-f0-9]{24}$/);
+    const firstParty = await page.context().newPage();
+    await firstParty.goto("http://localhost:8080/");
+    expect(await firstParty.evaluate(async (key) => (await fetch("/v1/config?k=" + key)).status, key)).toBe(200);
+    await firstParty.close();
     await page.getByLabel("Idle timeout (minutes)").fill("1");
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect.poll(() => page.getByLabel("Idle timeout (minutes)").inputValue()).toBe("1");
@@ -114,7 +120,8 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await page.getByRole("tab", { name: "Pages", exact: true }).click();
     await page.getByRole("button", { name: /#details/ }).click();
 
-    const path = new URL(page.url()).pathname.replace("/sessions/", "/replay/");
+    replayPage = new URL(page.url()).pathname;
+    const path = replayPage.replace("/sessions/", "/replay/");
     const response = await page.request.get(path);
     expect(response.ok()).toBe(true);
     const events = JSON.stringify(await response.json());
@@ -167,6 +174,14 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect.poll(() => compose("webrerun", "find /var/lib/webrerun/blobs -type f | grep /" + sid + "/ || true"), { timeout: 165_000, intervals: [1000, 3000, 5000] }).toMatch(new RegExp("/" + sid + "/"));
     expect(compose("webrerun", "find /var/lib/webrerun/spool -type f | grep " + sid + " || true")).toBe("");
     await nextPage.screenshot({ path: testInfo.outputPath("admin.png"), fullPage: true });
+  });
+  await test.step("delete an ended recording and verify the archived part is gone", async () => {
+    await nextPage.goto(replayPage);
+    await nextPage.getByRole("button", { name: "Delete session" }).click();
+    await expect(nextPage).toHaveURL(/\/sessions\?project=/);
+    expect(compose("webrerun", "find /var/lib/webrerun/blobs -type f | grep /" + sid + "/ || true")).toBe("");
+    const deleted = await nextPage.request.get(replayPage.replace("/sessions/", "/replay/"));
+    expect(deleted.status()).toBe(404);
   });
   await next.close();
 });

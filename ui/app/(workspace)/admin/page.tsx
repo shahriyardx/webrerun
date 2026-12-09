@@ -1,6 +1,6 @@
 import { Database, Film, FolderOpen } from "lucide-react";
 
-import { RecordingChart } from "@/components/application/dashboard/revenue-chart-card";
+import { RecordingChart } from "@/components/application/dashboard/recording-chart";
 import { StatCards } from "@/components/application/dashboard/stat-cards";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";

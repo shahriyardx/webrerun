@@ -50,12 +50,9 @@ export async function api<T = void>(path: string, init?: RequestInit): Promise<T
   if (res.status === 502) redirect("/service-unavailable");
   if (!res.ok) {
     let message = "The operation could not be completed.";
-    try {
-      const body: { error?: unknown } = await res.json();
-      if (typeof body.error === "string") message = body.error;
-    } catch {
-      // An upstream error response may have no JSON payload.
-    }
+    const body: { error?: unknown; code?: unknown } = await res.json().catch(() => ({}));
+    if (res.status === 403 && body?.code === "aal2_required") redirect("/login?aal=aal2");
+    if (typeof body?.error === "string") message = body.error;
     throw new ApiError(res.status, message);
   }
   return res.status === 204 ? (undefined as T) : res.json() as Promise<T>;

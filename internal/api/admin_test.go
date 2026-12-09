@@ -27,6 +27,11 @@ func testAPI(t *testing.T) (http.Handler, *retentionSpy, *int) {
 		case r.URL.Path == "/sessions/whoami":
 			whoami++
 			c, err := r.Cookie(cookieName)
+			if err == nil && c.Value == "step-up" {
+				w.WriteHeader(403)
+				io.WriteString(w, `{"error":{"id":"session_aal2_required"}}`)
+				return
+			}
 			if err != nil || admins[c.Value] == "" {
 				w.WriteHeader(401)
 				return
@@ -132,4 +137,12 @@ func TestPutSettingsChangesRetention(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 	call(t, h, "POST", "/api/projects", "first", `{"name":"Example","origins":["https://example.com/path"]}`, 400)
+}
+
+func TestSecondFactorRequired(t *testing.T) {
+	h, _, _ := testAPI(t)
+	w := call(t, h, "GET", "/api/me", "step-up", "", 403)
+	if !strings.Contains(w.Body.String(), "aal2_required") {
+		t.Fatalf("missing step-up response code: %s", w.Body.String())
+	}
 }

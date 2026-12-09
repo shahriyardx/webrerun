@@ -38,6 +38,7 @@ services:
         condition: service_healthy
     environment:
       WR_API_URL: http://webrerun:8081
+      WR_TRUST_PROXY: ${WR_TRUST_PROXY:-false}
       ORY_SDK_URL: http://kratos:4433
       WR_UI_ORIGIN: ${WR_UI_ORIGIN:-http://localhost:3000}
       WR_PUBLIC_INGEST_URL: ${WR_PUBLIC_INGEST_URL:-http://localhost:8080}

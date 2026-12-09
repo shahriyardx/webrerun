@@ -19,6 +19,7 @@ const cookieName = "ory_kratos_session"
 
 var (
 	errUnauthorized    = errors.New("authentication required")
+	errSecondFactor    = errors.New("additional authentication required")
 	errAuthService     = errors.New("login service unavailable")
 	errConflict        = errors.New("identity already exists")
 	errInvalidIdentity = errors.New("Kratos rejected the email or password")
@@ -80,6 +81,15 @@ func (k *Kratos) request(ctx context.Context, method, uri, cookie string, body, 
 	if res.StatusCode >= 200 && res.StatusCode < 300 && out != nil {
 		if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out); err != nil {
 			return res.StatusCode, res.Header, errAuthService
+		}
+	} else if res.StatusCode == http.StatusForbidden && method == http.MethodGet && uri == k.public+"/sessions/whoami" {
+		var body struct {
+			Error struct {
+				ID string `json:"id"`
+			} `json:"error"`
+		}
+		if json.NewDecoder(io.LimitReader(res.Body, 16<<10)).Decode(&body) == nil && body.Error.ID == "session_aal2_required" {
+			return res.StatusCode, res.Header, errSecondFactor
 		}
 	} else {
 		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 16<<10))

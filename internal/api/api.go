@@ -79,6 +79,8 @@ func reply(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &f):
 		httpx.Error(w, f.status, f.message)
+	case errors.Is(err, errSecondFactor):
+		httpx.JSON(w, 403, map[string]string{"error": errSecondFactor.Error(), "code": "aal2_required"})
 	case errors.Is(err, errUnauthorized):
 		httpx.Error(w, 401, errUnauthorized.Error())
 	case errors.Is(err, errAuthService):

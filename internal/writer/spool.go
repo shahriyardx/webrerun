@@ -165,8 +165,14 @@ func (w *Writer) Upload(ctx context.Context) error {
 	defer w.uploadMu.Unlock()
 	w.mu.Lock()
 	var parts []*Part
+	waiting := make(map[*Part]bool)
+	for _, batch := range w.pending {
+		if batch.part != nil {
+			waiting[batch.part] = true
+		}
+	}
 	for _, p := range w.parts {
-		if p.closed {
+		if p.closed && !waiting[p] {
 			parts = append(parts, p)
 		}
 	}

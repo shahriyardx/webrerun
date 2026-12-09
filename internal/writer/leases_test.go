@@ -72,3 +72,35 @@ func TestLiveParts(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveDeletionPurgesPendingSpoolAndRows(t *testing.T) {
+	w, _, index := testWriter(t)
+	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	w.shared = state
+	now := time.Now()
+	pending := batch(now, 1)
+	w.accept(t.Context(), pending, now)
+	h := w.LiveHandler("internal-key")
+	request := func(want int) {
+		req := httptest.NewRequest("DELETE", "/internal/live/"+testSID+"?project="+testProject, nil)
+		req.Header.Set("Wr-Internal-Key", "internal-key")
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, req)
+		if res.Code != want {
+			t.Fatalf("status %d wanted %d", res.Code, want)
+		}
+	}
+	request(409)
+	if err := state.MarkDeleted(t.Context(), testProject, testSID); err != nil {
+		t.Fatal(err)
+	}
+	request(204)
+	w.flush(t.Context(), now)
+	if !pending.terminated || len(w.parts) != 0 || index.inserted["sessions"] != 0 {
+		t.Fatal("spool or index state survived")
+	}
+}

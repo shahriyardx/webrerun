@@ -1,6 +1,11 @@
+import { isIP } from "node:net";
+import { RateLimiterMemory } from "rate-limiter-flexible";
 import { createOryMiddleware } from "@ory/nextjs/middleware";
 import { NextRequest, NextResponse } from "next/server";
 import { appOrigin, sessionCookie } from "./lib/auth";
+
+const loginLimit = new RateLimiterMemory({ points: 12, duration: 60 });
+const localLoginLimit = new RateLimiterMemory({ points: 60, duration: 60 });
 
 const publicPages = new Set(["/", "/login", "/setup", "/recovery", "/verification", "/error", "/service-unavailable"]);
 const oryPath = /^\/(?:self-service\/(?:login|logout|settings|recovery|verification|errors)(?:\/|$)|sessions\/whoami$|\.well-known\/ory\/)/;
@@ -53,6 +58,18 @@ export async function proxy(request: NextRequest) {
 async function proxyOry(request: NextRequest) {
   const path = request.nextUrl.pathname.slice("/.ory".length);
   if (!oryPath.test(path)) return new NextResponse(null, { status: 404 });
+
+  const lastForwarded = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "";
+  const client = process.env.WR_TRUST_PROXY === "true" && isIP(lastForwarded) ? lastForwarded : "";
+  if (path === "/self-service/login" && request.method === "POST") {
+    try {
+      await (client ? loginLimit.consume(client) : localLoginLimit.consume("direct"));
+    } catch {
+      return NextResponse.json({ error: { message: "Too many sign-in attempts. Try again in a minute." } }, {
+        status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+      });
+    }
+  }
 
   let body: Blob | undefined;
   if (request.body) {

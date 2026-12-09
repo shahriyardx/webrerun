@@ -8,3 +8,5 @@ ui/next-env.d.ts
 /spool/
 /blobs/
 /.superpowers/
+ui/playwright-report/
+ui/.env.*

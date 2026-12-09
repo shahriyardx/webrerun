@@ -419,9 +419,15 @@
   function patchFetch() {
     const original = window.fetch;
     window.fetch = function (input, init) {
+      const request = input instanceof Request ? input : null;
+      let requestCopy;
+      if (request && config.network_bodies && recording() && !init?.body && !isRecorderURL(request.url)) {
+        try {
+          if (isText(new Headers(init?.headers || request.headers).get("content-type"))) requestCopy = request.clone();
+        } catch { /* The original Request might already have been consumed. */ }
+      }
       const promise = original.apply(this, arguments);
       try {
-        const request = input instanceof Request ? input : null;
         const url = request ? request.url : String(input);
         if (isRecorderURL(url)) return promise;
         const item = requestItem(init?.method || request?.method || "GET", url);
@@ -430,6 +436,7 @@
           const type = new Headers(init?.headers || request?.headers).get("content-type");
           item.request_body = bodyText(init?.body, type);
         }
+        const requestBody = requestCopy ? readText(requestCopy.body).catch(() => "") : null;
         promise.then(async (res) => {
           item.status = res.status;
           item.size = size(res.headers.get("content-length"));
@@ -437,10 +444,12 @@
           if (config.network_bodies && isText(res.headers.get("content-type"))) {
             try { item.response_body = await readText(res.clone().body); } catch { /* Opaque response. */ }
           }
+          if (requestBody) item.request_body = await requestBody;
           addRequest(item);
-        }, (err) => {
+        }, async (err) => {
           item.duration = Math.max(0, Date.now() - item.ts);
           item.error = text(err?.message, 2000) || "Fetch failed";
+          if (requestBody) item.request_body = await requestBody;
           addRequest(item);
         }).catch(() => {});
       } catch { /* Preserve the original fetch promise. */ }

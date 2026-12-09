@@ -23,7 +23,10 @@ export async function apiResponse(path: string, init?: RequestInit): Promise<Res
   const headers = new Headers(init?.headers);
   headers.delete("cookie");
   headers.set("accept", "application/json");
-  if (cookie?.value) headers.set("cookie", sessionCookie + "=" + encodeURIComponent(cookie.value));
+  // Kratos signs the original cookie bytes, including Base64 padding.
+  if (cookie?.value && /^[A-Za-z0-9_+=.~-]+$/.test(cookie.value)) {
+    headers.set("cookie", sessionCookie + "=" + cookie.value);
+  }
   if (init?.body) headers.set("content-type", "application/json");
 
   let res: Response;

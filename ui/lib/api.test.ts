@@ -13,14 +13,14 @@ import { api } from "./api";
 beforeEach(() => {
   vi.restoreAllMocks();
   cookies.mockResolvedValue({
-    get: (key: string) => ({ name: key, value: key === "ory_kratos_session" ? "session-token" : "private-cookie" }),
+    get: (key: string) => ({ name: key, value: key === "ory_kratos_session" ? "session-token=" : "private-cookie" }),
   });
 });
 
 test("forwards only the Kratos cookie", async () => {
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ ok: true }));
   await expect(api<{ ok: boolean }>("/api/me")).resolves.toEqual({ ok: true });
-  expect(new Headers(fetch.mock.calls[0][1]?.headers).get("cookie")).toBe("ory_kratos_session=session-token");
+  expect(new Headers(fetch.mock.calls[0][1]?.headers).get("cookie")).toBe("ory_kratos_session=session-token=");
 });
 
 test("an unauthorized API answer redirects to the login page", async () => {

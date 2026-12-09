@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebRerun Recorder Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eef2ff; color: #172033; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 720px; margin: 60px auto; padding: 32px; background: white; border: 1px solid #dce2ee; border-radius: 16px; }
+    h1 { margin: 0 0 8px; }
+    p { margin: 0 0 20px; color: #526078; }
+    label, input { display: block; width: 100%; }
+    input { margin-top: 5px; padding: 10px; border: 1px solid #bdc7dd; border-radius: 6px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+    button { border: 0; border-radius: 6px; padding: 9px 13px; background: #2346c9; color: white; font: inherit; cursor: pointer; }
+    output { display: inline-block; min-height: 28px; color: #1b386b; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Recorder demo</h1>
+    <p>Type in the field, identify the visitor, log an error, and make a failing request.</p>
+    <label for="sample">Masked input</label>
+    <input id="sample" type="text" autocomplete="off">
+    <div class="actions">
+      <button id="identify">Identify visitor</button>
+      <button id="error">Log an error</button>
+      <button id="request">Make a failing request</button>
+      <button id="navigate">Change page</button>
+    </div>
+    <output id="status" aria-live="polite">Waiting for recorder</output>
+    <p class="wr-mask">This text is masked.</p>
+    <p class="wr-block">This subtree is excluded from replay.</p>
+  </main>
+  <script>
+    const status = document.getElementById("status");
+    const projectKey = new URLSearchParams(location.search).get("key");
+    if (/^[a-f0-9]{24}$/.test(projectKey || "")) {
+      const recorder = document.createElement("script");
+      recorder.src = "http://localhost:8080/r.js";
+      recorder.dataset.key = projectKey;
+      recorder.onload = () => { status.value = "Recorder loaded"; };
+      document.head.appendChild(recorder);
+    }
+
+    document.getElementById("identify").onclick = () => {
+      window.webrerun?.identify({ id: "demo-user", name: "Demo Visitor", email: "visitor@example.test" });
+      status.value = "Visitor identified";
+    };
+    document.getElementById("error").onclick = () => {
+      console.error('Synthetic demo error <strong>as text</strong>');
+      status.value = "Error logged";
+    };
+    document.getElementById("request").onclick = async () => {
+      const result = await fetch("/missing-demo-resource?access_token=synthetic-value");
+      status.value = "Request returned " + result.status;
+    };
+    document.getElementById("navigate").onclick = () => {
+      history.pushState({}, "", location.pathname + location.search + "#details");
+      status.value = "Changed page";
+    };
+  </script>
+</body>
+</html>

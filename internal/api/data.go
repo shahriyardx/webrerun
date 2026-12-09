@@ -25,6 +25,7 @@ type Index interface {
 }
 
 type Data struct {
+	shared   *kv.Store
 	blobs    blob.Store
 	index    Index
 	settings func() kv.Settings
@@ -32,7 +33,7 @@ type Data struct {
 }
 
 func NewData(store *kv.Store, blobs blob.Store, index Index, internalKey string, partitions int) *Data {
-	return &Data{blobs: blobs, index: index, settings: store.Settings, writers: &liveWriters{store: store, key: internalKey, partitions: partitions,
+	return &Data{shared: store, blobs: blobs, index: index, settings: store.Settings, writers: &liveWriters{store: store, key: internalKey, partitions: partitions,
 		http: &http.Client{Timeout: 2 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}}
 }
@@ -279,15 +280,31 @@ func (d *Data) deleteSession(ctx context.Context, s Session) error {
 	if err != nil {
 		return err
 	}
-	if err := d.blobs.DeletePrefix(ctx, model.BlobPrefix(time.UnixMilli(s.StartedAt), s.Project, s.SID)); err != nil {
-		return err
-	}
-	for _, table := range []string{"logs", "network", "pageviews", "sessions"} {
-		if err := d.index.Exec(ctx, "ALTER TABLE "+table+" DELETE WHERE "+sessionKey+" SETTINGS mutations_sync=1", p); err != nil {
+	remove := func(ctx context.Context) error {
+		if d.shared != nil {
+			if err := d.shared.MarkDeleted(ctx, s.Project, s.SID); err != nil {
+				return err
+			}
+			if d.writers != nil {
+				if err := d.writers.purge(ctx, s.Project, s.SID); err != nil {
+					return err
+				}
+			}
+		}
+		if err := d.blobs.DeletePrefix(ctx, model.BlobPrefix(time.UnixMilli(s.StartedAt), s.Project, s.SID)); err != nil {
 			return err
 		}
+		for _, table := range []string{"logs", "network", "pageviews", "sessions"} {
+			if err := d.index.Exec(ctx, "ALTER TABLE "+table+" DELETE WHERE "+sessionKey+" SETTINGS mutations_sync=1", p); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
-	return nil
+	if d.shared == nil {
+		return remove(ctx)
+	}
+	return d.shared.WithRecordingLease(ctx, s.Project, s.SID, remove)
 }
 
 func (d *Data) removeSession(w http.ResponseWriter, r *http.Request) {

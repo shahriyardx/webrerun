@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"webrerun/internal/kv"
 	"webrerun/internal/model"
 )
 
@@ -172,7 +173,7 @@ func (w *Writer) Upload(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return errors.Join(result, ctx.Err())
 		}
-		if err := w.upload(ctx, p); err != nil {
+		if err := w.upload(ctx, p); err != nil && !errors.Is(err, kv.ErrBusy) {
 			result = errors.Join(result, fmt.Errorf("%s: %w", p.name, err))
 		}
 	}
@@ -180,9 +181,31 @@ func (w *Writer) Upload(ctx context.Context) error {
 }
 
 func (w *Writer) upload(ctx context.Context, p *Part) error {
-	filename := filepath.Join(w.dir, p.name+".gz")
+	if w.shared == nil {
+		return w.uploadPart(ctx, p, false)
+	}
+	return w.shared.WithRecordingLease(ctx, p.Project, p.SID, func(ctx context.Context) error {
+		deleted, err := w.shared.Deleted(ctx, p.Project, p.SID)
+		if err != nil {
+			return err
+		}
+		return w.uploadPart(ctx, p, deleted)
+	})
+}
+
+func (w *Writer) uploadPart(ctx context.Context, p *Part, deleted bool) error {
+	w.mu.Lock()
+	if w.parts[p.name] != p {
+		w.mu.Unlock()
+		return nil
+	}
+	if deleted {
+		defer w.mu.Unlock()
+		return w.removePart(p)
+	}
+	w.mu.Unlock()
 	if p.Committed > 0 {
-		f, err := os.Open(filename)
+		f, err := os.Open(filepath.Join(w.dir, p.name+".gz"))
 		if err != nil {
 			return err
 		}
@@ -194,9 +217,17 @@ func (w *Writer) upload(ctx context.Context, p *Part) error {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if err := os.Remove(filename); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	return w.removePart(p)
+}
+
+// removePart must be called with the spool mutex held.
+func (w *Writer) removePart(p *Part) error {
+	if err := os.Remove(filepath.Join(w.dir, p.name+".gz")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Remove(filepath.Join(w.dir, p.name+".json")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	delete(w.parts, p.name)
-	return os.Remove(filepath.Join(w.dir, p.name+".json"))
+	return nil
 }

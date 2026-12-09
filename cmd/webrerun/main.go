@@ -104,7 +104,7 @@ func run(parent context.Context) error {
 			return err
 		}
 		if writes {
-			wr, err = writer.New(cfg.SpoolDir, storage, index, state.Settings)
+			wr, err = writer.New(cfg.SpoolDir, storage, index, state.Settings, state)
 			if err != nil {
 				return err
 			}

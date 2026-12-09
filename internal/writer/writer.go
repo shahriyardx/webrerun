@@ -31,6 +31,7 @@ type Writer struct {
 	blobs    blob.Store
 	index    Index
 	settings func() kv.Settings
+	shared   *kv.Store
 
 	mu       sync.Mutex
 	parts    map[string]*Part
@@ -39,6 +40,7 @@ type Writer struct {
 	rows     map[string][]any
 	rowCount int
 	uploadMu sync.Mutex
+	indexMu  sync.Mutex
 }
 
 type session struct {
@@ -55,11 +57,11 @@ type pending struct {
 	rows map[string][]any
 }
 
-func New(dir string, blobs blob.Store, index Index, settings func() kv.Settings) (*Writer, error) {
+func New(dir string, blobs blob.Store, index Index, settings func() kv.Settings, shared *kv.Store) (*Writer, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
-	w := &Writer{dir: dir, blobs: blobs, index: index, settings: settings, parts: map[string]*Part{}, sessions: map[string]*session{}, rows: map[string][]any{}}
+	w := &Writer{shared: shared, dir: dir, blobs: blobs, index: index, settings: settings, parts: map[string]*Part{}, sessions: map[string]*session{}, rows: map[string][]any{}}
 	return w, w.recover()
 }
 
@@ -80,7 +82,7 @@ func (w *Writer) Run(ctx context.Context, input <-chan jetstream.Msg) {
 			if !ok {
 				return
 			}
-			w.accept(msg, time.Now())
+			w.accept(ctx, msg, time.Now())
 		case now := <-tick.C:
 			w.flush(ctx, now)
 		case <-ctx.Done():
@@ -124,7 +126,7 @@ func metadata(b []byte) (model.Meta, error) {
 	return m, json.Unmarshal(data, &m)
 }
 
-func (w *Writer) accept(msg jetstream.Msg, now time.Time) {
+func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 	h, d := msg.Headers(), msg.Data()
 	_, sid, _ := strings.Cut(strings.TrimPrefix(msg.Subject(), "rec."), ".")
 	project := h.Get("Wr-Project")
@@ -141,6 +143,19 @@ func (w *Writer) accept(msg jetstream.Msg, now time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	key := project + "/" + sid
+	if w.shared != nil {
+		call, cancel := context.WithTimeout(ctx, time.Second)
+		deleted, err := w.shared.Deleted(call, project, sid)
+		cancel()
+		if err != nil {
+			_ = msg.NakWithDelay(2 * time.Second)
+			return
+		}
+		if deleted {
+			_ = msg.Term()
+			return
+		}
+	}
 	s := w.sessions[key]
 	if s != nil && s.seen && seq <= s.seq {
 		// Duplicates wait for the same durable write as the original batch.
@@ -236,6 +251,8 @@ func (w *Writer) rotate(s *session) {
 }
 
 func (w *Writer) flush(ctx context.Context, now time.Time) {
+	w.indexMu.Lock()
+	defer w.indexMu.Unlock()
 	w.mu.Lock()
 	syncResults := map[*Part]bool{}
 	remaining := w.pending[:0]

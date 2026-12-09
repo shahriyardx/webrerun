@@ -174,3 +174,5 @@ func TestSessionQueryClickHouse(t *testing.T) {
 		t.Fatalf("search: %+v", rows)
 	}
 }
+
+func (testLive) purge(context.Context, string, string) error { return nil }

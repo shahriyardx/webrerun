@@ -64,7 +64,7 @@ func testWriter(t *testing.T) (*Writer, blob.Store, *index) {
 	}
 	t.Cleanup(func() { s.Close() })
 	i := &index{inserted: map[string]int{}}
-	w, err := New(t.TempDir(), s, i, kv.DefaultSettings)
+	w, err := New(t.TempDir(), s, i, kv.DefaultSettings, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,8 +76,8 @@ func TestRedeliveredSeqSkipped(t *testing.T) {
 	w, _, i := testWriter(t)
 	now := time.Now()
 	a, b := batch(now, 1), batch(now, 1)
-	w.accept(a, now)
-	w.accept(b, now)
+	w.accept(t.Context(), a, now)
+	w.accept(t.Context(), b, now)
 	if a.acked || b.acked {
 		t.Fatal("ack before fsync")
 	}
@@ -90,10 +90,10 @@ func TestRedeliveredSeqSkipped(t *testing.T) {
 func TestLeftoverUploadedOnStart(t *testing.T) {
 	w, s, i := testWriter(t)
 	now := time.Now()
-	w.accept(batch(now, 1), now)
+	w.accept(t.Context(), batch(now, 1), now)
 	w.flush(t.Context(), now)
 	w.Close()
-	next, err := New(w.dir, s, i, kv.DefaultSettings)
+	next, err := New(w.dir, s, i, kv.DefaultSettings, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestClickHouseRetry(t *testing.T) {
 	i.fail = true
 	now := time.Now()
 	a := batch(now, 1)
-	w.accept(a, now)
+	w.accept(t.Context(), a, now)
 	w.flush(t.Context(), now)
 	if !a.acked || i.inserted["sessions"] != 0 {
 		t.Fatal("flush ordering failed")
@@ -150,14 +150,14 @@ func TestRotationIdleAndCap(t *testing.T) {
 	s.PartMinutes, s.PartMB, s.SessionMB = 5, 1, 2
 	w.settings = func() kv.Settings { return s }
 	now := time.Now()
-	w.accept(batch(now, 1), now)
+	w.accept(t.Context(), batch(now, 1), now)
 	state := w.sessions[testProject+"/"+testSID]
 	first := state.part
 	w.flush(t.Context(), now.Add(5*time.Minute))
 	if state.part != nil || !first.closed {
 		t.Fatal("part did not rotate on time")
 	}
-	w.accept(batch(now, 2), now.Add(5*time.Minute))
+	w.accept(t.Context(), batch(now, 2), now.Add(5*time.Minute))
 	second := state.part
 	second.Size = 1 << 20
 	w.flush(t.Context(), now.Add(5*time.Minute))
@@ -165,7 +165,7 @@ func TestRotationIdleAndCap(t *testing.T) {
 		t.Fatal("part did not rotate on size")
 	}
 	state.bytes = 2 << 20
-	w.accept(batch(now, 3), now.Add(5*time.Minute))
+	w.accept(t.Context(), batch(now, 3), now.Add(5*time.Minute))
 	w.flush(t.Context(), now.Add(5*time.Minute))
 	if state.part != nil || i.inserted["logs"] != 3 {
 		t.Fatal("cap suppressed metadata or added another part")
@@ -173,5 +173,34 @@ func TestRotationIdleAndCap(t *testing.T) {
 	w.flush(t.Context(), now.Add(12*time.Minute))
 	if len(w.sessions) != 0 {
 		t.Fatal("idle session did not close")
+	}
+}
+
+func TestDeletedSpoolNeverUploads(t *testing.T) {
+	w, store, _ := testWriter(t)
+	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	w.shared = state
+	now := time.Now()
+	w.accept(t.Context(), batch(now, 1), now)
+	w.flush(t.Context(), now)
+	w.Close()
+	if err := state.MarkDeleted(t.Context(), testProject, testSID); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Upload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	objects, err := store.List(t.Context(), "rec/")
+	if err != nil || len(objects) != 0 {
+		t.Fatalf("deleted session was uploaded: %v, %v", objects, err)
+	}
+	again := batch(now, 2)
+	w.accept(t.Context(), again, now)
+	if !again.terminated {
+		t.Fatal("a late batch resurrected the deleted session")
 	}
 }

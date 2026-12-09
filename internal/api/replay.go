@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"webrerun/internal/httpx"
 	"webrerun/internal/kv"
 	"webrerun/internal/model"
@@ -34,6 +35,7 @@ type remotePart struct {
 type liveSource interface {
 	list(context.Context, string, string) []remotePart
 	open(context.Context, remotePart) (io.ReadCloser, error)
+	purge(context.Context, string, string) error
 }
 
 type liveWriters struct {
@@ -101,6 +103,58 @@ func (l *liveWriters) list(ctx context.Context, project, sid string) []remotePar
 	}
 	wg.Wait()
 	return list
+}
+
+func (l *liveWriters) purge(ctx context.Context, project, sid string) error {
+	call, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	nodes, err := l.store.Nodes.Keys(call)
+	if errors.Is(err, jetstream.ErrNoKeysFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	q := url.Values{"project": {project}}
+	var group sync.WaitGroup
+	var mu sync.Mutex
+	var result error
+	for _, id := range nodes {
+		group.Go(func() {
+			if err := l.purgeNode(call, id, sid, q.Encode()); err != nil {
+				mu.Lock()
+				result = errors.Join(result, err)
+				mu.Unlock()
+			}
+		})
+	}
+	group.Wait()
+	return result
+}
+
+func (l *liveWriters) purgeNode(ctx context.Context, id, sid, query string) error {
+	node, err := l.store.Nodes.Get(ctx, id)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	address := strings.TrimRight(string(node.Value()), "/") + "/internal/live/" + sid + "?" + query
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, address, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Wr-Internal-Key", l.key)
+	res, err := l.http.Do(req)
+	if err != nil {
+		return err
+	}
+	res.Body.Close()
+	if res.StatusCode != 204 {
+		return fmt.Errorf("purge writer spool: HTTP %d", res.StatusCode)
+	}
+	return nil
 }
 
 func (l *liveWriters) get(ctx context.Context, address string) (io.ReadCloser, error) {

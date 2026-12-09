@@ -20,7 +20,7 @@ type LivePart struct {
 
 func (w *Writer) LiveHandler(key string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /internal/live/{sid}", func(res http.ResponseWriter, req *http.Request) {
+	handler := func(res http.ResponseWriter, req *http.Request) {
 		if key == "" || subtle.ConstantTimeCompare([]byte(req.Header.Get("Wr-Internal-Key")), []byte(key)) != 1 {
 			httpx.Error(res, 401, "invalid internal key")
 			return
@@ -28,6 +28,32 @@ func (w *Writer) LiveHandler(key string) http.Handler {
 		sid, project := req.PathValue("sid"), req.URL.Query().Get("project")
 		if !model.SessionID.MatchString(sid) || !model.ProjectID.MatchString(project) {
 			httpx.Error(res, 400, "invalid project or session")
+			return
+		}
+		if w.shared != nil {
+			deleted, err := w.shared.Deleted(req.Context(), project, sid)
+			if err != nil {
+				httpx.Error(res, 503, "recording state unavailable")
+				return
+			}
+			if req.Method == http.MethodDelete {
+				if !deleted {
+					httpx.Error(res, 409, "session deletion has not been authorized")
+					return
+				}
+				if err := w.purge(project, sid); err != nil {
+					httpx.Error(res, 500, "could not remove spool parts")
+					return
+				}
+				res.WriteHeader(204)
+				return
+			}
+			if deleted {
+				httpx.Error(res, 404, "recording deleted")
+				return
+			}
+		} else if req.Method == http.MethodDelete {
+			httpx.Error(res, 503, "recording state unavailable")
 			return
 		}
 		res.Header().Set("Cache-Control", "no-store")
@@ -66,7 +92,9 @@ func (w *Writer) LiveHandler(key string) http.Handler {
 			return 0
 		})
 		httpx.JSON(res, 200, list)
-	})
+	}
+	mux.HandleFunc("GET /internal/live/{sid}", handler)
+	mux.HandleFunc("DELETE /internal/live/{sid}", handler)
 	return mux
 }
 

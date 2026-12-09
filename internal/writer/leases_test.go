@@ -51,7 +51,7 @@ func TestFairShareAndFailover(t *testing.T) {
 func TestLiveParts(t *testing.T) {
 	w, _, _ := testWriter(t)
 	now := time.Now()
-	w.accept(batch(now, 1), now)
+	w.accept(t.Context(), batch(now, 1), now)
 	w.flush(t.Context(), now)
 	h := w.LiveHandler("test-secret")
 	for _, tc := range []struct {

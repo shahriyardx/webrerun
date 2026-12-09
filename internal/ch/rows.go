@@ -50,3 +50,5 @@ type Page struct {
 	URL   string `json:"url"`
 	Title string `json:"title"`
 }
+
+func (k Key) RecordingKey() Key { return k }

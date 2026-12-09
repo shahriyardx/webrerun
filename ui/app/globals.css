@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "../styles/globals.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -160,4 +161,60 @@
 
 .auth-surface [data-ory-theme] {
   font-family: "Instrument Sans Variable", sans-serif;
+}
+
+.input-select {
+  @apply h-8 w-full rounded-lg border border-input bg-card px-2.5 text-sm focus-visible:outline-2 focus-visible:outline-ring;
+}
+
+.page-heading {
+  @apply flex flex-col gap-2;
+}
+
+.page-heading h1 {
+  @apply text-3xl font-semibold tracking-[-0.04em] sm:text-4xl;
+}
+
+.page-heading p {
+  @apply max-w-[65ch] text-sm text-muted-foreground;
+}
+
+.empty-state {
+  @apply flex min-h-52 flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-card p-6 text-center;
+}
+
+.empty-state h2 {
+  @apply text-lg font-semibold tracking-tight;
+}
+
+.empty-state p {
+  @apply text-sm text-muted-foreground;
+}
+
+:root {
+  --font-inter: "Instrument Sans Variable";
+  --font-mono-source: "IBM Plex Mono";
+  --color-text-primary: var(--foreground);
+  --color-text-secondary: var(--muted-foreground);
+  --color-text-tertiary: var(--muted-foreground);
+  --color-border-table: var(--border);
+  --color-background-secondary-default: var(--card);
+  --color-chart-2-active: var(--primary);
+}
+
+.activity-row {
+  @apply flex w-full flex-col gap-2 border-b px-4 py-3 text-left transition-colors hover:bg-accent/65 focus-visible:outline-2 focus-visible:-outline-offset-2 aria-pressed:bg-accent;
+}
+
+.activity-time {
+  @apply shrink-0 font-mono text-[11px] text-muted-foreground;
+}
+
+.activity-empty {
+  @apply p-5 text-sm text-muted-foreground;
+}
+
+.replay-player .rr-player {
+  width: 100% !important;
+  border-radius: 0;
 }

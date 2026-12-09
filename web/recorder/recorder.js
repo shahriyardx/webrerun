@@ -22,6 +22,7 @@
   let captured = emptyBatch();
   let queue = [];
   let sending = false;
+  let pageAway = false;
 
   window.webrerun = {
     identify(identity) {
@@ -48,6 +49,7 @@
       window.addEventListener(event, markActivity, { capture: true, passive: true });
     }
     window.addEventListener("visibilitychange", () => {
+      if (pageAway) return;
       if (document.visibilityState === "hidden") {
         if (ownLock()) refreshLock();
         saveSession();
@@ -58,14 +60,20 @@
       }
     });
     window.addEventListener("pagehide", () => {
+      pageAway = true;
       saveSession();
       flush(true);
       releaseLock();
     });
     window.addEventListener("pageshow", (event) => {
-      if (event.persisted) markActivity();
+      if (event.persisted) {
+        pageAway = false;
+        markActivity();
+        if (ownLock()) refreshLock();
+      }
     });
     setInterval(() => {
+      if (pageAway) return;
       if (state && ownLock()) refreshLock();
       prepareBatch();
     }, 2000);

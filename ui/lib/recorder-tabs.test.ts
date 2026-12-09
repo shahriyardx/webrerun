@@ -130,3 +130,14 @@ test("keeps the session of a hidden tab between throttled heartbeats", async () 
   await expect.poll(() => next.ticks.has(10_000)).toBe(true);
   expect(JSON.parse(storage.getItem("wr_last")!)).not.toBe(id);
 });
+
+test("a visibility event after pagehide does not recreate a released lock", async () => {
+  const storage = memoryStorage();
+  const tab = openTab(storage);
+  await expect.poll(() => tab.ticks.has(10_000)).toBe(true);
+  const id = JSON.parse(storage.getItem("wr_last")!);
+  tab.listeners.get("pagehide")!();
+  tab.document.visibilityState = "hidden";
+  tab.listeners.get("visibilitychange")!();
+  expect(storage.getItem("wr_lock:" + id)).toBeNull();
+});

@@ -1,0 +1,7 @@
+.git/
+.superpowers/
+.env
+deploy/.env.test
+ui/
+spool/
+blobs/

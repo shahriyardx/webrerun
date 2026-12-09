@@ -20,15 +20,15 @@ const Stream = "REC"
 var ErrNotFound = errors.New("not found")
 
 type Store struct {
-	cancel                      context.CancelFunc
-	JS                          jetstream.JetStream
-	settings, projects, secrets jetstream.KeyValue
-	Leases, Nodes, deleted      jetstream.KeyValue
-	mu                          sync.RWMutex
-	current                     Settings
-	byID                        map[string]Project
-	byKey                       map[string]string
-	revisions                   map[string]uint64
+	cancel                           context.CancelFunc
+	JS                               jetstream.JetStream
+	settings, projects, secrets      jetstream.KeyValue
+	Leases, Nodes, deleted, progress jetstream.KeyValue
+	mu                               sync.RWMutex
+	current                          Settings
+	byID                             map[string]Project
+	byKey                            map[string]string
+	revisions                        map[string]uint64
 }
 
 func Open(ctx context.Context, js jetstream.JetStream, replicas int) (*Store, error) {
@@ -49,6 +49,7 @@ func Open(ctx context.Context, js jetstream.JetStream, replicas int) (*Store, er
 		{"wr_settings", &s.settings, 0}, {"wr_projects", &s.projects, 0}, {"wr_secrets", &s.secrets, 0},
 		{"wr_leases", &s.Leases, 15 * time.Second}, {"wr_nodes", &s.Nodes, 15 * time.Second},
 		{"wr_deleted", &s.deleted, 3650 * 24 * time.Hour},
+		{"wr_progress", &s.progress, 36 * time.Hour},
 	} {
 		*b.target, err = js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: b.name, TTL: b.ttl, Replicas: replicas})
 		if err != nil {

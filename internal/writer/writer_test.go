@@ -12,6 +12,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"webrerun/internal/blob"
+	"webrerun/internal/ch"
 	"webrerun/internal/kv"
 	"webrerun/internal/testutil"
 )
@@ -202,5 +203,65 @@ func TestDeletedSpoolNeverUploads(t *testing.T) {
 	w.accept(t.Context(), again, now)
 	if !again.terminated {
 		t.Fatal("a late batch resurrected the deleted session")
+	}
+}
+
+func TestProgressSurvivesWriterHandoff(t *testing.T) {
+	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	w, store, _ := testWriter(t)
+	w.shared = state
+	now := time.Now()
+	original := batch(now, 7)
+	w.accept(t.Context(), original, now)
+	w.flush(t.Context(), now)
+	wantBytes := w.sessions[testProject+"/"+testSID].bytes
+	w.Close()
+	if err := w.Upload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	i := &index{inserted: map[string]int{}}
+	next, err := New(t.TempDir(), store, i, kv.DefaultSettings, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	again := batch(now, 7)
+	next.accept(t.Context(), again, now)
+	next.flush(t.Context(), now)
+	s := next.sessions[testProject+"/"+testSID]
+	if !again.acked || i.inserted["sessions"] != 0 || s == nil || s.bytes != wantBytes {
+		t.Fatalf("handoff replayed a duplicate or lost its size: %v %v %+v", again.acked, i, s)
+	}
+}
+
+func TestWriterEnforcesNetworkBodySetting(t *testing.T) {
+	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	p, err := state.PutProject(t.Context(), kv.Project{Name: "test", Origins: []string{"https://example.com"}, SampleRate: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, _, _ := testWriter(t)
+	w.shared = state
+	now := time.Now()
+	d := batch(now, 1)
+	d.hdr.Set("Wr-Project", p.ID)
+	meta := testutil.Gzip(`{"network":[{"request_body":"discard me","response_body":"discard me","status":200}]}`)
+	d.data = append(bytes.Clone(meta), testutil.Gzip("[]")...)
+	d.hdr.Set("Wr-Meta-Len", fmt.Sprint(len(meta)))
+	w.accept(t.Context(), d, now)
+	if len(w.pending) != 1 {
+		t.Fatal("batch was not queued")
+	}
+	row := w.pending[0].rows["network"][0].(ch.Network)
+	if row.RequestBody != "" || row.ResponseBody != "" {
+		t.Fatal("network bodies recorded while disabled")
 	}
 }

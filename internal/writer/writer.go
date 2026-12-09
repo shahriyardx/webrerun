@@ -44,17 +44,21 @@ type Writer struct {
 }
 
 type session struct {
-	part             *Part
-	start, last      time.Time
-	seq, blocked     uint64
-	seen, blockedSet bool
-	bytes            int64
+	progressLoaded, recovered bool
+	recoveredSeq              uint64
+	part                      *Part
+	start, last               time.Time
+	seq, blocked              uint64
+	seen, blockedSet          bool
+	bytes                     int64
 }
 
 type pending struct {
-	msg  jetstream.Msg
-	part *Part
-	rows map[string][]any
+	key      string
+	progress *kv.RecordingProgress
+	msg      jetstream.Msg
+	part     *Part
+	rows     map[string][]any
 }
 
 func New(dir string, blobs blob.Store, index Index, settings func() kv.Settings, shared *kv.Store) (*Writer, error) {
@@ -157,13 +161,37 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 		}
 	}
 	s := w.sessions[key]
+	started := time.UnixMilli(start)
+	if s == nil {
+		s = &session{start: started, last: now}
+		w.sessions[key] = s
+	}
+	if !s.progressLoaded && w.shared != nil {
+		call, cancel := context.WithTimeout(ctx, time.Second)
+		progress, found, err := w.shared.Progress(call, project, sid)
+		cancel()
+		if err != nil {
+			_ = msg.NakWithDelay(2 * time.Second)
+			return
+		}
+		if found {
+			s.start = time.UnixMilli(progress.Started)
+			s.bytes = max(s.bytes, progress.Bytes)
+			s.seq, s.seen = progress.Seq, true
+		}
+		s.progressLoaded = true
+	}
+	if !s.start.Equal(started) {
+		_ = msg.Term()
+		return
+	}
 	if s != nil && s.seen && seq <= s.seq {
 		// Duplicates wait for the same durable write as the original batch.
 		for i := len(w.pending) - 1; i >= 0; i-- {
 			original := w.pending[i]
 			if original.msg.Subject() == msg.Subject() && original.msg.Headers().Get("Wr-Project") == project &&
 				original.msg.Headers().Get("Wr-Seq") == h.Get("Wr-Seq") {
-				w.pending = append(w.pending, pending{msg: msg, part: original.part})
+				w.pending = append(w.pending, pending{msg: msg, key: key, part: original.part})
 				return
 			}
 		}
@@ -175,14 +203,13 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 		_ = msg.Term()
 		return
 	}
-	started := time.UnixMilli(start)
-	if s == nil {
-		s = &session{start: started, last: now}
-		w.sessions[key] = s
-	}
-	if !s.start.Equal(started) {
-		_ = msg.Term()
-		return
+	if w.shared != nil {
+		projectSettings, ok := w.shared.Project(project)
+		if !ok || !projectSettings.NetworkBodies {
+			for i := range meta.Network {
+				meta.Network[i].RequestBody, meta.Network[i].ResponseBody = "", ""
+			}
+		}
 	}
 	if s.blockedSet && seq > s.blocked {
 		_ = msg.NakWithDelay(2 * time.Second)
@@ -198,7 +225,8 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 		_ = msg.NakWithDelay(2 * time.Second)
 		return
 	}
-	if s.bytes+int64(len(events)) <= int64(settings.SessionMB)<<20 {
+	screenOnDisk := s.recovered && seq <= s.recoveredSeq
+	if !screenOnDisk && s.bytes+int64(len(events)) <= int64(settings.SessionMB)<<20 {
 		if s.part != nil && (now.Sub(time.UnixMilli(s.part.Start)) >= time.Duration(settings.PartMinutes)*time.Minute ||
 			s.part.Size+int64(len(events)) > int64(settings.PartMB)<<20) {
 			w.rotate(s)
@@ -226,7 +254,11 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 		s.part.Size += stored
 		s.part.LastSeq = seq
 	}
-	rows := makeRows(meta, project, sid, started, now, h.Get("Wr-UA"), stored)
+	indexedBytes := stored
+	if screenOnDisk {
+		indexedBytes = int64(len(events))
+	}
+	rows := makeRows(meta, project, sid, started, now, h.Get("Wr-UA"), indexedBytes)
 	for _, group := range rows {
 		w.rowCount += len(group)
 	}
@@ -234,7 +266,8 @@ func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
 	if stored > 0 {
 		part = s.part
 	}
-	w.pending = append(w.pending, pending{msg: msg, part: part, rows: rows})
+	progress := &kv.RecordingProgress{Started: start, Seq: seq, Bytes: s.bytes + stored}
+	w.pending = append(w.pending, pending{msg: msg, key: key, progress: progress, part: part, rows: rows})
 	s.last, s.seq, s.seen, s.bytes, s.blockedSet = now, seq, true, s.bytes+stored, false
 }
 
@@ -256,7 +289,12 @@ func (w *Writer) flush(ctx context.Context, now time.Time) {
 	w.mu.Lock()
 	syncResults := map[*Part]bool{}
 	remaining := w.pending[:0]
+	blocked := map[string]bool{}
 	for _, batch := range w.pending {
+		if blocked[batch.key] {
+			remaining = append(remaining, batch)
+			continue
+		}
 		if p := batch.part; p != nil {
 			good, attempted := syncResults[p]
 			if !attempted {
@@ -268,7 +306,19 @@ func (w *Writer) flush(ctx context.Context, now time.Time) {
 				}
 			}
 			if !good {
+				blocked[batch.key] = true
 				remaining = append(remaining, batch)
+				continue
+			}
+		}
+		if w.shared != nil && batch.progress != nil {
+			call, cancel := context.WithTimeout(ctx, time.Second)
+			err := w.shared.SaveProgress(call, strings.Replace(batch.key, "/", ".", 1), *batch.progress)
+			cancel()
+			if err != nil {
+				blocked[batch.key] = true
+				remaining = append(remaining, batch)
+				slog.Warn("save recording sequence", "error", err)
 				continue
 			}
 		}

@@ -149,7 +149,10 @@ func (w *Writer) recover() error {
 			s = &session{start: time.UnixMilli(p.SessionStart), last: info.ModTime()}
 			w.sessions[key] = s
 		}
-		s.seq, s.seen, s.bytes = max(s.seq, p.LastSeq), true, s.bytes+p.Committed
+		s.recoveredSeq, s.recovered, s.bytes = max(s.recoveredSeq, p.LastSeq), true, s.bytes+p.Committed
+		if w.shared == nil {
+			s.seq, s.seen = s.recoveredSeq, true
+		}
 		if info.ModTime().After(s.last) {
 			s.last = info.ModTime()
 		}

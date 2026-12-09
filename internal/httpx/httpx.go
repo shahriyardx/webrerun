@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"container/list"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -36,52 +37,51 @@ func ClientIP(r *http.Request, trust bool) string {
 }
 
 type ipLimit struct {
+	ip      string
 	limiter *rate.Limiter
 	seen    time.Time
 }
 
 type Limiter struct {
-	mu        sync.Mutex
-	ips       map[string]ipLimit
-	limit     rate.Limit
-	nextSweep time.Time
+	mu       sync.Mutex
+	ips      map[string]*list.Element
+	recency  list.List
+	limit    rate.Limit
+	capacity int
 }
 
 func NewLimiter(rps float64) *Limiter {
-	return &Limiter{limit: rate.Limit(rps), ips: make(map[string]ipLimit)}
+	return &Limiter{limit: rate.Limit(rps), ips: make(map[string]*list.Element), capacity: 200_000}
 }
 
 func (l *Limiter) Allow(ip string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := time.Now()
-	if !now.Before(l.nextSweep) {
-		for addr, entry := range l.ips {
-			if now.Sub(entry.seen) > 5*time.Minute {
-				delete(l.ips, addr)
-			}
-		}
-		l.nextSweep = now.Add(time.Minute)
-	}
-	// One IPv6 user usually owns a whole /64, so count the /64 as one client.
 	if addr, err := netip.ParseAddr(ip); err == nil && addr.Is6() && !addr.Is4In6() {
 		ip = netip.PrefixFrom(addr, 64).Masked().String()
 	}
-	entry, ok := l.ips[ip]
-	if !ok {
-		if len(l.ips) >= 200000 {
-			// Full: forget a random client instead of refusing every new visitor.
-			// ponytail: random eviction; an LRU list if attackers can exploit it.
-			for k := range l.ips {
-				delete(l.ips, k)
-				break
-			}
-		}
-		entry.limiter = rate.NewLimiter(l.limit, 100)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	for oldest := l.recency.Back(); oldest != nil && now.Sub(oldest.Value.(*ipLimit).seen) > 5*time.Minute; oldest = l.recency.Back() {
+		l.evict(oldest)
 	}
+	item := l.ips[ip]
+	if item == nil {
+		if len(l.ips) >= l.capacity {
+			l.evict(l.recency.Back())
+		}
+		item = l.recency.PushFront(&ipLimit{ip: ip, limiter: rate.NewLimiter(l.limit, 100)})
+		l.ips[ip] = item
+	} else {
+		l.recency.MoveToFront(item)
+	}
+	entry := item.Value.(*ipLimit)
 	entry.seen = now
-	l.ips[ip] = entry
 	return entry.limiter.AllowN(now, 1)
+}
+
+func (l *Limiter) evict(item *list.Element) {
+	delete(l.ips, item.Value.(*ipLimit).ip)
+	l.recency.Remove(item)
 }
 
 func ReadJSON(w http.ResponseWriter, r *http.Request, out any) error {

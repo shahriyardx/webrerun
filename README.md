@@ -17,7 +17,7 @@ umask 077
   printf 'KRATOS_COOKIE_SECRET=%s\n' "$(openssl rand -hex 32)"
   printf 'KRATOS_CIPHER_SECRET=%s\n' "$(openssl rand -hex 16)"
 } > .env
-docker compose up -d --build
+docker compose up -d
 ```
 
 Open [WebRerun](http://localhost:3000), create the first administrator, and add a
@@ -40,6 +40,66 @@ rather than per client IP. The UI
 and ingest listen on host ports 3000 and 8080 by default. Override them with
 `WR_UI_PORT` and `WR_INGEST_PORT`. Allow traffic to the UI and the public ingest
 listener only. The Go API and service ports are internal to the Compose network.
+
+### nginx
+
+Use two DNS-only records when Cloudflare manages DNS. Point both records at
+the host, obtain HTTPS certificates, and set `WR_TRUST_PROXY=true` in `.env`
+with the two origins above. Keep the Compose ports on loopback. This example
+uses separate certificate files for each hostname.
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name replay.example.com;
+    ssl_certificate /etc/letsencrypt/live/replay.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/replay.example.com/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name record.example.com;
+    ssl_certificate /etc/letsencrypt/live/record.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/record.example.com/privkey.pem;
+    client_max_body_size 6m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+### Caddy
+
+Caddy obtains certificates when both DNS records resolve to the host and ports
+80 and 443 are reachable. Use the same Compose environment settings. Caddy's
+reverse proxy sets `X-Forwarded-For` and `X-Forwarded-Proto` directly.
+
+```caddyfile
+replay.example.com {
+    reverse_proxy 127.0.0.1:3000
+}
+
+record.example.com {
+    request_body {
+        max_size 6MB
+    }
+    reverse_proxy 127.0.0.1:8080
+}
+```
 
 ## Record a website
 
@@ -103,13 +163,16 @@ Multi-node ClickHouse replication and routing are configured by the operator.
   searchable console, network, and page data.
 - Keep the writer spool on persistent storage. Shut down writers cleanly or
   include the spool in a consistent backup so outstanding parts can be recovered.
-- Before upgrading, read the changes, back up the data, and rebuild with
-  `docker compose up -d --build`. Kratos and ClickHouse migrations run at startup.
+- Before upgrading, read the changes and back up the data. Then
+  set `WR_VERSION` to the new release tag and run `docker compose pull && docker compose up -d`.
+  Kratos and ClickHouse migrations run at startup.
 
 ## Development
 
 Start infrastructure with `docker compose -f deploy/docker-compose.dev.yml up -d`.
 The development services publish loopback ports for local integration tests.
+To run the current checkout from source, use
+`docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 Run `go vet ./...` and `go test ./...` from the root. Configure
 `WR_TEST_CLICKHOUSE` and `WR_TEST_S3` to enable the live integration suites.
 From `ui/`, run `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
@@ -124,19 +187,20 @@ licensed and pinned with its [license](web/recorder/rrweb.LICENSE) and
 
 ### Browser and load checks
 
-For the browser suite, prepare a disposable Compose project with the four
-installation secrets in `deploy/.env.test`. Add
-`WR_TEST_ADMIN_EMAIL`, `WR_TEST_ADMIN_PASSWORD`, `WR_TEST_NEXT_EMAIL`, and
-`WR_TEST_NEXT_PASSWORD` for the two test administrators. The suite creates the
-first account, removes it during the revocation check, and deletes its demo
-recording. Use fresh data volumes for each full run.
+Generate the disposable browser fixture from the repository root. Each run
+creates the first administrator, removes that account during the revocation
+check, and deletes its demo recording. Use fresh volumes for each full run.
 
 ```sh
-docker compose --env-file deploy/.env.test -p webrerun-check up -d --build
+./deploy/generate-test-env.sh
+docker compose --env-file deploy/.env.test -f docker-compose.yml -f docker-compose.build.yml -p webrerun-check up -d --build
 cd ui
 pnpm exec playwright install chromium
 WR_TEST_COMPOSE_PROJECT=webrerun-check pnpm exec playwright test
 ```
+
+To use a system Chromium instead, set `WR_BROWSER_PATH=/usr/bin/chromium` when
+running Playwright and skip the browser download.
 
 Create a benchmark project that allows `http://localhost:8090`. For a local
 benchmark through the normal per-IP limiter, start the ingest service with

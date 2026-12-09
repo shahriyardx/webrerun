@@ -3,16 +3,23 @@ package httpx
 import (
 	"fmt"
 	"testing"
-	"time"
 )
 
-func TestLimiterNeverLocksOutNewVisitors(t *testing.T) {
+func TestLimiterEvictsLeastRecentlyUsedVisitor(t *testing.T) {
 	l := NewLimiter(0.001)
-	for i := range 200_000 {
-		l.ips[fmt.Sprint(i)] = ipLimit{seen: time.Now()}
+	l.capacity = 2
+	for range 100 {
+		l.Allow("203.0.113.1")
 	}
-	if !l.Allow("203.0.113.9") {
+	l.Allow("203.0.113.2")
+	if l.Allow("203.0.113.1") {
+		t.Fatal("first limit was not exhausted")
+	}
+	if !l.Allow("203.0.113.3") {
 		t.Fatal("a full table refused a new visitor")
+	}
+	if _, ok := l.ips["203.0.113.2"]; ok || l.Allow("203.0.113.1") {
+		t.Fatal("eviction did not preserve the recently used limit")
 	}
 }
 

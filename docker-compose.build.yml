@@ -1,0 +1,9 @@
+services:
+  webrerun:
+    image: webrerun:dev
+    build: .
+    pull_policy: build
+  webrerun-ui:
+    image: webrerun-ui:dev
+    build: ./ui
+    pull_policy: build

@@ -5,3 +5,4 @@ deploy/.env.test
 ui/
 spool/
 blobs/
+deploy/.env.test.*

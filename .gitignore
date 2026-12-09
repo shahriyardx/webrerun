@@ -10,3 +10,4 @@ ui/next-env.d.ts
 /.superpowers/
 ui/playwright-report/
 ui/.env.*
+deploy/.env.test.*

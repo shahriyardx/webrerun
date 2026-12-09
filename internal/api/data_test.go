@@ -210,3 +210,5 @@ func TestDeleteUserMatchesEarlierIdentity(t *testing.T) {
 		t.Fatalf("older user identity was missed: %+v %v", result, err)
 	}
 }
+
+func (testLive) active(context.Context, string, string) bool { return true }

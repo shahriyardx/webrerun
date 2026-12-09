@@ -1,0 +1,23 @@
+name: webrerun-integration
+services:
+  nats:
+    image: nats:2.12.15-alpine
+    command: ["-c", "/etc/nats/nats.conf"]
+    volumes: ["./nats.conf:/etc/nats/nats.conf:ro"]
+    ports: ["127.0.0.1:4222:4222"]
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.11.14.9
+    environment:
+      CLICKHOUSE_DB: webrerun
+      CLICKHOUSE_USER: webrerun
+      CLICKHOUSE_PASSWORD: webrerun-dev
+    volumes: ["./clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro"]
+    ports: ["127.0.0.1:8123:8123"]
+  seaweed:
+    image: chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: webrerun
+      AWS_SECRET_ACCESS_KEY: webrerun-dev
+      S3_BUCKET: webrerun
+    ports: ["127.0.0.1:18333:8333"]

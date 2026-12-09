@@ -34,6 +34,7 @@ type remotePart struct {
 
 type liveSource interface {
 	list(context.Context, string, string) []remotePart
+	active(context.Context, string, string) bool
 	open(context.Context, remotePart) (io.ReadCloser, error)
 	purge(context.Context, string, string) error
 }
@@ -46,11 +47,21 @@ type liveWriters struct {
 }
 
 func (l *liveWriters) list(ctx context.Context, project, sid string) []remotePart {
+	parts, _ := l.scan(ctx, project, sid)
+	return parts
+}
+
+func (l *liveWriters) active(ctx context.Context, project, sid string) bool {
+	parts, live := l.scan(ctx, project, sid)
+	return live || len(parts) > 0
+}
+
+func (l *liveWriters) scan(ctx context.Context, project, sid string) ([]remotePart, bool) {
 	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	nodes, err := l.store.Nodes.Keys(wait)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	owner := ""
 	if lease, err := l.store.Leases.Get(wait, writer.LeaseKey(model.Partition(sid, l.partitions))); err == nil {
@@ -58,6 +69,7 @@ func (l *liveWriters) list(ctx context.Context, project, sid string) []remotePar
 	}
 	// The current owner may have moved while its predecessor is still uploading.
 	list := make([]remotePart, 0)
+	live := false
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	limit := make(chan struct{}, 8)
@@ -69,7 +81,7 @@ func (l *liveWriters) list(ctx context.Context, project, sid string) []remotePar
 		case limit <- struct{}{}:
 		case <-wait.Done():
 			wg.Wait()
-			return list
+			return list, live
 		}
 		wg.Go(func() {
 			defer func() { <-limit }()
@@ -79,13 +91,18 @@ func (l *liveWriters) list(ctx context.Context, project, sid string) []remotePar
 			}
 			base := strings.TrimRight(string(node.Value()), "/") + "/internal/live/" + sid
 			q := url.Values{"project": {project}}
-			body, err := l.get(wait, base+"?"+q.Encode())
+			res, err := l.getResponse(wait, base+"?"+q.Encode())
 			if err != nil {
 				return
 			}
-			defer body.Close()
+			defer res.Body.Close()
+			if res.Header.Get(writer.LiveSessionHeader) == "true" {
+				mu.Lock()
+				live = true
+				mu.Unlock()
+			}
 			var parts []writer.LivePart
-			if err := json.NewDecoder(io.LimitReader(body, 1<<20)).Decode(&parts); err != nil {
+			if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&parts); err != nil {
 				return
 			}
 			var found []remotePart
@@ -102,7 +119,7 @@ func (l *liveWriters) list(ctx context.Context, project, sid string) []remotePar
 		})
 	}
 	wg.Wait()
-	return list
+	return list, live
 }
 
 func (l *liveWriters) purge(ctx context.Context, project, sid string) error {
@@ -157,7 +174,7 @@ func (l *liveWriters) purgeNode(ctx context.Context, id, sid, query string) erro
 	return nil
 }
 
-func (l *liveWriters) get(ctx context.Context, address string) (io.ReadCloser, error) {
+func (l *liveWriters) getResponse(ctx context.Context, address string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", address, nil)
 	if err != nil {
 		return nil, err
@@ -174,11 +191,15 @@ func (l *liveWriters) get(ctx context.Context, address string) (io.ReadCloser, e
 		}
 		return nil, fmt.Errorf("live writer HTTP %d", res.StatusCode)
 	}
-	return res.Body, nil
+	return res, nil
 }
 
 func (l *liveWriters) open(ctx context.Context, p remotePart) (io.ReadCloser, error) {
-	return l.get(ctx, p.URL)
+	res, err := l.getResponse(ctx, p.URL)
+	if err != nil {
+		return nil, err
+	}
+	return res.Body, nil
 }
 
 type replayPart struct {

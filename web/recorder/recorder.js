@@ -49,10 +49,12 @@
     }
     window.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") {
+        if (ownLock()) refreshLock();
         saveSession();
         flush(true);
       } else {
         markActivity();
+        if (ownLock()) refreshLock();
       }
     });
     window.addEventListener("pagehide", () => {
@@ -65,6 +67,7 @@
     });
     setInterval(() => {
       if (state && ownLock()) refreshLock();
+      prepareBatch();
     }, 2000);
     setInterval(() => flush(false), 10_000);
     setInterval(() => refreshConfig().catch(() => {}), 60_000);
@@ -163,7 +166,7 @@
   }
 
   function refreshLock() {
-    write("localStorage", "wr_lock:" + state.id, { owner, at: Date.now() });
+    write("localStorage", "wr_lock:" + state.id, { owner, at: Date.now(), hidden: document.visibilityState === "hidden" });
   }
 
   function releaseLock() {
@@ -188,7 +191,7 @@
         const lock = readLock(candidate);
         if (previous?.key === key && Number.isSafeInteger(previous.next) &&
             now - previous.last < config.idle_minutes * 60_000 &&
-            (!lock || lock.owner === owner || now - lock.at > 6000)) {
+            (!lock || lock.owner === owner || now - lock.at > (lock.hidden ? 120_000 : 6000))) {
           state = previous;
           state.last = now;
           if (!window.webrerunUser && !Object.values(user).some(Boolean)) user = shortUser(previous.user);
@@ -550,10 +553,8 @@
   }
 
   let encoding = Promise.resolve();
-  function flush(hidden) {
-    if (!state) return;
-    if (hidden) beaconQueue();
-    if (state.sample && (captured.events.length || captured.logs.length || captured.network.length ||
+  function prepareBatch() {
+    if (state?.sample && (captured.events.length || captured.logs.length || captured.network.length ||
         captured.pages.length || captured.dirty)) {
       const batch = captured;
       const session = state;
@@ -574,6 +575,11 @@
         await encode(meta, batch.events, session, sequence);
       }).catch(() => {});
     }
+  }
+
+  function flush(hidden) {
+    if (hidden) beaconQueue();
+    prepareBatch();
     encoding.then(() => deliver(hidden));
   }
 

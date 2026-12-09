@@ -75,6 +75,7 @@ func (b benchmark) run(ctx context.Context) error {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.MaxIdleConns = 256
 	transport.MaxIdleConnsPerHost = 256
+	transport.MaxConnsPerHost = 512
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	var clients sync.WaitGroup
@@ -179,6 +180,11 @@ type event struct {
 	Data      any   `json:"data"`
 }
 
+var gzipPool = sync.Pool{New: func() any {
+	z, _ := gzip.NewWriterLevel(io.Discard, gzip.BestSpeed)
+	return z
+}}
+
 func payload(now time.Time, seq int, origin string, visitor int) (int, []byte, error) {
 	ts := now.UnixMilli()
 	page := origin + "/demo"
@@ -203,7 +209,12 @@ func payload(now time.Time, seq int, origin string, visitor int) (int, []byte, e
 	}
 	events = append(events, event{3, ts, map[string]any{"source": 2, "type": 2, "id": 3, "x": 150 + visitor%100, "y": 200}})
 	var out bytes.Buffer
-	z, _ := gzip.NewWriterLevel(&out, gzip.BestSpeed)
+	z := gzipPool.Get().(*gzip.Writer)
+	defer func() {
+		z.Reset(io.Discard)
+		gzipPool.Put(z)
+	}()
+	z.Reset(&out)
 	if err := json.NewEncoder(z).Encode(meta); err != nil {
 		return 0, nil, err
 	}

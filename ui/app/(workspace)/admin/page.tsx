@@ -4,6 +4,8 @@ import { RecordingChart } from "@/components/application/dashboard/recording-cha
 import { StatCards } from "@/components/application/dashboard/stat-cards";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { appOrigin } from "@/lib/auth";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatBytes } from "@/lib/format";
 import type { Admin, Project, Settings } from "@/lib/models";
 import { identifySnippet, recorderSnippet } from "./form-data";
@@ -43,6 +45,8 @@ export default async function AdminPage() {
     const day = new Date(now.getTime() - (6 - index) * 86_400_000);
     return { label: label.format(day), sessions: perDay.get(day.toISOString().slice(0, 10)) ?? 0 };
   });
+  const host = new URL(appOrigin()).hostname;
+  const warnProxy = process.env.WR_TRUST_PROXY !== "true" && !["localhost", "127.0.0.1", "[::1]"].includes(host);
   const publicIngest = process.env.WR_PUBLIC_INGEST_URL ?? "http://localhost:8080";
 
   return (
@@ -51,6 +55,11 @@ export default async function AdminPage() {
         <h1>Administration</h1>
         <p>Manage projects, recording limits, access, and retained data.</p>
       </div>
+      {warnProxy && (
+        <Alert variant="destructive">
+          <AlertDescription>Public sign-in shares one request limit. Set WR_TRUST_PROXY=true after configuring the reverse proxy to forward the client IP.</AlertDescription>
+        </Alert>
+      )}
       <StatCards stats={[
         { icon: Film, label: "Recorded sessions", value: stats.projects.reduce((sum, row) => sum + row.sessions, 0).toLocaleString("en") },
         { icon: Database, label: "Recording storage", value: formatBytes(stats.projects.reduce((sum, row) => sum + row.bytes, 0)) },

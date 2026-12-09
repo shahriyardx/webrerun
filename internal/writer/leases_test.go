@@ -104,3 +104,15 @@ func TestLiveDeletionPurgesPendingSpoolAndRows(t *testing.T) {
 		t.Fatal("spool or index state survived")
 	}
 }
+
+func TestLiveHandlerReportsSessionWithoutParts(t *testing.T) {
+	w, _, _ := testWriter(t)
+	w.sessions[testProject+"/"+testSID] = &session{last: time.Now(), bytes: int64(w.settings().SessionMB) << 20}
+	req := httptest.NewRequest("GET", "/internal/live/"+testSID+"?project="+testProject, nil)
+	req.Header.Set("Wr-Internal-Key", "internal")
+	res := httptest.NewRecorder()
+	w.LiveHandler("internal").ServeHTTP(res, req)
+	if res.Code != 200 || res.Header().Get(LiveSessionHeader) != "true" || res.Body.String() != "[]\n" {
+		t.Fatalf("live session without parts: HTTP %d %v %s", res.Code, res.Header(), res.Body.String())
+	}
+}

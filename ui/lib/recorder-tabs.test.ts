@@ -104,3 +104,29 @@ test("a tab that lost its session to another tab never reuses a batch number and
   await expect.poll(() => first.fetched.length).toBe(3);
   expect(first.fetched[2].session).not.toBe(session);
 });
+
+test("prepares the next batch without sending and beacons it synchronously on close", async () => {
+  const tab = openTab(memoryStorage());
+  await expect.poll(() => tab.ticks.has(10_000)).toBe(true);
+  tab.emit({ type: 2, timestamp: Date.now(), data: {} });
+  tab.ticks.get(2000)!();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(tab.fetched).toEqual([]);
+  tab.listeners.get("pagehide")!();
+  expect(tab.beaconed).toHaveLength(1);
+});
+
+test("keeps the session of a hidden tab between throttled heartbeats", async () => {
+  const storage = memoryStorage();
+  const first = openTab(storage);
+  await expect.poll(() => first.ticks.has(10_000)).toBe(true);
+  const id = JSON.parse(storage.getItem("wr_last")!);
+  first.document.visibilityState = "hidden";
+  first.listeners.get("visibilitychange")!();
+  const lockKey = "wr_lock:" + id;
+  const lock = JSON.parse(storage.getItem(lockKey)!);
+  storage.setItem(lockKey, JSON.stringify({ ...lock, at: Date.now() - 60_000 }));
+  const next = openTab(storage);
+  await expect.poll(() => next.ticks.has(10_000)).toBe(true);
+  expect(JSON.parse(storage.getItem("wr_last")!)).not.toBe(id);
+});

@@ -104,6 +104,11 @@ func run(parent context.Context) error {
 			return err
 		}
 		if writes {
+			advisories, err := writer.WatchMaxDeliveries(nc)
+			if err != nil {
+				return err
+			}
+			defer advisories.Unsubscribe()
 			wr, err = writer.New(cfg.SpoolDir, storage, index, state.Settings, state)
 			if err != nil {
 				return err

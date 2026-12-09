@@ -8,10 +8,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"time"
 
 	"webrerun/internal/httpx"
 	"webrerun/internal/model"
 )
+
+const LiveSessionHeader = "Wr-Session-Live"
 
 type LivePart struct {
 	Start int64 `json:"start"`
@@ -76,6 +79,9 @@ func (w *Writer) LiveHandler(key string) http.Handler {
 		}
 		list := []LivePart{}
 		w.mu.Lock()
+		if s := w.sessions[project+"/"+sid]; s != nil && time.Since(s.last) <= w.settings().Idle()+time.Minute {
+			res.Header().Set(LiveSessionHeader, "true")
+		}
 		for _, p := range w.parts {
 			if p.SID == sid && p.Project == project && p.Committed > 0 {
 				list = append(list, LivePart{p.Start, p.Committed})

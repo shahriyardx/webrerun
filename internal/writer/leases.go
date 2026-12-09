@@ -3,12 +3,14 @@ package writer
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
 	"time"
 
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"webrerun/internal/kv"
 )
@@ -118,7 +120,7 @@ func (b *Balancer) tickWithLifetime(ctx, lifetime context.Context) error {
 func (b *Balancer) consume(ctx context.Context, p int, done chan struct{}) {
 	defer close(done)
 	name := fmt.Sprintf("w-p%d", p)
-	config := jetstream.ConsumerConfig{Durable: name, FilterSubject: fmt.Sprintf("rec.%d.*", p), AckPolicy: jetstream.AckExplicitPolicy, AckWait: 30 * time.Second, MaxAckPending: 128}
+	config := jetstream.ConsumerConfig{Durable: name, FilterSubject: fmt.Sprintf("rec.%d.*", p), AckPolicy: jetstream.AckExplicitPolicy, AckWait: 30 * time.Second, MaxAckPending: 128, MaxDeliver: maxDeliveries}
 	for ctx.Err() == nil {
 		c, err := b.store.JS.CreateOrUpdateConsumer(ctx, kv.Stream, config)
 		if err == nil {
@@ -187,4 +189,21 @@ func (b *Balancer) stop() {
 		_ = b.store.Nodes.Delete(ctx, b.id, jetstream.LastRevision(b.nodeRevision))
 		b.nodeRevision = 0
 	}
+}
+
+// A failed spool/state write can redeliver every two seconds. Keep at
+// least the stream's full 24-hour retry window at that cadence.
+const maxDeliveries = 24*60*60/2 + 1
+
+func WatchMaxDeliveries(nc *nats.Conn) (*nats.Subscription, error) {
+	return nc.Subscribe("$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES."+kv.Stream+".*", func(msg *nats.Msg) {
+		var event struct {
+			Consumer   string `json:"consumer"`
+			Sequence   uint64 `json:"stream_seq"`
+			Deliveries uint64 `json:"deliveries"`
+		}
+		if json.Unmarshal(msg.Data, &event) == nil {
+			slog.Error("recording batch delivery exhausted", "consumer", event.Consumer, "stream_sequence", event.Sequence, "deliveries", event.Deliveries)
+		}
+	})
 }

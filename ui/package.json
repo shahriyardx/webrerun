@@ -17,7 +17,6 @@
     "@fontsource/ibm-plex-mono": "^5.2.0",
     "@ory/elements-react": "1.5.0",
     "@ory/nextjs": "1.1.0",
-    "@remixicon/react": "^4.9.0",
     "@tanstack/react-table": "^8.21.3",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

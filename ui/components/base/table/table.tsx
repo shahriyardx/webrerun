@@ -10,7 +10,7 @@ import {
   TableHeader,
 } from "react-aria-components";
 import type { TableProps as AriaTableProps } from "react-aria-components";
-import { cx } from "@/utils/cx";
+import { cn } from "cn";
 
 /**
  * Table primitive — built on react-aria-components `Table` for semantic markup,
@@ -41,11 +41,11 @@ export interface TableProps extends Omit<AriaTableProps, "className"> {
 
 export function Table({ size = "md", className, containerClassName, ref, ...props }: TableProps) {
   return (
-    <div className={cx("w-full overflow-x-auto", containerClassName)}>
+    <div className={cn("w-full overflow-x-auto", containerClassName)}>
       <AriaTable
         ref={ref}
         {...props}
-        className={cx("bui-table", size === "sm" && "bui-table-sm", className)}
+        className={cn("bui-table", size === "sm" && "bui-table-sm", className)}
       />
     </div>
   );

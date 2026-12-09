@@ -191,17 +191,6 @@
   @apply text-sm text-muted-foreground;
 }
 
-:root {
-  --font-inter: "Instrument Sans Variable";
-  --font-mono-source: "IBM Plex Mono";
-  --color-text-primary: var(--foreground);
-  --color-text-secondary: var(--muted-foreground);
-  --color-text-tertiary: var(--muted-foreground);
-  --color-border-table: var(--border);
-  --color-background-secondary-default: var(--card);
-  --color-chart-2-active: var(--primary);
-}
-
 .activity-row {
   @apply flex w-full flex-col gap-2 border-b px-4 py-3 text-left transition-colors hover:bg-accent/65 focus-visible:outline-2 focus-visible:-outline-offset-2 aria-pressed:bg-accent;
 }

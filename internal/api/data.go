@@ -365,17 +365,27 @@ func (d *Data) removeUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *Data) stats(w http.ResponseWriter, r *http.Request) {
-	var rows []struct {
+	var projects []struct {
 		Project  string `json:"project_id"`
 		Sessions uint64 `json:"sessions"`
 		Bytes    uint64 `json:"bytes"`
 	}
-	const sql = `SELECT project_id, uniqExact(tuple(started_at,session_id)) AS sessions, sum(bytes) AS bytes FROM sessions GROUP BY project_id`
-	if err := d.index.Query(r.Context(), sql, nil, &rows); err != nil {
+	var daily []struct {
+		Day      string `json:"day"`
+		Sessions uint64 `json:"sessions"`
+	}
+	const totals = `SELECT project_id, uniqExact(tuple(started_at,session_id)) AS sessions, sum(bytes) AS bytes FROM sessions GROUP BY project_id`
+	const trend = `SELECT toString(toDate(started_at)) AS day, uniqExact(tuple(project_id,started_at,session_id)) AS sessions
+		FROM sessions WHERE started_at >= toStartOfDay(now('UTC')) - INTERVAL 6 DAY GROUP BY day ORDER BY day`
+	if err := d.index.Query(r.Context(), totals, nil, &projects); err != nil {
 		reply(w, err)
 		return
 	}
-	httpx.JSON(w, 200, rows)
+	if err := d.index.Query(r.Context(), trend, nil, &daily); err != nil {
+		reply(w, err)
+		return
+	}
+	httpx.JSON(w, 200, map[string]any{"projects": projects, "daily": daily})
 }
 
 const maxReplayMember = 64 << 20

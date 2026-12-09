@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,6 +21,16 @@ type Client struct {
 	base     url.URL
 	database string
 	http     *http.Client
+}
+
+type queryError struct {
+	status int
+	code   string
+	body   string
+}
+
+func (e *queryError) Error() string {
+	return fmt.Sprintf("ClickHouse HTTP %d: %s", e.status, e.body)
 }
 
 func Open(address string) (*Client, error) {
@@ -48,6 +59,17 @@ func (c *Client) request(ctx context.Context, sql string, params Params, data io
 	}
 	if token, ok := ctx.Value(dedupKey{}).(string); ok && data != nil {
 		query.Set("insert_deduplication_token", token)
+		query.Set("query_id", "wr-index-"+token)
+		query.Set("replace_running_query", "0")
+		query.Set("max_execution_time", "4")
+		// Outbox chunks contain at most 2,000 rows for a single partition.
+		// Keep each synchronous insert in one block, including during retries.
+		query.Set("async_insert", "0")
+		query.Set("deduplicate_insert", "enable")
+		query.Set("input_format_parallel_parsing", "0")
+		query.Set("max_insert_threads", "1")
+		query.Set("max_insert_block_size", "8192")
+		query.Set("max_insert_block_size_bytes", "0")
 	}
 	if data == nil {
 		data = strings.NewReader(sql)
@@ -70,7 +92,7 @@ func (c *Client) request(ctx context.Context, sql string, params Params, data io
 	if res.StatusCode != http.StatusOK {
 		defer res.Body.Close()
 		b, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
-		return nil, fmt.Errorf("ClickHouse HTTP %d: %s", res.StatusCode, strings.TrimSpace(string(b)))
+		return nil, &queryError{status: res.StatusCode, code: res.Header.Get("X-ClickHouse-Exception-Code"), body: strings.TrimSpace(string(b))}
 	}
 	return res.Body, nil
 }
@@ -143,6 +165,47 @@ type dedupKey struct{}
 // with the same token (tables keep a window of recent tokens).
 func WithDedupToken(ctx context.Context, token string) context.Context {
 	return context.WithValue(ctx, dedupKey{}, token)
+}
+
+// CancelIndexInsert waits until an ambiguous HTTP insert is no longer running.
+func (c *Client) CancelIndexInsert(ctx context.Context, token string) error {
+	err := c.Exec(ctx, "KILL QUERY WHERE query_id = {id:String} SYNC", Params{"id": "wr-index-" + token})
+	var q *queryError
+	if errors.As(err, &q) && q.code == "785" { // NOTHING_TO_KILL
+		return nil
+	}
+	return err
+}
+
+// WithIndexReceipt annotates an already encoded row from the writer's outbox.
+func WithIndexReceipt(row json.RawMessage, table, id string) json.RawMessage {
+	suffix := `,"index_receipt":` + strconv.Quote(id) + "}"
+	if table == "sessions" {
+		suffix = `,"index_receipts":[` + strconv.Quote(id) + "]}"
+	}
+	return append(bytes.Clone(row[:len(row)-1]), suffix...)
+}
+
+// IndexReceipts reports which rows of a previously attempted insert are
+// present, even if its ClickHouse block deduplication token has been evicted.
+func (c *Client) IndexReceipts(ctx context.Context, table, day, token string) (map[string]bool, error) {
+	var source string
+	switch table {
+	case "sessions":
+		source = "SELECT arrayJoin(index_receipts) AS receipt FROM sessions WHERE toDate(started_at) = {day:Date}"
+	case "logs", "network", "pageviews":
+		source = "SELECT index_receipt AS receipt FROM " + table + " WHERE toDate(ts) = {day:Date}"
+	default:
+		return nil, fmt.Errorf("unknown ClickHouse table")
+	}
+	var rows []struct{ Receipt string }
+	err := c.Query(ctx, "SELECT receipt FROM ("+source+") WHERE startsWith(receipt, {prefix:String})",
+		Params{"day": day, "prefix": token + "/"}, &rows)
+	found := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		found[r.Receipt] = true
+	}
+	return found, err
 }
 
 func Millis(ms int64) string  { return strconv.FormatInt(ms, 10) }

@@ -1,5 +1,5 @@
 <clickhouse>
-    <max_server_memory_usage>322122547</max_server_memory_usage>
+    <max_server_memory_usage replace="1" from_env="WR_CH_MEMORY_BYTES">322122547</max_server_memory_usage>
     <mark_cache_size>33554432</mark_cache_size>
     <uncompressed_cache_size>0</uncompressed_cache_size>
     <background_pool_size>16</background_pool_size>

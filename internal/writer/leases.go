@@ -120,7 +120,7 @@ func (b *Balancer) tickWithLifetime(ctx, lifetime context.Context) error {
 func (b *Balancer) consume(ctx context.Context, p int, done chan struct{}) {
 	defer close(done)
 	name := fmt.Sprintf("w-p%d", p)
-	config := jetstream.ConsumerConfig{Durable: name, FilterSubject: fmt.Sprintf("rec.%d.*", p), AckPolicy: jetstream.AckExplicitPolicy, AckWait: 30 * time.Second, MaxAckPending: 128, MaxDeliver: maxDeliveries}
+	config := jetstream.ConsumerConfig{Durable: name, FilterSubject: fmt.Sprintf("rec.%d.*", p), AckPolicy: jetstream.AckExplicitPolicy, AckWait: 30 * time.Second, MaxAckPending: 512, MaxDeliver: maxDeliveries}
 	for ctx.Err() == nil {
 		c, err := b.store.JS.CreateOrUpdateConsumer(ctx, kv.Stream, config)
 		if err == nil {
@@ -139,7 +139,7 @@ func (b *Balancer) consume(ctx context.Context, p int, done chan struct{}) {
 
 func (b *Balancer) fetch(ctx context.Context, c jetstream.Consumer) error {
 	for ctx.Err() == nil {
-		messages, err := c.Fetch(16, jetstream.FetchMaxWait(time.Second))
+		messages, err := c.Fetch(32, jetstream.FetchMaxBytes((6<<20)+(64<<10)), jetstream.FetchMaxWait(time.Second))
 		if err != nil {
 			return err
 		}

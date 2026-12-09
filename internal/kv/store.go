@@ -16,6 +16,7 @@ import (
 )
 
 const Stream = "REC"
+const WriterRegistrationTTL = 15 * time.Second
 
 var ErrNotFound = errors.New("not found")
 
@@ -47,11 +48,15 @@ func Open(ctx context.Context, js jetstream.JetStream, replicas int) (*Store, er
 		ttl    time.Duration
 	}{
 		{"wr_settings", &s.settings, 0}, {"wr_projects", &s.projects, 0}, {"wr_secrets", &s.secrets, 0},
-		{"wr_leases", &s.Leases, 15 * time.Second}, {"wr_nodes", &s.Nodes, 15 * time.Second},
+		{"wr_leases", &s.Leases, 15 * time.Second}, {"wr_nodes", &s.Nodes, WriterRegistrationTTL},
 		{"wr_deleted", &s.deleted, 3650 * 24 * time.Hour},
-		{"wr_progress", &s.progress, 36 * time.Hour},
+		{"wr_progress", &s.progress, 3652 * 24 * time.Hour},
 	} {
-		*b.target, err = js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: b.name, TTL: b.ttl, Replicas: replicas})
+		config := jetstream.KeyValueConfig{Bucket: b.name, TTL: b.ttl, Replicas: replicas}
+		if b.name == "wr_progress" {
+			config.LimitMarkerTTL = time.Minute // enables a retention deadline per recording
+		}
+		*b.target, err = js.CreateOrUpdateKeyValue(ctx, config)
 		if err != nil {
 			return nil, fmt.Errorf("set up %s: %w", b.name, err)
 		}

@@ -7,6 +7,7 @@ require (
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/nats-io/nats-server/v2 v2.15.3
 	github.com/nats-io/nats.go v1.56.0
+	go.etcd.io/bbolt v1.5.1
 	golang.org/x/time v0.16.0
 )
 

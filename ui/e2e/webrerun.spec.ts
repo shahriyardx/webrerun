@@ -167,12 +167,14 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(nextPage.getByRole("alert").filter({ hasText: "last administrator" })).toBeVisible();
   });
 
-  await test.step("update ClickHouse TTL and verify the idle part moved from the spool into storage", async () => {
+  await test.step("update ClickHouse TTL and replay the archived part", async () => {
     await nextPage.getByLabel("Retention (days)").fill("29");
     await nextPage.getByRole("button", { name: "Save settings" }).click();
     await expect.poll(() => compose("clickhouse", 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "SHOW CREATE TABLE webrerun.sessions"')).toMatch(/toIntervalDay\((?:_CAST\()?29/);
     await expect.poll(() => compose("webrerun", "find /var/lib/webrerun/blobs -type f | grep /" + sid + "/ || true"), { timeout: 165_000, intervals: [1000, 3000, 5000] }).toMatch(new RegExp("/" + sid + "/"));
-    expect(compose("webrerun", "find /var/lib/webrerun/spool -type f | grep " + sid + " || true")).toBe("");
+    const response = await nextPage.request.get(replayPage.replace("/sessions/", "/replay/"));
+    expect(response.ok()).toBe(true);
+    expect(await response.json()).toEqual(expect.arrayContaining([expect.objectContaining({ type: 2 })]));
     await nextPage.screenshot({ path: testInfo.outputPath("admin.png"), fullPage: true });
   });
   await test.step("delete an ended recording and verify the archived part is gone", async () => {

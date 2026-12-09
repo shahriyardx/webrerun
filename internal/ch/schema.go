@@ -57,6 +57,15 @@ func (c *Client) Migrate(ctx context.Context, days int) error {
 		if err := c.Exec(ctx, "ALTER TABLE "+t.name+" MODIFY SETTING non_replicated_deduplication_window = 1000", nil); err != nil {
 			return fmt.Errorf("dedupe window %s: %w", t.name, err)
 		}
+		// Session rows merge into aggregates. Keep every receipt involved in that
+		// merge so old outbox entries can still be reconciled after a restart.
+		receipt := "index_receipt String"
+		if t.name == "sessions" {
+			receipt = "index_receipts SimpleAggregateFunction(groupUniqArrayArray, Array(String))"
+		}
+		if err := c.Exec(ctx, "ALTER TABLE "+t.name+" ADD COLUMN IF NOT EXISTS "+receipt, nil); err != nil {
+			return fmt.Errorf("index receipts %s: %w", t.name, err)
+		}
 	}
 	// Install the membership columns on databases created before user erasure
 	// could search every identity observed in a session.

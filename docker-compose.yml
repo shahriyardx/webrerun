@@ -60,6 +60,7 @@ services:
       CLICKHOUSE_DB: webrerun
       CLICKHOUSE_USER: webrerun
       CLICKHOUSE_PASSWORD: ${WR_CH_PASSWORD:?set WR_CH_PASSWORD in .env}
+      WR_CH_MEMORY_BYTES: "${WR_CH_MEMORY_BYTES:-322122547}"
     volumes:
       - ./deploy/clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
       - clickhouse:/var/lib/clickhouse

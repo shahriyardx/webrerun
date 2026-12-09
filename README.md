@@ -6,8 +6,10 @@ recordings by project, time, browser, and user.
 
 ## Quick start
 
-Use Docker with Compose v2 and at least 2 GB of RAM. Generate installation
-secrets in the repository root before the first start.
+Use Docker with Compose v2 and at least 2 GB of RAM. Compose pulls the public
+Linux amd64 images from GHCR. For other architectures, use the source build
+override in the Development section. Generate installation secrets in the
+repository root before the first start.
 
 ```sh
 umask 077

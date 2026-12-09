@@ -119,7 +119,9 @@ Session rules:
 
 Sending:
 
-- Every 10 seconds, and when the page is hidden, the recorder sends one batch.
+- Every 2 seconds the recorder compresses buffered events without sending them.
+  The send loop drains prepared batches every 10 seconds. Hiding the page
+  immediately beacons prepared batches that fit the browser keepalive budget.
 - Body = gzip(meta JSON) followed by gzip(events JSON array). Compression uses the
   browser's built-in `CompressionStream`. Browsers without it are not recorded.
 - Query string: `k` project key, `s` session id, `n` batch number, `m` byte length of
@@ -216,7 +218,9 @@ Parts and uploads:
 
 Live replay: the API discovers parts from registered writers, including the
 previous owner during a handoff (`GET /internal/live/{sid}` with the shared
-internal key). These parts are merged with the uploaded recording.
+internal key). These parts are merged with the uploaded recording. The same
+request reports active sessions in memory, including sessions over the replay
+size cap, so deletion can wait until recording ends.
 
 Known limits (documented, not bugs):
 
@@ -372,7 +376,10 @@ values inside snapshots, and literal rendering of console text. Separate
 Chromium checks verified sign-in with an enrolled passkey and password sign-in
 with TOTP step-up.
 
-Go race tests ran against ClickHouse and SeaweedFS. The frontend passed lint,
+Go race tests ran against ClickHouse and SeaweedFS. The failover integration
+check killed one of two writer processes, verified the surviving process took
+the partition, and verified exactly two ordered batches in replay after the
+killed writer’s persistent spool recovered into shared S3 storage. The frontend passed lint,
 type checking, unit tests, and the production build.
 
 The following idle measurements come from `docker stats --no-stream` on the
@@ -405,3 +412,21 @@ distinct client addresses.
 | Total memory in one snapshot during the run | 465.49 MiB |
 
 SMTP delivery and multi-host deployment were outside the local release checks.
+
+### Higher-concurrency intake
+
+These runs used one writer, local disk, and the same 16-CPU host. Each simulated
+session submitted six batches at 10-second intervals. Each run in the table
+started without queued benchmark traffic. The 100,000-session run used the
+published `v0.1.0` images and fresh Compose volumes.
+
+| Concurrent sessions | Accepted batches | Failed batches | Ingest p99 | Sessions indexed at end of ingest |
+|---:|---:|---:|---:|---:|
+| 10,000 | 60,000 | 0 | 0.28 ms | 2,637 |
+| 100,000 | 600,000 | 0 | 11.02 ms | 2,332 |
+
+Ingest latency ends at JetStream acknowledgment. At both cutoffs the writer
+was still draining the queue. The indexed-session column counts sessions with
+at least one batch indexed. These runs establish intake capacity for the
+tested workload. They do not establish sustained indexing or replay
+availability at those rates.

@@ -37,6 +37,12 @@ func (i *index) Insert(_ context.Context, table string, rows []any) error {
 	return nil
 }
 
+func (i *index) IndexReceipts(context.Context, string, string, string) (map[string]bool, error) {
+	return nil, nil
+}
+
+func (i *index) CancelIndexInsert(context.Context, string) error { return nil }
+
 type delivery struct {
 	jetstream.Msg
 	hdr                       nats.Header
@@ -407,6 +413,88 @@ func TestFlushCheckpointsProgressOnceForMultipleBatches(t *testing.T) {
 	}
 	if !a.acked || !b.acked || i.inserted["sessions"] != 2 {
 		t.Fatal("the checkpoint did not release both batches to the index")
+	}
+}
+
+func TestLaterWriterDoesNotClaimAnEarlierUnseenBatch(t *testing.T) {
+	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	first, _, earlyIndex := testWriter(t)
+	second, _, lateIndex := testWriter(t)
+	first.shared, second.shared = state, state
+	now := time.Now()
+	early, late := batch(now, 0), batch(now, 1)
+	first.accept(t.Context(), early, now)
+	first.checkpoint(now)
+	second.accept(t.Context(), late, now)
+	second.flush(t.Context(), now)
+	first.flush(t.Context(), now)
+	if !early.acked || !late.acked || earlyIndex.inserted["logs"] != 1 || lateIndex.inserted["logs"] != 1 {
+		t.Fatalf("handoff lost a batch: early=%+v late=%+v", earlyIndex, lateIndex)
+	}
+}
+
+func TestClaimSurvivesCrashBeforeOutboxPromotion(t *testing.T) {
+	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	first, blobs, recoveredIndex := testWriter(t)
+	second, _, lateIndex := testWriter(t)
+	first.shared, second.shared = state, state
+	now := time.Now()
+	early := batch(now, 0)
+	first.accept(t.Context(), early, now)
+	first.checkpoint(now)
+	b := first.draft.Batches[0]
+	claim, err := state.ClaimIndex(t.Context(), testProject+"."+testSID, b.Progress, first.spoolID, first.draft.ID, []uint64{0})
+	if err != nil || !claim.Sequences.Contains(0) {
+		t.Fatalf("shared claim was not recorded: %+v, %v", claim, err)
+	}
+	first.Close()
+	second.accept(t.Context(), batch(now, 0), now)
+	second.accept(t.Context(), batch(now, 1), now)
+	second.flush(t.Context(), now)
+	restarted, err := New(first.dir, blobs, recoveredIndex, kv.DefaultSettings, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	restarted.flush(t.Context(), now)
+	if recoveredIndex.inserted["logs"] != 1 || lateIndex.inserted["logs"] != 1 {
+		t.Fatalf("recovery lost or duplicated a claimed batch: recovered=%+v late=%+v", recoveredIndex, lateIndex)
+	}
+}
+
+func TestPurgeRemovesOneSessionFromDurableIndexQueue(t *testing.T) {
+	w, blobs, idx := testWriter(t)
+	idx.fail = true
+	now := time.Now()
+	erased, kept := batch(now, 0), batch(now, 0)
+	kept.hdr.Set("Wr-Project", "112233445566")
+	w.accept(t.Context(), erased, now)
+	w.accept(t.Context(), kept, now)
+	w.flush(t.Context(), now)
+	if !erased.acked || !kept.acked {
+		t.Fatal("failed inserts did not leave acknowledged work in the durable queue")
+	}
+	if err := w.purge(t.Context(), testProject, testSID); err != nil {
+		t.Fatal(err)
+	}
+	w.Close()
+	idx.fail = false
+	restarted, err := New(w.dir, blobs, idx, kv.DefaultSettings, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	restarted.flush(t.Context(), now)
+	if idx.inserted["sessions"] != 1 || idx.inserted["logs"] != 1 {
+		t.Fatalf("queue erasure lost or resurrected a session: %+v", idx)
 	}
 }
 

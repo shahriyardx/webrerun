@@ -117,6 +117,7 @@ func run(parent context.Context) error {
 			private.Handle("/internal/live/", wr.LiveHandler(key))
 			incoming := make(chan jetstream.Msg, 16)
 			leases := writer.NewBalancer(state, cfg.NodeID, cfg.InternalURL, cfg.Partitions, incoming)
+			wr.BindRegistration(leases)
 			jobs = append(jobs, leases.Run, wr.RunUploads, func(ctx context.Context) { wr.Run(ctx, incoming) })
 		}
 		if apiRole {

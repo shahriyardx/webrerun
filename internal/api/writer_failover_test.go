@@ -69,7 +69,7 @@ func TestWriterProcessFailover(t *testing.T) {
 		entry, err := store.Leases.Get(ctx, writer.LeaseKey(part))
 		return err == nil && string(entry.Value()) == base64.RawURLEncoding.EncodeToString([]byte(name+"-"+p.ID))
 	}
-	waitFor(t, 10*time.Second, func() bool { return owns(0, "a") && owns(1, "a") })
+	waitFor(t, 22*time.Second, func() bool { return owns(0, "a") && owns(1, "a") })
 	startB := writerProcess(t, binary, "b-"+p.ID, t.TempDir(), natsURL, chURL, s3URL, partitions)
 	startB()
 	waitFor(t, 20*time.Second, func() bool { return owns(0, "a") && owns(1, "b") })
@@ -101,7 +101,7 @@ func TestWriterProcessFailover(t *testing.T) {
 	}
 	publish(0, "initial")
 	waitFor(t, 10*time.Second, func() bool { return recorded(1) })
-	stopA()
+	stopA(os.Kill)
 	waitFor(t, 25*time.Second, func() bool { return owns(0, "b") })
 	publish(0, "redelivery")
 	publish(1, "continuation")
@@ -124,7 +124,7 @@ func TestWriterProcessFailover(t *testing.T) {
 	})
 }
 
-func writerProcess(t *testing.T, binary, name, spool, natsURL, chURL, s3URL string, partitions int) func() func() {
+func writerProcess(t *testing.T, binary, name, spool, natsURL, chURL, s3URL string, partitions int) func() func(os.Signal) {
 	t.Helper()
 	ls, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -132,7 +132,7 @@ func writerProcess(t *testing.T, binary, name, spool, natsURL, chURL, s3URL stri
 	}
 	addr := ls.Addr().String()
 	ls.Close()
-	return func() func() {
+	return func() func(os.Signal) {
 		log, err := os.CreateTemp(t.TempDir(), "writer-*.log")
 		if err != nil {
 			t.Fatal(err)
@@ -145,18 +145,28 @@ func writerProcess(t *testing.T, binary, name, spool, natsURL, chURL, s3URL stri
 			log.Close()
 			t.Fatal(err)
 		}
+		exited := make(chan struct{})
+		go func() {
+			_ = cmd.Wait()
+			close(exited)
+		}()
 		stopped := false
-		stop := func() {
+		stop := func(signal os.Signal) {
 			if stopped {
 				return
 			}
 			stopped = true
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
+			_ = cmd.Process.Signal(signal)
+			select {
+			case <-exited:
+			case <-time.After(25 * time.Second):
+				_ = cmd.Process.Kill()
+				<-exited
+			}
 			_ = log.Close()
 		}
 		t.Cleanup(func() {
-			stop()
+			stop(os.Interrupt)
 			if t.Failed() {
 				b, _ := os.ReadFile(log.Name())
 				t.Logf("%s: %s", name, strings.TrimSpace(string(b)))

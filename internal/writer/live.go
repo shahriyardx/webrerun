@@ -42,7 +42,7 @@ func (w *Writer) LiveHandler(key string) http.Handler {
 					httpx.Error(res, 409, "session deletion has not been authorized")
 					return
 				}
-				if err := w.purge(project, sid); err != nil {
+				if err := w.purge(req.Context(), project, sid); err != nil {
 					httpx.Error(res, 500, "could not remove spool parts")
 					return
 				}

@@ -45,8 +45,10 @@ func openSpool(dir string) (*bolt.DB, error) {
 		return nil, err
 	}
 	err = db.Update(func(tx *bolt.Tx) error {
-		_, err := tx.CreateBucketIfNotExists(spoolParts)
-		return err
+		if _, err := tx.CreateBucketIfNotExists(spoolParts); err != nil {
+			return err
+		}
+		return initOutbox(tx)
 	})
 	if err == nil {
 		// The database syncs its contents, and the parent directory owns its name.
@@ -93,19 +95,28 @@ func chunkKey(offset int64) []byte {
 	return key[:]
 }
 
-// checkpoint commits the gzipped batches and their part lengths together. The
-// live API and JetStream progress only advance after the transaction succeeds.
+// checkpoint commits screen data and its corresponding index draft together.
 func (w *Writer) checkpoint(now time.Time) {
+	if w.draft != nil || len(w.pending) == 0 {
+		return
+	}
+	draft, err := draftFor(w.pending)
+	if err != nil {
+		slog.Error("encode recording index draft", "error", err)
+		return
+	}
+	encoded, err := json.Marshal(draft)
+	if err != nil {
+		slog.Error("encode recording index draft", "error", err)
+		return
+	}
 	changed := make(map[*Part]int64)
 	for _, b := range w.pending {
 		if b.metaLen != 0 && b.offset >= b.part.Committed {
 			changed[b.part] = b.part.Size
 		}
 	}
-	if len(changed) == 0 {
-		return
-	}
-	err := w.spool.Update(func(tx *bolt.Tx) error {
+	err = w.spool.Update(func(tx *bolt.Tx) error {
 		parts := tx.Bucket(spoolParts)
 		buckets := make(map[*Part]*bolt.Bucket, len(changed))
 		for p, size := range changed {
@@ -132,7 +143,7 @@ func (w *Writer) checkpoint(now time.Time) {
 				return err
 			}
 		}
-		return nil
+		return tx.Bucket(indexState).Put(draftKey, encoded)
 	})
 	if err != nil {
 		slog.Warn("checkpoint recording spool", "error", err)
@@ -141,6 +152,7 @@ func (w *Writer) checkpoint(now time.Time) {
 	for p, size := range changed {
 		p.Committed, p.Updated = size, now.UnixMilli()
 	}
+	w.draft, w.draftPending = &draft, len(w.pending)
 }
 
 func validPart(p *Part) bool {
@@ -200,7 +212,7 @@ func (w *Writer) recoverPart(p *Part, last time.Time) {
 	}
 	s.recoveredSeq, s.recovered, s.bytes = max(s.recoveredSeq, p.LastSeq), true, s.bytes+p.Committed
 	if w.shared == nil {
-		s.seq, s.seen = s.recoveredSeq, true
+		s.accepted = kv.Sequences{{0, s.recoveredSeq}}
 	}
 	if last.After(s.last) {
 		s.last = last

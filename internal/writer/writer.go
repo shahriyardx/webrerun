@@ -27,6 +27,8 @@ import (
 
 type Index interface {
 	Insert(context.Context, string, []any) error
+	IndexReceipts(context.Context, string, string, string) (map[string]bool, error)
+	CancelIndexInsert(context.Context, string) error
 }
 
 type Writer struct {
@@ -42,10 +44,13 @@ type Writer struct {
 	sessions     map[string]*session
 	pending      []pending
 	pendingBytes int
-	rows         map[string][]any
 	rowCount     int
 	rowBytes     int
-	chunks       map[string]chunk // in-flight ClickHouse insert per table, kept for exact retries
+	spoolID      string
+	draft        *indexDraft
+	draftPending int // number of currently delivered messages covered by the draft
+	indexQueue   []indexChunk
+	balancer     *Balancer
 	uploadMu     sync.Mutex
 	indexMu      sync.Mutex
 }
@@ -55,19 +60,20 @@ type session struct {
 	recoveredSeq              uint64
 	part                      *Part
 	start, last               time.Time
-	seq, blocked              uint64
-	seen, blockedSet          bool
+	accepted                  kv.Sequences
+	blocked                   uint64
+	blockedSet                bool
 	bytes                     int64
 }
 
 type pending struct {
-	key         string
-	progress    *kv.RecordingProgress
-	msg         jetstream.Msg
-	part        *Part
-	rows        map[string][]any
-	metaLen     int
-	offset, end int64
+	key      string
+	progress *kv.RecordingProgress
+	msg      jetstream.Msg
+	part     *Part
+	rows     map[string][]any
+	metaLen  int
+	offset   int64
 }
 
 func New(dir string, blobs blob.Store, index Index, settings func() kv.Settings, shared *kv.Store) (*Writer, error) {
@@ -78,7 +84,11 @@ func New(dir string, blobs blob.Store, index Index, settings func() kv.Settings,
 	if err != nil {
 		return nil, err
 	}
-	w := &Writer{shared: shared, dir: dir, blobs: blobs, index: index, settings: settings, spool: spool, parts: map[string]map[int64]*Part{}, sessions: map[string]*session{}, rows: map[string][]any{}, chunks: map[string]chunk{}}
+	w := &Writer{shared: shared, dir: dir, blobs: blobs, index: index, settings: settings, spool: spool, parts: map[string]map[int64]*Part{}, sessions: map[string]*session{}}
+	if err := w.loadOutbox(); err != nil {
+		_ = spool.Close()
+		return nil, err
+	}
 	if err := w.recover(); err != nil {
 		_ = spool.Close()
 		return nil, err
@@ -87,6 +97,8 @@ func New(dir string, blobs blob.Store, index Index, settings func() kv.Settings,
 }
 
 func (w *Writer) Close() { _ = w.spool.Close() }
+
+func (w *Writer) BindRegistration(b *Balancer) { w.balancer = b }
 
 func (w *Writer) Seal() {
 	w.mu.Lock()
@@ -136,7 +148,9 @@ func (w *Writer) Run(ctx context.Context, input <-chan jetstream.Msg) {
 		case <-ctx.Done():
 			final, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
-			w.flush(final, time.Now())
+			w.indexMu.Lock()
+			defer w.indexMu.Unlock()
+			w.flushSpool(final, time.Now())
 			return
 		}
 	}
@@ -262,9 +276,7 @@ func (w *Writer) acceptPrepared(batch incomingBatch, now time.Time, settings kv.
 		if progress := batch.progress; batch.found {
 			s.start = time.UnixMilli(progress.Started)
 			s.bytes = max(s.bytes, progress.Bytes)
-			if !progress.Fresh {
-				s.seq, s.seen = progress.Seq, true
-			}
+			s.accepted = progress.IndexedSequences()
 			// Screen data up to progress.Screen is already in a spool part on some node.
 			if progress.Screen > s.recoveredSeq || !s.recovered && progress.Fresh && progress.Bytes > 0 {
 				s.recovered, s.recoveredSeq = true, progress.Screen
@@ -276,7 +288,7 @@ func (w *Writer) acceptPrepared(batch incomingBatch, now time.Time, settings kv.
 		_ = msg.Term()
 		return
 	}
-	if s.seen && seq <= s.seq {
+	if s.accepted.Contains(seq) {
 		// Duplicates wait for the same durable write as the original batch.
 		for i := len(w.pending) - 1; i >= 0; i-- {
 			original := w.pending[i]
@@ -286,7 +298,7 @@ func (w *Writer) acceptPrepared(batch incomingBatch, now time.Time, settings kv.
 					_ = msg.NakWithDelay(2 * time.Second)
 					return
 				}
-				w.pending = append(w.pending, pending{msg: msg, key: key, part: original.part, end: original.end})
+				w.pending = append(w.pending, pending{msg: msg, key: key, part: original.part})
 				w.pendingBytes += len(d)
 				return
 			}
@@ -329,13 +341,15 @@ func (w *Writer) acceptPrepared(batch incomingBatch, now time.Time, settings kv.
 		return
 	}
 	screenOnDisk := s.recovered && seq <= s.recoveredSeq
+	storeScreen := !screenOnDisk && seq >= s.accepted.Latest()
 	capBytes := int64(settings.SessionMB) << 20
-	if !screenOnDisk && s.bytes+int64(len(events)) > capBytes {
+	if storeScreen && s.bytes+int64(len(events)) > capBytes {
 		// Once one batch is over the cap, store no more screen data for this session.
 		// Storing a later, smaller batch would leave a hole that breaks the replay.
 		s.bytes = capBytes
 	}
-	if !screenOnDisk && s.bytes+int64(len(events)) <= capBytes {
+	// A late batch can still supply metadata. Keep existing replay parts in sequence order.
+	if storeScreen && s.bytes+int64(len(events)) <= capBytes {
 		if s.part != nil && (now.Sub(time.UnixMilli(s.part.Start)) >= time.Duration(settings.PartMinutes)*time.Minute ||
 			s.part.Size+int64(len(events)) > int64(settings.PartMB)<<20) {
 			w.rotate(s)
@@ -360,14 +374,15 @@ func (w *Writer) acceptPrepared(batch incomingBatch, now time.Time, settings kv.
 	if stored > 0 {
 		part = s.part
 	}
-	progress := &kv.RecordingProgress{Started: start, Seq: seq, Bytes: s.bytes + stored}
+	progress := &kv.RecordingProgress{Started: start, Seq: seq, Bytes: s.bytes + stored, KeepUntil: started.Add(settings.Retention()).UnixMilli()}
 	p := pending{msg: msg, key: key, progress: progress, part: part, rows: rows}
 	if part != nil {
-		p.metaLen, p.offset, p.end = n, part.Size-stored, part.Size
+		p.metaLen, p.offset = n, part.Size-stored
 	}
 	w.pending = append(w.pending, p)
 	w.pendingBytes += len(d)
-	s.last, s.seq, s.seen, s.bytes, s.blockedSet = now, seq, true, s.bytes+stored, false
+	s.last, s.bytes, s.blockedSet = now, s.bytes+stored, false
+	s.accepted = s.accepted.Add(seq)
 }
 
 func (w *Writer) rotate(s *session) {
@@ -382,22 +397,18 @@ func (w *Writer) rotate(s *session) {
 func (w *Writer) flush(ctx context.Context, now time.Time) {
 	w.indexMu.Lock()
 	defer w.indexMu.Unlock()
+	w.flushSpool(ctx, now)
+	// Run index writes outside the spool mutex so live playback stays available.
+	w.drainIndex(ctx)
+}
+
+func (w *Writer) flushSpool(ctx context.Context, now time.Time) {
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.checkpoint(now)
-	ready := w.savePendingProgress(ctx)
-	remaining := w.pending[:0]
-	for i, batch := range w.pending {
-		if !ready[i] {
-			remaining = append(remaining, batch)
-			continue
-		}
-		w.pendingBytes -= len(batch.msg.Data())
-		for name, group := range batch.rows {
-			w.rows[name] = append(w.rows[name], group...)
-		}
+	if err := w.promoteDraft(ctx); err != nil && ctx.Err() == nil {
+		slog.Warn("queue recording index", "error", err)
 	}
-	clear(w.pending[len(remaining):])
-	w.pending = remaining
 	settings := w.settings()
 	for key, s := range w.sessions {
 		if now.Sub(s.last) > settings.Idle()+time.Minute {
@@ -407,86 +418,6 @@ func (w *Writer) flush(ctx context.Context, now time.Time) {
 			w.rotate(s)
 		}
 	}
-	w.mu.Unlock()
-
-	// Run index writes outside the spool mutex so live playback stays available.
-	for _, table := range []string{"logs", "network", "pageviews", "sessions"} {
-		group := w.rows[table]
-		for len(group) > 0 {
-			// A timed-out insert may have been committed. Retry the same rows with the
-			// same token, so ClickHouse drops the second copy.
-			c, ok := w.chunks[table]
-			if !ok {
-				c = chunk{n: min(len(group), 2000), token: randomToken()}
-				w.chunks[table] = c
-			}
-			call, cancel := context.WithTimeout(ch.WithDedupToken(ctx, c.token), 5*time.Second)
-			err := w.index.Insert(call, table, group[:c.n])
-			cancel()
-			if err != nil {
-				slog.Warn("index recording batch", "table", table, "error", err)
-				break
-			}
-			delete(w.chunks, table)
-			w.rowCount -= c.n
-			for _, r := range group[:c.n] {
-				w.rowBytes -= rowSize(r)
-			}
-			clear(group[:c.n])
-			group = group[c.n:]
-		}
-		if len(group) == 0 {
-			delete(w.rows, table)
-		} else {
-			w.rows[table] = group
-		}
-	}
-}
-
-func (w *Writer) savePendingProgress(ctx context.Context) []bool {
-	type sessionBatches struct {
-		key      string
-		indexes  []int
-		progress *kv.RecordingProgress
-		blocked  bool
-	}
-	byKey := make(map[string]*sessionBatches)
-	var groups []*sessionBatches
-	for i, b := range w.pending {
-		s := byKey[b.key]
-		if s == nil {
-			s = &sessionBatches{key: b.key}
-			byKey[b.key] = s
-			groups = append(groups, s)
-		}
-		if b.part != nil && b.end > b.part.Committed {
-			s.blocked = true
-		}
-		if !s.blocked {
-			s.indexes = append(s.indexes, i)
-			if b.progress != nil {
-				s.progress = b.progress
-			}
-		}
-	}
-	ready := make([]bool, len(w.pending))
-	parallel(len(groups), func(i int) {
-		s := groups[i]
-		if w.shared != nil && s.progress != nil {
-			call, cancel := context.WithTimeout(ctx, time.Second)
-			err := w.shared.SaveProgress(call, strings.Replace(s.key, "/", ".", 1), *s.progress)
-			cancel()
-			if err != nil {
-				slog.Warn("save recording sequence", "error", err)
-				return
-			}
-		}
-		for _, j := range s.indexes {
-			_ = w.pending[j].msg.Ack()
-			ready[j] = true
-		}
-	})
-	return ready
 }
 
 func parallel(count int, work func(int)) {
@@ -573,11 +504,6 @@ const (
 	maxBufferedBytes = 256 << 20 // ClickHouse retry buffer limit while ClickHouse is down
 	maxPendingBytes  = 64 << 20  // Full JetStream messages retained until the next checkpoint.
 )
-
-type chunk struct {
-	n     int
-	token string
-}
 
 func randomToken() string {
 	b := make([]byte, 16)

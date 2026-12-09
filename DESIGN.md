@@ -197,11 +197,16 @@ For each batch:
    committed length, and last sequence.
 4. The meta part is decoded; log, network, and page rows are queued for ClickHouse,
    and the session's counters grow.
-5. The writer checkpoints the affected parts in one durable bbolt transaction
-   every second or when the batch reaches its size limit. It then commits
-   session progress to JetStream, acknowledges the batches, and inserts their
-   rows into ClickHouse. Failed inserts stay queued for retry, up to 1,000,000
-   rows or 256 MiB. The unacknowledged message buffer has its own 64 MiB limit.
+5. The writer commits the affected parts and their index draft in the same
+   bbolt transaction. Shared JetStream progress identifies which spool owns
+   each sequence, including during a handoff. The writer converts the claimed
+   rows to durable ClickHouse batches before acknowledging JetStream.
+6. The writer deletes each queued batch only after ClickHouse confirms it.
+   The same spool retries pending batches on restart. Stable insert tokens
+   protect concurrent retries, and receipts in the destination rows identify
+   commits whose response was lost, even after ClickHouse evicts a token.
+   Pending work is bounded by 1,000,000 rows or 256 MiB. The unacknowledged
+   message buffer has its own 64 MiB limit.
 
 Parts and uploads:
 

@@ -12,10 +12,6 @@ import (
 	"webrerun/internal/kv"
 )
 
-type Data struct{}
-
-func (*Data) routes(*http.ServeMux) {}
-
 type credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`

@@ -1,0 +1,10 @@
+.env
+deploy/.env.test
+ui/node_modules/
+ui/.next/
+ui/test-results/
+ui/next-env.d.ts
+*.tsbuildinfo
+/spool/
+/blobs/
+/.superpowers/

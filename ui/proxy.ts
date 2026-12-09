@@ -1,6 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { createOryMiddleware } from "@ory/nextjs/middleware";
+import { NextRequest, NextResponse } from "next/server";
+import { appOrigin, sessionCookie } from "./lib/auth";
 
-export function securedResponse(request: NextRequest) {
+const publicPages = new Set(["/", "/login", "/setup", "/recovery", "/verification", "/error", "/service-unavailable"]);
+const oryPath = /^\/(?:self-service\/(?:login|logout|settings|recovery|verification|errors)(?:\/|$)|sessions\/whoami$|\.well-known\/ory\/)/;
+
+function securedResponse(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const development = process.env.NODE_ENV === "development";
   const csp = [
@@ -18,6 +23,7 @@ export function securedResponse(request: NextRequest) {
   ].join("; ");
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
+  headers.set("x-ory-proxy", "1");
   headers.set("Content-Security-Policy", csp);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);
@@ -29,8 +35,57 @@ export function securedResponse(request: NextRequest) {
   return response;
 }
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (oryPath.test(path)) {
+    return NextResponse.redirect(new URL("/.ory" + path + request.nextUrl.search, appOrigin()), 307);
+  }
+  if (path.startsWith("/.ory/")) {
+    return proxyOry(request);
+  }
+  if (!publicPages.has(path) && !request.cookies.has(sessionCookie)) {
+    if (path.startsWith("/replay/")) return new NextResponse(null, { status: 401 });
+    return NextResponse.redirect(new URL("/login", appOrigin()));
+  }
   return securedResponse(request);
+}
+
+async function proxyOry(request: NextRequest) {
+  const path = request.nextUrl.pathname.slice("/.ory".length);
+  if (!oryPath.test(path)) return new NextResponse(null, { status: 404 });
+
+  let body: Blob | undefined;
+  if (request.body) {
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    const reader = request.body.getReader();
+    let size = 0;
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      size += chunk.value.byteLength;
+      if (size > 128 * 1024) {
+        await reader.cancel();
+        return new NextResponse(null, { status: 413 });
+      }
+      chunks.push(new Uint8Array(chunk.value));
+    }
+    body = new Blob(chunks);
+  }
+
+  const origin = appOrigin();
+  const target = new URL(path + request.nextUrl.search, origin);
+  const headers = new Headers(request.headers);
+  headers.set("host", target.host);
+  headers.set("x-forwarded-proto", target.protocol.slice(0, -1));
+  const ory = createOryMiddleware({ trustedOrigins: [origin] });
+  try {
+    const response = await ory(new NextRequest(target, { headers, method: request.method, body }));
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Content-Type-Options", "nosniff");
+    return response;
+  } catch {
+    return NextResponse.redirect(new URL("/service-unavailable", origin), 303);
+  }
 }
 
 export const config = {

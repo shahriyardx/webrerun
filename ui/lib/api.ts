@@ -3,7 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-export const sessionCookie = "ory_kratos_session";
+import { sessionCookie } from "./auth";
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {

@@ -128,3 +128,36 @@
     @apply font-sans;
     }
 }
+
+:root {
+  --background: #f6f7fb;
+  --foreground: #182032;
+  --primary: #264cd6;
+  --primary-foreground: #fff;
+  --secondary: #edf1fd;
+  --secondary-foreground: #283c88;
+  --muted: #edf0f6;
+  --muted-foreground: #526078;
+  --accent: #eaf0ff;
+  --accent-foreground: #243d91;
+  --border: #dce2ee;
+  --input: #dce2ee;
+  --ring: #5577f4;
+  --radius: .65rem;
+}
+
+.nav-link {
+  @apply inline-flex min-h-9 items-center gap-2 rounded-md px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2;
+}
+
+.nav-link svg {
+  @apply size-4;
+}
+
+.auth-surface {
+  background-image: radial-gradient(ellipse at top, #e5ecff, transparent 52%);
+}
+
+.auth-surface [data-ory-theme] {
+  font-family: "Instrument Sans Variable", sans-serif;
+}

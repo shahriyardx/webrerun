@@ -1,3 +1,7 @@
-export default function Home() {
-  return <main className="mx-auto max-w-5xl p-8"><h1 className="text-3xl font-semibold">WebRerun</h1></main>;
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { sessionCookie } from "@/lib/auth";
+
+export default async function Home() {
+  redirect((await cookies()).has(sessionCookie) ? "/sessions" : "/login");
 }

@@ -1,0 +1,70 @@
+package ch
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+)
+
+const stamp = "DateTime64(3, 'UTC')"
+
+type table struct{ name, columns, engine, clock, order string }
+
+var schema = []table{
+	{"sessions", `
+	started_at ` + stamp + `,
+	last_seen SimpleAggregateFunction(max, ` + stamp + `),
+	user_id SimpleAggregateFunction(max, String), name SimpleAggregateFunction(max, String),
+	email SimpleAggregateFunction(max, String), browser SimpleAggregateFunction(max, String),
+	os SimpleAggregateFunction(max, String), device SimpleAggregateFunction(max, String),
+	width SimpleAggregateFunction(max, UInt32), height SimpleAggregateFunction(max, UInt32),
+	pages SimpleAggregateFunction(sum, UInt64), errors SimpleAggregateFunction(sum, UInt64),
+	failed SimpleAggregateFunction(sum, UInt64), bytes SimpleAggregateFunction(sum, UInt64),
+	urls SimpleAggregateFunction(groupUniqArrayArray, Array(String))`,
+		"AggregatingMergeTree", "started_at", "project_id, started_at, session_id"},
+	{"logs", `ts ` + stamp + `, level LowCardinality(String), msg String,
+	INDEX msg_ngram lower(msg) TYPE ngrambf_v1(3, 10240, 3, 0) GRANULARITY 4`,
+		"MergeTree", "ts", "project_id, ts, session_id"},
+	{"network", `ts ` + stamp + `, method LowCardinality(String), url String, status UInt16,
+	duration UInt32, size UInt64, error String, request_body String, response_body String`,
+		"MergeTree", "ts", "project_id, ts, session_id"},
+	{"pageviews", `ts ` + stamp + `, url String, title String`,
+		"MergeTree", "ts", "project_id, ts, session_id"},
+}
+
+func retention(days int) (Params, error) {
+	if days < 1 || days > 3650 {
+		return nil, fmt.Errorf("retention_days must be between 1 and 3650")
+	}
+	return Params{"days": strconv.Itoa(days)}, nil
+}
+
+func (c *Client) Migrate(ctx context.Context, days int) error {
+	p, err := retention(days)
+	if err != nil {
+		return err
+	}
+	for _, t := range schema {
+		sql := fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (project_id String, session_id String, %s)
+		ENGINE = %s PARTITION BY toDate(%s) ORDER BY (%s)
+		TTL toDateTime(%s) + toIntervalDay({days:UInt16}) SETTINGS ttl_only_drop_parts = 1`, t.name, t.columns, t.engine, t.clock, t.order, t.clock)
+		if err := c.Exec(ctx, sql, p); err != nil {
+			return fmt.Errorf("create %s: %w", t.name, err)
+		}
+	}
+	return nil
+}
+
+func (c *Client) SetRetention(ctx context.Context, days int) error {
+	p, err := retention(days)
+	if err != nil {
+		return err
+	}
+	for _, t := range schema {
+		sql := fmt.Sprintf("ALTER TABLE %s MODIFY TTL toDateTime(%s) + toIntervalDay({days:UInt16})", t.name, t.clock)
+		if err := c.Exec(ctx, sql, p); err != nil {
+			return fmt.Errorf("set TTL on %s: %w", t.name, err)
+		}
+	}
+	return nil
+}

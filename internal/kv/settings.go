@@ -54,7 +54,7 @@ func (p Project) AllowsOrigin(origin string) bool {
 	return false
 }
 
-func (p *Project) validate() error {
+func (p *Project) Validate() error {
 	p.Name = strings.TrimSpace(p.Name)
 	if p.Name == "" || len(p.Name) > 128 {
 		return fmt.Errorf("name must be 1 to 128 bytes")

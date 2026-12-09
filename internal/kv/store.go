@@ -175,7 +175,7 @@ func randomHex(n int) string {
 }
 
 func (s *Store) PutProject(ctx context.Context, p Project) (Project, error) {
-	if err := p.validate(); err != nil {
+	if err := p.Validate(); err != nil {
 		return p, err
 	}
 	if p.ID == "" {

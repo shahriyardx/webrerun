@@ -152,6 +152,9 @@ Use the same `WR_PARTITIONS` value across all nodes and keep it fixed for that
 installation. For JetStream clustering, set `WR_NATS_REPLICAS` consistently and
 use shared Postgres for Kratos and a shared ClickHouse database for the index.
 Multi-node ClickHouse replication and routing are configured by the operator.
+The bundled ClickHouse starts with a 307 MiB server memory cap. Set
+`WR_CH_MEMORY_BYTES=1073741824` in Compose's environment to use the 1 GiB cap
+from the higher-concurrency benchmarks.
 
 ## Back up and upgrade
 
@@ -165,6 +168,10 @@ Multi-node ClickHouse replication and routing are configured by the operator.
   searchable console, network, and page data.
 - Keep the writer spool on persistent storage. Shut down writers cleanly or
   include the spool in a consistent backup so outstanding parts can be recovered.
+  The spool database reuses space from removed parts. To reclaim that space or
+  exclude freed pages from a backup, stop the writer and run
+  `bbolt compact -o spool.compacted.db spool.db` in its spool directory. Use the
+  compacted file for the backup, or replace `spool.db` with it before restarting.
 - Before upgrading, read the changes and back up the data. Then
   set `WR_VERSION` to the new release tag and run `docker compose pull && docker compose up -d`.
   Kratos and ClickHouse migrations run at startup.

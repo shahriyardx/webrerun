@@ -53,7 +53,7 @@ ClickHouse stay on the private network.
 Browser (r.js)  ──every 10 s, gzip──▶  ingest  ──▶  NATS stream "REC"
                                                      │ one durable consumer per partition
                                                      ▼
-                                                  writer ──▶ spool file per session (local disk)
+                                                  writer ──▶ transactional spool (local disk)
                                                      │            │ idle 5 min / 30 min / 50 MB
                                                      │            ▼
                                                      │       blob store (disk or S3): one file per part
@@ -192,16 +192,16 @@ For each batch:
 1. Malformed messages are terminated (never retried).
 2. A batch number at or below the last one written for this session is acknowledged
    and skipped.
-3. The events part (still gzipped) is appended to the session's open spool file
-   `<spool>/<sessionId>.<partStartMs>.gz`. The file is a chain of gzip members, one
-   per batch. An atomic per-part JSON sidecar keeps the project, session start,
-   committed file length, and last sequence.
+3. The writer buffers the gzipped events in a local part. Each part is a chain of
+   gzip members, one per batch. Its metadata records the project, session start,
+   committed length, and last sequence.
 4. The meta part is decoded; log, network, and page rows are queued for ClickHouse,
    and the session's counters grow.
-5. Every second: touched files and sidecars are synced, progress is committed to
-   JetStream, then the batches are acknowledged and queued rows are inserted
-   into ClickHouse. Failed inserts are kept and
-   retried (up to 1,000,000 rows in memory).
+5. The writer checkpoints the affected parts in one durable bbolt transaction
+   every second or when the batch reaches its size limit. It then commits
+   session progress to JetStream, acknowledges the batches, and inserts their
+   rows into ClickHouse. Failed inserts stay queued for retry, up to 1,000,000
+   rows or 256 MiB. The unacknowledged message buffer has its own 64 MiB limit.
 
 Parts and uploads:
 
@@ -209,8 +209,10 @@ Parts and uploads:
   part.
 - A session closes after idle timeout + 1 minute with no batches. Its last part is
   closed.
-- Every 30 seconds, and at start-up, every closed spool file is uploaded to the blob
-  store and then deleted. Files left over from a crash are uploaded the same way.
+- Every 30 seconds, and at start-up, the writer uploads closed parts to the blob
+  store and removes their data from the local spool. The bbolt file reuses freed
+  pages. The writer also replays and uploads legacy gzip files with JSON sidecars
+  left by earlier versions.
 - Blob key: `rec/<YYYY-MM-DD of session start>/<projectId>/<sessionId>/<partStartMs>.gz`.
   One session = one folder = usually one file.
 - A session larger than the size cap (default 200 MB) stops storing screen data; logs
@@ -331,7 +333,7 @@ scripts only from itself (with Next.js nonces).
 | `WR_NATS_REPLICAS` | `1` | 1, 3, or 5 |
 | `WR_CLICKHOUSE_URL` | `http://default:@127.0.0.1:8123/webrerun` | ClickHouse HTTP URL with user, password, database |
 | `WR_BLOB_URL` | `file:///var/lib/webrerun/blobs` | `file:///path` or `s3://KEY:SECRET@host/bucket?region=auto` |
-| `WR_SPOOL_DIR` | `/var/lib/webrerun/spool` | Live session files |
+| `WR_SPOOL_DIR` | `/var/lib/webrerun/spool` | Persistent, local spool for each writer |
 | `WR_PARTITIONS` | `16` | Set once; do not change on a running install |
 | `WR_TRUST_PROXY` | `false` | Use the last `X-Forwarded-For` entry and `X-Forwarded-Proto` |
 | `WR_INGEST_RATE` | `20` | Ingest requests per second per IP |
@@ -413,7 +415,7 @@ distinct client addresses.
 
 SMTP delivery and multi-host deployment were outside the local release checks.
 
-### Higher-concurrency intake
+### Higher-concurrency intake in v0.1.0
 
 These runs used one writer, local disk, and the same 16-CPU host. Each simulated
 session submitted six batches at 10-second intervals. Each run in the table
@@ -430,3 +432,30 @@ was still draining the queue. The indexed-session column counts sessions with
 at least one batch indexed. These runs establish intake capacity for the
 tested workload. They do not establish sustained indexing or replay
 availability at those rates.
+
+### Transactional writer at higher concurrency
+
+The v0.1.0 writer opened and synced a sidecar for each new recording, then
+synced each touched event file, replacement sidecar, and directory in series.
+One diagnostic flush spent 2.32 s syncing 321 spool parts, 52 ms saving
+JetStream progress, and 236 ms inserting ClickHouse rows. The transactional
+writer commits many sessions together and saves shared progress concurrently
+across sessions.
+
+The reruns used a single writer with a local disk spool on the same 16-CPU host.
+Each workload started with an empty stack and submitted six batches per session
+across 60 seconds. ClickHouse used a 1 GiB server memory cap. A separate 100,000
+session trial hit the development cap of 307 MiB during index inserts.
+
+| Sessions | Accepted batches | Failed batches | Ingest p99 | All six batches indexed and replayable | After last ingest |
+|---:|---:|---:|---:|---:|---:|
+| 10,000 | 60,000 | 0 | 0.39 ms | 60.53 s | 0.53 s |
+| 100,000 | 600,000 | 0 | 4.47 ms | 157.00 s | 97.00 s |
+
+The completion time is measured from the first ingest interval, with ClickHouse
+polled about once per second. For both runs, the verifier matched every session
+ID, log count, network count, pageview count, and screen byte count to the source.
+It read the durable spool after forcibly stopping the writer and verified each
+session's compressed bytes, decompression, and event order. An authenticated
+replay API sample returned the expected events for 64 sessions per run while the
+writer was still online.

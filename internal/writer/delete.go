@@ -2,7 +2,6 @@ package writer
 
 import (
 	"errors"
-	"strings"
 
 	"webrerun/internal/ch"
 )
@@ -14,13 +13,18 @@ func (w *Writer) purge(project, sid string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	delete(w.sessions, project+"/"+sid)
+	key := project + "/" + sid
+	delete(w.sessions, key)
 	pending := w.pending[:0]
 	for _, b := range w.pending {
-		if b.msg.Headers().Get("Wr-Project") == project && strings.HasSuffix(b.msg.Subject(), "."+sid) {
+		if b.key == key {
 			_ = b.msg.Term()
+			w.pendingBytes -= len(b.msg.Data())
 			for _, group := range b.rows {
 				w.rowCount -= len(group)
+				for _, row := range group {
+					w.rowBytes -= rowSize(row)
+				}
 			}
 		} else {
 			pending = append(pending, b)
@@ -33,6 +37,7 @@ func (w *Writer) purge(project, sid string) error {
 		for _, row := range rows {
 			if r, ok := row.(interface{ RecordingKey() ch.Key }); ok && r.RecordingKey() == (ch.Key{Project: project, SID: sid}) {
 				w.rowCount--
+				w.rowBytes -= rowSize(row)
 			} else {
 				kept = append(kept, row)
 			}
@@ -45,11 +50,9 @@ func (w *Writer) purge(project, sid string) error {
 		}
 	}
 	var result error
-	for _, p := range w.parts {
-		if p.Project == project && p.SID == sid {
-			p.close()
-			result = errors.Join(result, w.removePart(p))
-		}
+	for _, p := range w.parts[key] {
+		p.closed = true
+		result = errors.Join(result, w.removePart(p))
 	}
 	return result
 }

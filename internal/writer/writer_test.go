@@ -3,9 +3,12 @@ package writer
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -14,6 +17,7 @@ import (
 	"webrerun/internal/blob"
 	"webrerun/internal/ch"
 	"webrerun/internal/kv"
+	"webrerun/internal/model"
 	"webrerun/internal/testutil"
 )
 
@@ -55,6 +59,10 @@ func batch(now time.Time, seq int) *delivery {
 	h.Set("Wr-Seq", fmt.Sprint(seq))
 	h.Set("Wr-Meta-Len", fmt.Sprint(len(meta)))
 	return &delivery{hdr: h, data: append(bytes.Clone(meta), testutil.Gzip("[]")...)}
+}
+
+func (w *Writer) accept(ctx context.Context, msg jetstream.Msg, now time.Time) {
+	w.acceptBatch(ctx, now, []jetstream.Msg{msg})
 }
 
 func testWriter(t *testing.T) (*Writer, blob.Store, *index) {
@@ -106,23 +114,156 @@ func TestLeftoverUploadedOnStart(t *testing.T) {
 	if err != nil || len(list) != 1 {
 		t.Fatalf("uploaded %v %v", list, err)
 	}
-	left, err := os.ReadDir(w.dir)
-	if err != nil || len(left) != 0 {
-		t.Fatalf("leftover %v %v", left, err)
+	if len(next.parts) != 0 {
+		t.Fatal("uploaded part remained in spool")
+	}
+}
+
+func TestLegacySpoolStillReplaysAndUploads(t *testing.T) {
+	now := time.Now()
+	dir := t.TempDir()
+	name := filepath.Join(dir, fmt.Sprintf("%s.%d", testSID, now.UnixMilli()))
+	want := testutil.Gzip(`[{"type":2}]`)
+	meta, err := json.Marshal(Part{Project: testProject, SID: testSID, SessionStart: now.UnixMilli(),
+		Start: now.UnixMilli(), LastSeq: 1, Committed: int64(len(want))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name+".json", meta, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name+".gz", append(bytes.Clone(want), []byte("uncommitted")...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := blob.Open("file://" + t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	w, err := New(dir, store, &index{}, kv.DefaultSettings, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	r, _ := w.openLive(testProject, testSID, now.UnixMilli())
+	if r == nil {
+		t.Fatal("legacy spool part is unavailable")
+	}
+	got, err := io.ReadAll(r)
+	r.Close()
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("legacy replay differs: %v", err)
+	}
+	if err := w.Upload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	objects, err := store.List(t.Context(), "rec/")
+	if err != nil || len(objects) != 1 || objects[0].Size != int64(len(want)) {
+		t.Fatalf("legacy archive differs: %v %v", objects, err)
+	}
+}
+
+func TestLiveReaderKeepsItsCheckpointAcrossAppendAndUpload(t *testing.T) {
+	w, store, _ := testWriter(t)
+	now := time.Now()
+	first, second := batch(now, 1), batch(now, 2)
+	w.accept(t.Context(), first, now)
+	w.flush(t.Context(), now)
+	p := w.sessions[testProject+"/"+testSID].part
+	r, size := w.openLive(testProject, testSID, p.Start)
+	if r == nil {
+		t.Fatal("checkpoint unavailable to live replay")
+	}
+	defer r.Close()
+	w.accept(t.Context(), second, now)
+	w.flush(t.Context(), now)
+	w.Seal()
+	if err := w.Upload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	objects, err := store.List(t.Context(), "rec/")
+	if err != nil || len(objects) != 1 || objects[0].Size != 2*size {
+		t.Fatalf("archive did not progress during live replay: %v %v", objects, err)
+	}
+	want := testutil.Gzip("[]")
+	data, err := io.ReadAll(r)
+	if err != nil || size != int64(len(want)) || !bytes.Equal(data, want) {
+		t.Fatalf("live reader lost its checkpoint: %d bytes, %v", len(data), err)
+	}
+	r.Close()
+	if err := w.Upload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.parts) != 0 {
+		t.Fatal("archived part remained after the final reader closed")
+	}
+}
+
+func TestRecoveryDiscardsPartWithoutCheckpoint(t *testing.T) {
+	w, store, idx := testWriter(t)
+	now := time.Now()
+	msg := batch(now, 1)
+	w.accept(t.Context(), msg, now)
+	w.Close()
+
+	restarted, err := New(w.dir, store, idx, kv.DefaultSettings, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	if msg.acked || len(restarted.parts) != 0 {
+		t.Fatal("an uncheckpointed part survived a restart")
+	}
+	retry := batch(now, 1)
+	restarted.accept(t.Context(), retry, now)
+	restarted.flush(t.Context(), now)
+	if !retry.acked || idx.inserted["sessions"] != 1 {
+		t.Fatal("redelivery did not restore the uncheckpointed batch")
+	}
+}
+
+func TestFailedCheckpointLeavesBothPartsUnavailable(t *testing.T) {
+	w, _, _ := testWriter(t)
+	now := time.Now()
+	a, b := batch(now, 1), batch(now, 2)
+	w.accept(t.Context(), a, now)
+	s := w.sessions[testProject+"/"+testSID]
+	w.rotate(s)
+	w.accept(t.Context(), b, now)
+	second := s.part
+	if err := w.spool.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w.flush(t.Context(), now)
+	if a.acked || b.acked || second.Committed != 0 {
+		t.Fatal("a later part committed past a failed checkpoint")
+	}
+}
+
+func TestScreenHeavyBatchesRespectPendingByteBudget(t *testing.T) {
+	w, _, _ := testWriter(t)
+	now := time.Now()
+	data := make([]byte, model.MaxBatch)
+	copy(data, batch(now, 0).data)
+	capacity := maxPendingBytes / len(data)
+	for seq := 0; seq <= capacity; seq++ {
+		d := batch(now, seq)
+		d.data = data
+		w.accept(t.Context(), d, now)
+		if d.nacked != (seq == capacity) {
+			t.Fatalf("batch %d had unexpected backpressure: %v", seq, d.nacked)
+		}
+	}
+	if len(w.pending) != capacity || w.pendingBytes != capacity*len(data) {
+		t.Fatalf("retained %d batches and %d bytes", len(w.pending), w.pendingBytes)
 	}
 }
 
 func TestNewPartNeverOverwrites(t *testing.T) {
 	w, _, _ := testWriter(t)
 	now := time.Now()
-	a, err := w.openPart(testProject, testSID, now, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := w.openPart(testProject, testSID, now, now)
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := w.openPart(testProject, testSID, now, now)
+	b := w.openPart(testProject, testSID, now, now)
 	if a.Start == b.Start {
 		t.Fatal("duplicate part name")
 	}
@@ -188,7 +329,7 @@ func TestDeletedSpoolNeverUploads(t *testing.T) {
 	now := time.Now()
 	w.accept(t.Context(), batch(now, 1), now)
 	w.flush(t.Context(), now)
-	w.Close()
+	w.Seal()
 	if err := state.MarkDeleted(t.Context(), testProject, testSID); err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +360,7 @@ func TestProgressSurvivesWriterHandoff(t *testing.T) {
 	w.accept(t.Context(), original, now)
 	w.flush(t.Context(), now)
 	wantBytes := w.sessions[testProject+"/"+testSID].bytes
-	w.Close()
+	w.Seal()
 	if err := w.Upload(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -235,6 +376,37 @@ func TestProgressSurvivesWriterHandoff(t *testing.T) {
 	s := next.sessions[testProject+"/"+testSID]
 	if !again.acked || i.inserted["sessions"] != 0 || s == nil || s.bytes != wantBytes {
 		t.Fatalf("handoff replayed a duplicate or lost its size: %v %v %+v", again.acked, i, s)
+	}
+}
+
+func TestFlushCheckpointsProgressOnceForMultipleBatches(t *testing.T) {
+	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	w, _, i := testWriter(t)
+	w.shared = state
+	now := time.Now()
+	a, b := batch(now, 0), batch(now, 1)
+	w.accept(t.Context(), a, now)
+	w.accept(t.Context(), b, now)
+	w.flush(t.Context(), now)
+
+	bucket, err := state.JS.KeyValue(t.Context(), "wr_progress")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := bucket.Get(t.Context(), testProject+"."+testSID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, found, err := state.Progress(t.Context(), testProject, testSID)
+	if err != nil || !found || p.Seq != 1 || entry.Revision() != 1 {
+		t.Fatalf("expected one checkpoint covering both batches: %+v, revision %d, %v", p, entry.Revision(), err)
+	}
+	if !a.acked || !b.acked || i.inserted["sessions"] != 2 {
+		t.Fatal("the checkpoint did not release both batches to the index")
 	}
 }
 
@@ -302,6 +474,13 @@ func TestOversizedBatchTerminated(t *testing.T) {
 }
 
 func TestRecoveredScreenNotStoredTwiceAfterHandoff(t *testing.T) {
+	for _, seq := range []int{0, 7} {
+		t.Run(fmt.Sprint(seq), func(t *testing.T) { checkRecoveredScreenAfterHandoff(t, seq) })
+	}
+}
+
+func checkRecoveredScreenAfterHandoff(t *testing.T, seq int) {
+	t.Helper()
 	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
 	if err != nil {
 		t.Fatal(err)
@@ -312,15 +491,15 @@ func TestRecoveredScreenNotStoredTwiceAfterHandoff(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	// Writer A syncs batch 7 to disk, then crashes before saving progress.
+	// Writer A commits the spool and stops before saving shared progress.
 	dir := t.TempDir()
 	a, err := New(dir, store, &index{inserted: map[string]int{}}, kv.DefaultSettings, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	a.accept(t.Context(), batch(now, 7), now)
-	a.flush(t.Context(), now)
+	a.accept(t.Context(), batch(now, seq), now)
+	a.checkpoint(now)
 	a.Close()
 	// A restarts and records what is on its disk.
 	restarted, err := New(dir, store, &index{inserted: map[string]int{}}, kv.DefaultSettings, state)
@@ -328,14 +507,14 @@ func TestRecoveredScreenNotStoredTwiceAfterHandoff(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer restarted.Close()
-	// The partition moved: writer B gets the redelivery of batch 7.
+	// The partition moved and writer B receives the batch again.
 	i := &index{inserted: map[string]int{}}
 	b, err := New(t.TempDir(), store, i, kv.DefaultSettings, state)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	again := batch(now, 7)
+	again := batch(now, seq)
 	b.accept(t.Context(), again, now)
 	b.flush(t.Context(), now)
 	if !again.acked || len(b.parts) != 0 || i.inserted["logs"] != 1 {

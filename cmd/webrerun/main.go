@@ -115,7 +115,7 @@ func run(parent context.Context) error {
 			}
 			defer wr.Close()
 			private.Handle("/internal/live/", wr.LiveHandler(key))
-			incoming := make(chan jetstream.Msg, 32)
+			incoming := make(chan jetstream.Msg, 16)
 			leases := writer.NewBalancer(state, cfg.NodeID, cfg.InternalURL, cfg.Partitions, incoming)
 			jobs = append(jobs, leases.Run, wr.RunUploads, func(ctx context.Context) { wr.Run(ctx, incoming) })
 		}
@@ -175,7 +175,7 @@ func run(parent context.Context) error {
 	}
 	wg.Wait()
 	if wr != nil {
-		wr.Close()
+		wr.Seal()
 		if err := wr.Upload(shutdown); err != nil && shutdown.Err() == nil {
 			slog.Warn("upload closed recordings", "error", err)
 		}

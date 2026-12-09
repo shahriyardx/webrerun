@@ -4,8 +4,6 @@ import (
 	"crypto/subtle"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -74,16 +72,17 @@ func (w *Writer) LiveHandler(key string) http.Handler {
 			defer file.Close()
 			res.Header().Set("Content-Type", "application/gzip")
 			res.Header().Set("Content-Length", strconv.FormatInt(size, 10))
-			_, _ = io.Copy(res, io.NewSectionReader(file, 0, size))
+			_, _ = io.Copy(res, file)
 			return
 		}
 		list := []LivePart{}
 		w.mu.Lock()
-		if s := w.sessions[project+"/"+sid]; s != nil && time.Since(s.last) <= w.settings().Idle()+time.Minute {
+		key := project + "/" + sid
+		if s := w.sessions[key]; s != nil && time.Since(s.last) <= w.settings().Idle()+time.Minute {
 			res.Header().Set(LiveSessionHeader, "true")
 		}
-		for _, p := range w.parts {
-			if p.SID == sid && p.Project == project && p.Committed > 0 {
+		for _, p := range w.parts[key] {
+			if p.Committed > 0 {
 				list = append(list, LivePart{p.Start, p.Committed})
 			}
 		}
@@ -104,17 +103,34 @@ func (w *Writer) LiveHandler(key string) http.Handler {
 	return mux
 }
 
-func (w *Writer) openLive(project, sid string, start int64) (*os.File, int64) {
-	name := sid + "." + strconv.FormatInt(start, 10)
+func (w *Writer) openLive(project, sid string, start int64) (io.ReadCloser, int64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	p := w.parts[name]
-	if p == nil || p.Project != project || p.Committed <= 0 {
+	p := w.parts[project+"/"+sid][start]
+	if p == nil || p.Committed <= 0 {
 		return nil, 0
 	}
-	f, err := os.Open(filepath.Join(w.dir, name+".gz"))
+	f, err := w.partReader(p, p.Committed)
 	if err != nil {
 		return nil, 0
 	}
-	return f, p.Committed
+	p.readers++
+	return &liveReader{ReadCloser: f, release: func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		p.readers--
+	}}, p.Committed
+}
+
+type liveReader struct {
+	io.ReadCloser
+	release func()
+}
+
+func (r *liveReader) Close() error {
+	if r.release != nil {
+		r.release()
+		r.release = nil
+	}
+	return r.ReadCloser.Close()
 }

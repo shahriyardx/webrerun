@@ -413,7 +413,10 @@ distinct client addresses.
 | Archived sessions after graceful shutdown | 1,000 |
 | Total memory in one snapshot during the run | 465.49 MiB |
 
-SMTP delivery and multi-host deployment were outside the local release checks.
+SMTP delivery was outside the local release checks. Deployment validation still
+includes an S3 integration run against a real Cloudflare R2 bucket and a
+week-long VPS trial on an authorized site to observe memory, disk usage, errors,
+and replay quality.
 
 ### Higher-concurrency intake in v0.1.0
 

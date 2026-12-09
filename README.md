@@ -112,10 +112,35 @@ Run `go vet ./...` and `go test ./...` from the root. Configure
 `WR_TEST_CLICKHOUSE` and `WR_TEST_S3` to enable the live integration suites.
 From `ui/`, run `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 and `pnpm build`. Browser and load checks are described in
-[verification](DESIGN.md#11-measured-so-far-2026-12-09-this-machine-default-settings).
+[verification](DESIGN.md#release-checks).
 
 WebRerun is licensed under AGPL-3.0-only. The bundled rrweb recorder is MIT
 licensed and pinned with its [license](web/recorder/rrweb.LICENSE) and
 [checksum](web/recorder/SHA256SUMS). Dashboard components are adapted from
 [BoardUI](https://www.boardui.com/), and basic controls come from
 [shadcn/ui](https://ui.shadcn.com/).
+
+### Browser and load checks
+
+For the browser suite, prepare a disposable Compose project with the four
+installation secrets in `deploy/.env.test`. Add
+`WR_TEST_ADMIN_EMAIL`, `WR_TEST_ADMIN_PASSWORD`, `WR_TEST_NEXT_EMAIL`, and
+`WR_TEST_NEXT_PASSWORD` for the two test administrators. The suite creates the
+first account, removes it during the revocation check, and deletes its demo
+recording. Use fresh data volumes for each full run.
+
+```sh
+docker compose --env-file deploy/.env.test -p webrerun-check up -d --build
+cd ui
+pnpm exec playwright install chromium
+WR_TEST_COMPOSE_PROJECT=webrerun-check pnpm exec playwright test
+```
+
+Create a benchmark project that allows `http://localhost:8090`. For a local
+benchmark through the normal per-IP limiter, start the ingest service with
+`WR_TRUST_PROXY=true` and run the load generator from the repository root.
+It uses distinct simulated client addresses and accepts a loopback URL.
+
+```sh
+WR_PROJECT_KEY='your-project-key' go run ./cmd/loadgen -simulate-proxy -sessions 1000
+```

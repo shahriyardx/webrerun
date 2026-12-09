@@ -99,7 +99,9 @@ Privacy defaults:
 
 - All input values are masked (project setting, on by default).
 - Elements with class `wr-block` are not recorded. Class `wr-mask` masks text.
-- Passwords are always masked by rrweb.
+- Passwords are always masked by rrweb. Secret-looking query values are also
+  redacted in rrweb snapshots and changes. The writer enforces the current
+  network-body setting before inserting request metadata.
 
 Session rules:
 
@@ -164,9 +166,9 @@ stop scripts that fake the header; the rate limit and size limits cover that cas
 - Stream `REC`: subjects `rec.>`, work-queue retention, file storage, max age 24 h,
   max message 6 MB, duplicate window 2 minutes, replicas 1 (or 3/5 in a cluster).
   NATS server `max_payload` is set to 8 MB.
-- Key-value buckets: `wr_settings`, `wr_projects`, `wr_secrets` (no expiry),
-  `wr_leases` and `wr_nodes` (15-second expiry). Admin accounts live in Kratos, not
-  NATS.
+- Key-value buckets: `wr_settings`, `wr_projects`, and `wr_secrets` (no expiry),
+  `wr_leases` and `wr_nodes` (15 seconds), `wr_progress` (36 hours), and
+  `wr_deleted` (the maximum retention window). Admin accounts live in Kratos.
 - Every node watches settings and projects, so admin changes apply everywhere within
   a second.
 - The internal key (used between `webrerun` nodes for live parts) is created once
@@ -190,11 +192,13 @@ For each batch:
    and skipped.
 3. The events part (still gzipped) is appended to the session's open spool file
    `<spool>/<sessionId>.<partStartMs>.gz`. The file is a chain of gzip members, one
-   per batch. A sidecar `<sessionId>.json` keeps the project id and session start.
+   per batch. An atomic per-part JSON sidecar keeps the project, session start,
+   committed file length, and last sequence.
 4. The meta part is decoded; log, network, and page rows are queued for ClickHouse,
    and the session's counters grow.
-5. Every second: all touched files are `fsync`ed, then the batches are acknowledged,
-   then queued rows are inserted into ClickHouse. Failed inserts are kept and
+5. Every second: touched files and sidecars are synced, progress is committed to
+   JetStream, then the batches are acknowledged and queued rows are inserted
+   into ClickHouse. Failed inserts are kept and
    retried (up to 1,000,000 rows in memory).
 
 Parts and uploads:
@@ -210,15 +214,20 @@ Parts and uploads:
 - A session larger than the size cap (default 200 MB) stops storing screen data; logs
   and network rows still flow.
 
-Live replay: the API asks the writer that owns the session's partition for the parts
-still on its disk (`GET /internal/live/{sid}` with the shared internal key).
+Live replay: the API discovers parts from registered writers, including the
+previous owner during a handoff (`GET /internal/live/{sid}` with the shared
+internal key). These parts are merged with the uploaded recording.
 
 Known limits (documented, not bugs):
 
 - If a writer machine and its disk are lost, sessions that were live on it lose
   their unuploaded data.
-- After a writer crash, batches written but not yet acknowledged are delivered again
-  and appear twice in a new part.
+- JetStream may redeliver unacknowledged batches. The committed file length and
+  shared sequence skip screen data already written. Brief lease overlap can still
+  produce parts on both nodes.
+- The ClickHouse retry queue lives in memory. A restart after acknowledgment can
+  lose unindexed rows, and recordings without session rows may be undiscoverable
+  from the UI.
 
 ## 7. ClickHouse
 
@@ -229,7 +238,8 @@ window with `ttl_only_drop_parts = 1`, so old days are dropped as whole parts.
   Writers insert deltas: counters with `sum`, `last_seen` and user/device fields with
   `max`, URLs with `groupUniqArrayArray`. Deltas make restarts and partition moves
   safe. `started_at` comes from the browser, so every row of a session has the same
-  key.
+  key. The index also keeps sets of observed user IDs and emails so deletion can
+  find sessions that identified more than one person.
 - `logs` — `MergeTree`, key `(project_id, ts, session_id)`, n-gram bloom index on
   `lower(msg)` for log text search.
 - `network` — `MergeTree`, same key; method, URL, status, duration, sizes, error,
@@ -261,7 +271,8 @@ Auth (Ory Kratos v26.2.0, Apache-2.0):
 - The Go API checks every `/api/*` call (except `GET/POST /api/setup`) by calling
   Kratos `GET /sessions/whoami` with the forwarded cookie. Valid answers are cached
   for 30 seconds per cookie (hash), so a revoked session stops working within 30 s.
-- Login attempts are rate-limited by Kratos.
+- The UI proxy rate-limits login submissions to the self-hosted Kratos service.
+  Kratos enforces the highest enrolled authenticator assurance level.
 - The Go API is never exposed publicly. Next.js server actions and route handlers are
   the only callers. Next.js checks the `Origin` header on server actions, which
   covers CSRF.
@@ -301,7 +312,9 @@ scripts only from itself (with Next.js nonces).
   runs `ALTER TABLE … MODIFY TTL` on all four tables.
 - Every hour, a janitor lists `rec/` day folders in the blob store and deletes the
   ones older than the window.
-- Deleting a session or a user removes its blob folder and its rows at once.
+- Deletion marks each ended session in shared state, removes live spool parts,
+  then deletes the blob folder and index rows. Uploads and deletion share a lease
+  so a delayed batch or upload cannot recreate the recording.
 
 ## 10. Configuration (environment)
 
@@ -347,3 +360,48 @@ about 110 MB more RAM.
 Development services measured with `docker stats --no-stream` after readiness
 on 2026-12-09: NATS 4.13 MiB, ClickHouse 146.8 MiB, PostgreSQL 40.61 MiB,
 and Kratos 29.44 MiB.
+
+### Release checks
+
+The six-service Compose stack started from empty volumes. Chromium verified
+administrator setup and sign-in, session recording and replay, tab isolation,
+reload continuation, idle rollover and spool upload, administrator revocation,
+the last-administrator guard, retention changes, and deletion of an archived
+recording. Replay checks included masked inputs, blocked DOM, redacted query
+values inside snapshots, and literal rendering of console text. Separate
+Chromium checks verified sign-in with an enrolled passkey and password sign-in
+with TOTP step-up.
+
+Go race tests ran against ClickHouse and SeaweedFS. The frontend passed lint,
+type checking, unit tests, and the production build.
+
+The following idle measurements come from `docker stats --no-stream` on the
+local 16-CPU Docker host, after 60 seconds with no benchmark traffic.
+
+| Compose service | Idle memory |
+|---|---:|
+| WebRerun | 8.06 MiB |
+| Next.js viewer | 92.59 MiB |
+| Kratos | 36.18 MiB |
+| PostgreSQL | 60.43 MiB |
+| JetStream | 14.41 MiB |
+| ClickHouse | 210.30 MiB |
+| **Total** | **421.97 MiB** |
+
+The load run used 1,000 synthetic browser sessions, six batches per session,
+and a 10-second flush interval spread across each interval. The local trusted
+proxy setting let the generator exercise the normal per-IP limiter with
+distinct client addresses.
+
+| Workload result | Measured |
+|---|---:|
+| Accepted batches | 6,000 |
+| Failed batches | 0 |
+| Elapsed | 59.99 s |
+| Ingest p50 / p95 / p99 | 0.20 / 0.40 / 0.51 ms |
+| Maximum ingest latency | 21.65 ms |
+| ClickHouse sessions / log rows / network rows | 1,000 / 6,000 / 6,000 |
+| Archived sessions after graceful shutdown | 1,000 |
+| Total memory in one snapshot during the run | 465.49 MiB |
+
+SMTP delivery and multi-host deployment were outside the local release checks.

@@ -1,0 +1,59 @@
+import "server-only";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+export const sessionCookie = "ory_kratos_session";
+
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export async function apiResponse(path: string, init?: RequestInit): Promise<Response> {
+  const origin = new URL(process.env.WR_API_URL ?? "http://webrerun:8081");
+  const url = new URL(path, origin);
+  if (url.origin !== origin.origin || !url.pathname.startsWith("/api/")) {
+    throw new Error("Invalid WebRerun API path");
+  }
+
+  const cookie = (await cookies()).get(sessionCookie);
+  const headers = new Headers(init?.headers);
+  headers.delete("cookie");
+  headers.set("accept", "application/json");
+  if (cookie?.value) headers.set("cookie", sessionCookie + "=" + encodeURIComponent(cookie.value));
+  if (init?.body) headers.set("content-type", "application/json");
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      headers,
+      redirect: "error",
+      cache: "no-store",
+      signal: init?.signal ?? AbortSignal.timeout(60_000),
+    });
+  } catch {
+    throw new ApiError(503, "The recording API is unavailable.");
+  }
+  return res;
+}
+
+export async function api<T = void>(path: string, init?: RequestInit): Promise<T> {
+  const res = await apiResponse(path, init);
+  if (res.status === 401) redirect("/login");
+  if (res.status === 502) redirect("/service-unavailable");
+  if (!res.ok) {
+    let message = "The operation could not be completed.";
+    try {
+      const body: { error?: unknown } = await res.json();
+      if (typeof body.error === "string") message = body.error;
+    } catch {
+      // An upstream error response may have no JSON payload.
+    }
+    throw new ApiError(res.status, message);
+  }
+  return res.status === 204 ? (undefined as T) : res.json() as Promise<T>;
+}

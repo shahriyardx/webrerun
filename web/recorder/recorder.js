@@ -13,6 +13,9 @@
   const owner = randomID();
   const bodyLimit = 10_000;
   const maxBatchBytes = 5 * 1024 * 1024;
+  const maxMetaBytes = 16 * 1024 * 1024;
+  const maxEventBytes = 64 * 1024 * 1024;
+  const secretName = /pass|token|secret|key|auth|session|code|sig/i;
   const activityEvents = ["pointerdown", "keydown", "input", "scroll", "touchstart"];
   let user = shortUser(window.webrerunUser);
   let state, config, stopRecording, lastSaved = 0;
@@ -33,9 +36,8 @@
   start().catch(() => { /* Recording must not interfere with the host page. */ });
 
   async function start() {
-    const res = await nativeFetch(base + "/v1/config?k=" + encodeURIComponent(key), { credentials: "omit" });
-    if (!res.ok) return;
-    config = await res.json();
+    await refreshConfig();
+    if (!config) return;
     await claimSession();
     patchHistory();
     patchConsole();
@@ -65,6 +67,23 @@
       if (state && ownLock()) refreshLock();
     }, 2000);
     setInterval(() => flush(false), 10_000);
+    setInterval(() => refreshConfig().catch(() => {}), 60_000);
+  }
+
+  async function refreshConfig() {
+    const res = await nativeFetch(base + "/v1/config?k=" + encodeURIComponent(key), {
+      credentials: "omit", cache: "no-cache",
+    });
+    if (!res.ok) return;
+    const next = await res.json();
+    const restart = config && next.mask_inputs !== config.mask_inputs && recording();
+    if (restart) {
+      flush(false);
+      stopRecording?.();
+      stopRecording = undefined;
+    }
+    config = next;
+    if (restart) activate();
   }
 
   function read(storage, name) {
@@ -200,7 +219,7 @@
     page();
     stopRecording = record({
       emit(event) {
-        if (state.sample && ownLock() && active()) captured.events.push(event);
+        if (state.sample && ownLock() && active()) captured.events.push(redactReplay(event));
       },
       sampling: { mousemove: 50, scroll: 150 },
       checkoutEveryNms: 10 * 60_000,
@@ -247,17 +266,42 @@
       if (url.protocol !== "http:" && url.protocol !== "https:") return url.protocol;
       url.username = "";
       url.password = "";
-      const secret = /pass|token|secret|key|auth|session|code|sig/i;
       for (const name of [...url.searchParams.keys()]) {
-        if (secret.test(name)) url.searchParams.set(name, "REDACTED");
+        if (secretName.test(name)) url.searchParams.set(name, "REDACTED");
       }
-      if (url.hash.includes("=") && secret.test(url.hash)) {
+      if (url.hash.includes("=") && secretName.test(url.hash)) {
         url.hash = "REDACTED";
       }
       return url.href.slice(0, 4096);
     } catch {
       return "";
     }
+  }
+
+  function redactReplay(event) {
+    if (event.type === 4 && typeof event.data?.href === "string") {
+      event.data.href = safeURL(event.data.href);
+    }
+    // rrweb also embeds URLs in snapshot attributes, DOM mutations and CSS.
+    const objects = [event.data];
+    const parameter = /([?&])([^?&#=\s"'<>(),]+)=([^&#\s"'<>(),]*)/g;
+    while (objects.length) {
+      const object = objects.pop();
+      if (!object || typeof object !== "object") continue;
+      for (const field of Object.keys(object)) {
+        const value = object[field];
+        if (value && typeof value === "object") {
+          objects.push(value);
+        } else if (typeof value === "string" && value.includes("=")) {
+          object[field] = value.replace(parameter, (original, separator, name) => {
+            let decoded = name;
+            try { decoded = decodeURIComponent(name); } catch { /* Keep the literal parameter name. */ }
+            return secretName.test(decoded) ? separator + name + "=REDACTED" : original;
+          });
+        }
+      }
+    }
+    return event;
   }
 
   function page() {
@@ -443,8 +487,7 @@
     };
   }
 
-  async function gzip(value) {
-    const data = new Blob([JSON.stringify(value)]);
+  async function gzip(data) {
     const stream = data.stream().pipeThrough(new CompressionStream("gzip"));
     return new Response(stream).blob();
   }
@@ -465,13 +508,18 @@
         if (group === "events") items.push(value);
         else m[group].push(value);
       }
-      const parts = await Promise.all([gzip(m), gzip(items)]);
-      if (parts[0].size + parts[1].size <= maxBatchBytes) {
-        const q = new URLSearchParams({ k: key, s: session.id, n: sequence++,
-          m: parts[0].size, t: session.started });
-        if (queue.length >= 20) queue.shift();
-        queue.push({ url: base + "/v1/ingest?" + q, body: new Blob(parts, { type: "text/plain" }) });
-      } else if (to - from > 1) {
+      const raw = [new Blob([JSON.stringify(m)]), new Blob([JSON.stringify(items)])];
+      if (raw[0].size <= maxMetaBytes && raw[1].size <= maxEventBytes) {
+        const parts = await Promise.all(raw.map(gzip));
+        if (parts[0].size + parts[1].size <= maxBatchBytes) {
+          const q = new URLSearchParams({ k: key, s: session.id, n: sequence++,
+            m: parts[0].size, t: session.started });
+          if (queue.length >= 20) queue.shift();
+          queue.push({ url: base + "/v1/ingest?" + q, body: new Blob(parts, { type: "text/plain" }) });
+          return;
+        }
+      }
+      if (to - from > 1) {
         const mid = from + Math.floor((to - from) / 2);
         await pack(from, mid);
         await pack(mid, to);

@@ -176,3 +176,37 @@ func TestSessionQueryClickHouse(t *testing.T) {
 }
 
 func (testLive) purge(context.Context, string, string) error { return nil }
+
+func TestDeleteUserMatchesEarlierIdentity(t *testing.T) {
+	address := os.Getenv("WR_TEST_CLICKHOUSE")
+	if address == "" {
+		t.Skip("WR_TEST_CLICKHOUSE is unset")
+	}
+	ctx := t.Context()
+	c, err := ch.Open(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Migrate(ctx, 30); err != nil {
+		t.Fatal(err)
+	}
+	s, err := blob.Open("file://" + t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	start := time.Now().Add(-time.Hour)
+	project, sid := "aabb00ff1122", "test_session_identity_switch"
+	key := ch.Key{Project: project, SID: sid}
+	rowA := ch.Session{Key: key, Start: ch.Date(start), LastSeen: ch.Date(start), UserID: "account-a", Email: "a@example.test", IDs: []string{"account-a"}, Emails: []string{"a@example.test"}, URLs: []string{}}
+	rowB := ch.Session{Key: key, Start: ch.Date(start), LastSeen: ch.Date(start), UserID: "account-z", Email: "z@example.test", IDs: []string{"account-z"}, Emails: []string{"z@example.test"}, URLs: []string{}}
+	if err := c.Insert(ctx, "sessions", []any{rowA, rowB}); err != nil {
+		t.Fatal(err)
+	}
+	defer c.Exec(ctx, "ALTER TABLE sessions DELETE WHERE project_id={project:String} SETTINGS mutations_sync=1", ch.Params{"project": project})
+	d := &Data{blobs: s, index: c, settings: kv.DefaultSettings}
+	result, err := d.deleteUser(ctx, project, "", "a@example.test")
+	if err != nil || result.Deleted != 1 {
+		t.Fatalf("older user identity was missed: %+v %v", result, err)
+	}
+}

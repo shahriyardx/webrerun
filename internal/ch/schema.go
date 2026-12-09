@@ -15,7 +15,9 @@ var schema = []table{
 	started_at ` + stamp + `,
 	last_seen SimpleAggregateFunction(max, ` + stamp + `),
 	user_id SimpleAggregateFunction(max, String), name SimpleAggregateFunction(max, String),
-	email SimpleAggregateFunction(max, String), browser SimpleAggregateFunction(max, String),
+	email SimpleAggregateFunction(max, String),
+	user_ids SimpleAggregateFunction(groupUniqArrayArray, Array(String)),
+	user_emails SimpleAggregateFunction(groupUniqArrayArray, Array(String)), browser SimpleAggregateFunction(max, String),
 	os SimpleAggregateFunction(max, String), device SimpleAggregateFunction(max, String),
 	width SimpleAggregateFunction(max, UInt32), height SimpleAggregateFunction(max, UInt32),
 	pages SimpleAggregateFunction(sum, UInt64), errors SimpleAggregateFunction(sum, UInt64),
@@ -52,7 +54,11 @@ func (c *Client) Migrate(ctx context.Context, days int) error {
 			return fmt.Errorf("create %s: %w", t.name, err)
 		}
 	}
-	return nil
+	// Install the membership columns on databases created before user erasure
+	// could search every identity observed in a session.
+	return c.Exec(ctx, `ALTER TABLE sessions
+		ADD COLUMN IF NOT EXISTS user_ids SimpleAggregateFunction(groupUniqArrayArray, Array(String)),
+		ADD COLUMN IF NOT EXISTS user_emails SimpleAggregateFunction(groupUniqArrayArray, Array(String))`, nil)
 }
 
 func (c *Client) SetRetention(ctx context.Context, days int) error {

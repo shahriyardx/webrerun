@@ -378,6 +378,12 @@ func makeRows(m model.Meta, project, sid string, start, now time.Time, ua string
 	}
 	row := ch.Session{Key: key, Start: ch.Date(start), LastSeen: ch.Date(now), UserID: m.User.ID, Name: m.User.Name, Email: m.User.Email,
 		Browser: device.Name, OS: device.OS, Device: kind, Width: m.Width, Height: m.Height, Pages: uint64(len(m.Pages)), Bytes: uint64(bytes), URLs: []string{}}
+	if row.UserID != "" {
+		row.IDs = []string{row.UserID}
+	}
+	if row.Email != "" {
+		row.Emails = []string{row.Email}
+	}
 	rows := map[string][]any{}
 	clock := func(ms int64) string {
 		if ms < start.UnixMilli() || ms > now.UnixMilli() {

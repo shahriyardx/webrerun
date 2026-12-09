@@ -6,6 +6,8 @@ type Key struct {
 }
 
 type Session struct {
+	IDs    []string `json:"user_ids,omitempty"`
+	Emails []string `json:"user_emails,omitempty"`
 	Key
 	Start    string   `json:"started_at"`
 	LastSeen string   `json:"last_seen"`

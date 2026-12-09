@@ -67,7 +67,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
   });
 
   const recorded = await page.context().newPage();
-  const demoURL = demo + "/?key=" + key;
+  const demoURL = demo + "/?key=" + key + "&token=snapshot-url-secret";
   const startingTime = Date.now() - 95_000;
   await recorded.clock.install({ time: new Date(startingTime) });
   let sid = "";
@@ -119,6 +119,8 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     expect(response.ok()).toBe(true);
     const events = JSON.stringify(await response.json());
     expect(events).not.toContain("value-must-not-be-recorded");
+    expect(events).not.toContain("snapshot-url-secret");
+    expect(events).not.toContain("dom-url-secret");
     expect(events).not.toContain("This subtree is excluded from replay.");
     await page.screenshot({ path: testInfo.outputPath("replay.png") });
   });

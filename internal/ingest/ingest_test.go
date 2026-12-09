@@ -114,3 +114,14 @@ func TestRateLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestSameOriginConfig(t *testing.T) {
+	_, p, h := fixture(t)
+	req := httptest.NewRequest("GET", "https://example.com/v1/config?k="+p.Key, nil)
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("same-origin config %d: %s", rec.Code, rec.Body.String())
+	}
+}

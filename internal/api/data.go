@@ -73,6 +73,7 @@ type Session struct {
 const sessionColumns = `project_id, session_id, toUnixTimestamp64Milli(started_at) AS started_at_ms,
 	toUnixTimestamp64Milli(max(last_seen)) AS last_seen_ms, max(user_id) AS user_id,
 	max(name) AS name, max(email) AS email, max(browser) AS browser, max(os) AS os,
+	groupUniqArrayArray(user_ids) AS user_ids, groupUniqArrayArray(user_emails) AS user_emails,
 	max(device) AS device, max(width) AS width, max(height) AS height,
 	sum(pages) AS pages, sum(errors) AS errors, sum(failed) AS failed,
 	sum(bytes) AS bytes, groupUniqArrayArray(urls) AS urls`
@@ -146,7 +147,7 @@ func sessionSearch(q url.Values, now time.Time) (string, ch.Params, error) {
 	where += paging
 	filters := []string{}
 	for _, filter := range []struct{ name, sql string }{
-		{"user", `(positionCaseInsensitiveUTF8(user_id,{user:String}) > 0 OR positionCaseInsensitiveUTF8(name,{user:String}) > 0 OR positionCaseInsensitiveUTF8(email,{user:String}) > 0)`},
+		{"user", `(positionCaseInsensitiveUTF8(user_id,{user:String}) > 0 OR positionCaseInsensitiveUTF8(name,{user:String}) > 0 OR positionCaseInsensitiveUTF8(email,{user:String}) > 0 OR arrayExists(identity -> positionCaseInsensitiveUTF8(identity,{user:String}) > 0, arrayConcat(user_ids,user_emails)))`},
 		{"url", `arrayExists(url -> positionCaseInsensitiveUTF8(url,{url:String}) > 0, urls)`},
 		{"browser", `lowerUTF8(browser) = lowerUTF8({browser:String})`},
 		{"os", `lowerUTF8(os) = lowerUTF8({os:String})`},
@@ -330,9 +331,9 @@ func (d *Data) deleteUser(ctx context.Context, project, user, email string) (use
 		return result, fault{400, "provide a project and exactly one user id or email"}
 	}
 	p := ch.Params{"project": project, "user": user, "email": email}
-	condition := ` WHERE user_id = {user:String}`
+	condition := ` WHERE user_id = {user:String} OR has(user_ids,{user:String})`
 	if email != "" {
-		condition = ` WHERE lowerUTF8(email) = lowerUTF8({email:String})`
+		condition = ` WHERE lowerUTF8(email) = lowerUTF8({email:String}) OR arrayExists(address -> lowerUTF8(address) = lowerUTF8({email:String}), user_emails)`
 	}
 	raw := ""
 	for {

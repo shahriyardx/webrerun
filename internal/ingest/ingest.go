@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -47,6 +48,23 @@ func (h handler) project(w http.ResponseWriter, r *http.Request) (kv.Project, bo
 		return p, false
 	}
 	origin := r.Header.Get("Origin")
+	if r.Method == http.MethodGet {
+		w.Header().Add("Vary", "Sec-Fetch-Site")
+		if origin == "" && r.Header.Get("Sec-Fetch-Site") == "same-origin" {
+			scheme := "http"
+			if r.TLS != nil {
+				scheme = "https"
+			}
+			if h.trust {
+				value := r.Header.Get("X-Forwarded-Proto")
+				proto := strings.TrimSpace(value[strings.LastIndex(value, ",")+1:])
+				if proto == "http" || proto == "https" {
+					scheme = proto
+				}
+			}
+			origin = scheme + "://" + r.Host
+		}
+	}
 	if !p.AllowsOrigin(origin) {
 		httpx.Error(w, 403, "origin is not allowed")
 		return p, false

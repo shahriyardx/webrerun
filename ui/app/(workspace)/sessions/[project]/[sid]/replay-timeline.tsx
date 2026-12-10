@@ -10,7 +10,7 @@ export type Marker = { ts: number; label: string; color: string; Icon: LucideIco
 type Lane = { label: string; color: string; markers: Marker[] };
 type Timeline = { start: number; length: number };
 
-const markerGap = 26;
+const markerGap = 9;
 // Lanes, playhead, scrubber thumb and ruler all share this position, so they line up (the thumb is 16px wide).
 const at = (fraction: number) => `calc(8px + (100% - 16px) * ${fraction})`;
 const clamp = (fraction: number) => Math.min(1, Math.max(0, fraction));
@@ -61,7 +61,7 @@ export function ReplayTimeline({ lanes, timeline, time, selected, disabled, onSe
   const progress = clamp(time / timeline.length);
   const ticks = [0, 1, 2, 3, 4, 5].map((step) => step / 5);
   return (
-    <div className="relative grid grid-cols-[128px_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-5 pt-[26px]" role="group" aria-label="Timeline markers">
+    <div className="relative grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-5 pt-[26px]" role="group" aria-label="Timeline markers">
       {lanes.map(({ label, color, markers }, laneIndex) => (
         <Fragment key={label}>
           <span className="flex items-center gap-2 text-[13px] font-medium text-foreground/82" style={{ gridRow: laneIndex + 1, gridColumn: 1 }}>
@@ -69,7 +69,7 @@ export function ReplayTimeline({ lanes, timeline, time, selected, disabled, onSe
             {label}
             <em className="ml-auto font-mono text-[11.5px] text-muted-foreground not-italic">{markers.length}</em>
           </span>
-          <div className="relative h-[30px] rounded-[10px] bg-surface-box" style={{ gridRow: laneIndex + 1, gridColumn: 2 }} role="group" aria-label={label}>
+          <div className="relative h-6 rounded-md bg-surface-box" style={{ gridRow: laneIndex + 1, gridColumn: 2 }} role="group" aria-label={label}>
             <div className="absolute inset-y-0 inset-x-[13px]" ref={laneIndex === 0 ? track : undefined}>
               {markerGroups(markers, timeline, width).map((group, index) => {
                 const first = group.markers[0];
@@ -80,7 +80,6 @@ export function ReplayTimeline({ lanes, timeline, time, selected, disabled, onSe
                   return (
                     <button key={index} type="button" className="replay-marker replay-tip" style={style} data-on={on}
                       onClick={() => onSeek(first)} data-tip={title} aria-label={title}>
-                      <first.Icon aria-hidden />
                     </button>
                   );
                 }
@@ -88,8 +87,8 @@ export function ReplayTimeline({ lanes, timeline, time, selected, disabled, onSe
                 const description = group.markers.length + " markers in " + label + " at " + when;
                 return (
                   <Popover key={index}>
-                    <PopoverTrigger className="replay-marker" style={style} data-on={on} aria-label={description}>
-                      <first.Icon aria-hidden />{group.markers.length > 9 ? "9+" : group.markers.length}
+                    <PopoverTrigger className="replay-marker" style={style} data-on={on} data-count aria-label={description}>
+                      {group.markers.length > 9 ? "9+" : group.markers.length}
                     </PopoverTrigger>
                     <PopoverContent side="top" align="center" sideOffset={10} collisionPadding={8} aria-label={description}
                       className="grid max-h-72 w-80 max-w-[calc(100vw-1rem)] gap-0.5 overflow-auto rounded-[14px] p-1.5">

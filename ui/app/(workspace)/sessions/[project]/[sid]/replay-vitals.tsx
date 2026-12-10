@@ -16,14 +16,18 @@ export function isWebVital(signal: Signal): signal is WebVital {
 
 export function vitalValue({ kind, value }: WebVital): string {
   if (kind === "cls") return value.toLocaleString("en", { maximumFractionDigits: 4 });
-  if (kind === "lcp") return (value / 1000).toLocaleString("en", { maximumFractionDigits: 3 }) + " s";
+  if (kind === "lcp") return value < 1000 ? Math.round(value) + " ms" : (value / 1000).toLocaleString("en", { maximumFractionDigits: 2 }) + " s";
   return value.toLocaleString("en", { maximumFractionDigits: 1 }) + " ms";
 }
 
+export function vitalGood(measurement: WebVital) {
+  return measurement.value <= vitals[measurement.kind].good;
+}
+
 function vitalRating({ kind, value }: WebVital) {
-  if (value <= vitals[kind].good) return { label: "Good", color: "text-success" };
-  if (value > vitals[kind].poor) return { label: "Poor", color: "text-destructive" };
-  return { label: "Needs improvement", color: "text-warning" };
+  if (value <= vitals[kind].good) return { label: "Good", color: "bg-success" };
+  if (value > vitals[kind].poor) return { label: "Poor", color: "bg-destructive" };
+  return { label: "Needs improvement", color: "bg-warning" };
 }
 
 export function pageVisits(pages: PageView[], measurements: WebVital[]): Visit[] {
@@ -47,6 +51,7 @@ export function pageVisits(pages: PageView[], measurements: WebVital[]): Visit[]
   return visits.sort((a, b) => a.page.ts - b.page.ts);
 }
 
+/** One small chip per Web Vital, under the page row; the dot shows the rating. */
 export function PageWebVitals({ visit, selected, seek }: {
   visit: Visit;
   selected: number | null;
@@ -56,8 +61,7 @@ export function PageWebVitals({ visit, selected, seek }: {
   const pageName = visit.page.title || visit.page.url || "page view";
 
   return (
-    <div className="mr-4 mb-2.5 ml-[58px] rounded-xl bg-surface-box p-1" role="group" aria-label={"Web Vitals for " + pageName}>
-      <h3 className="px-2 pt-1 pb-0.5 text-[11.5px] font-medium text-muted-foreground">Web Vitals</h3>
+    <div className="-mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 pr-4 pb-2 pl-[65px]" role="group" aria-label={"Web Vitals for " + pageName}>
       {(Object.keys(vitals) as WebVital["kind"][]).map((kind) => {
         const measurement = visit.measurements.get(kind);
         if (!measurement) return null;
@@ -69,11 +73,13 @@ export function PageWebVitals({ visit, selected, seek }: {
             type="button"
             onClick={() => seek(measurement.ts)}
             aria-pressed={selected === measurement.ts}
-            className="grid w-full grid-cols-[36px_1fr_auto] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[12.5px] hover:bg-accent focus-visible:outline-2 aria-pressed:bg-accent"
+            title={vitals[kind].name + ": " + label}
+            className="inline-flex items-center gap-1.5 rounded-sm text-[11.5px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 aria-pressed:text-foreground"
           >
-            <abbr title={vitals[kind].name} className="font-semibold no-underline">{kind.toUpperCase()}</abbr>
+            <span className={"size-1.5 rounded-full " + color} aria-hidden />
+            <abbr title={vitals[kind].name} className="font-medium no-underline">{kind.toUpperCase()}</abbr>
             <span className="font-mono tabular-nums">{vitalValue(measurement)}</span>
-            <span className={"inline-flex items-center gap-1.5 font-medium before:size-[7px] before:rounded-full before:bg-current " + color}>{label}</span>
+            <span className="sr-only">{label}</span>
           </button>
         );
       })}

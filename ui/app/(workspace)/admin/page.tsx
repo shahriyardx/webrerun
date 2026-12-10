@@ -7,7 +7,6 @@ import { appOrigin } from "@/lib/auth";
 import { formatBytes } from "@/lib/format";
 import type { Member, Project, Settings } from "@/lib/models";
 import { AddMemberForm, MembersPanel, SettingsForm, UserDeleteForm } from "./forms";
-import { ProjectsPanel, type ProjectStats } from "./projects";
 import { AdminTabs } from "./tabs";
 
 type Stats = {
@@ -69,58 +68,47 @@ function StatsRow({ stats, projectCount }: { stats: Stats; projectCount: number 
 
 export default async function AdminPage() {
   const user = await currentUser();
-  if (user.role !== "owner" && user.role !== "admin") redirect("/sessions");
-  const owner = user.role === "owner";
+  // Projects live on /projects; the rest of administration is for owners only.
+  if (user.role === "admin") redirect("/projects");
+  if (user.role !== "owner") redirect("/sessions");
   const [projects, stats, settings, members] = await Promise.all([
     api<Project[]>("/api/projects"),
-    owner ? api<Stats>("/api/stats") : null,
-    owner ? api<Settings>("/api/settings") : null,
-    owner ? api<Member[]>("/api/admins") : null,
+    api<Stats>("/api/stats"),
+    api<Settings>("/api/settings"),
+    api<Member[]>("/api/admins"),
   ]);
   const projectOptions = projects.map(({ id, name }) => ({ id, name }));
-  const perProject: ProjectStats | undefined = stats ? Object.fromEntries(stats.projects.map(({ project_id, ...row }) => [project_id, row])) : undefined;
   const host = new URL(appOrigin()).hostname;
-  const warnProxy = owner && process.env.WR_TRUST_PROXY !== "true" && !["localhost", "127.0.0.1", "[::1]"].includes(host);
-  const publicIngest = process.env.WR_PUBLIC_INGEST_URL ?? "http://localhost:8080";
-
-  const projectsPanel = <ProjectsPanel projects={projects} owner={owner} stats={perProject} ingest={publicIngest} />;
-  const deletePanel = <UserDeleteForm projects={projectOptions} />;
+  const warnProxy = process.env.WR_TRUST_PROXY !== "true" && !["localhost", "127.0.0.1", "[::1]"].includes(host);
 
   return (
     <div className="min-w-0">
       <div className="mt-2 mb-[18px]">
-        <h1 className="text-[30px] leading-[1.1] font-semibold tracking-[-0.03em]">{owner ? "Administration" : "Project administration"}</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          {owner ? "Manage projects, recording limits, access, and retained data." : "Manage recording settings and retained data for your assigned projects."}
-        </p>
+        <h1 className="text-[30px] leading-[1.1] font-semibold tracking-[-0.03em]">Administration</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">Manage access, recording limits, and retained data.</p>
       </div>
-      {stats && <StatsRow stats={stats} projectCount={projects.length} />}
-      {owner && settings && members ? (
-        <AdminTabs counts={{ projects: projects.length, members: members.length }}
-          projects={projectsPanel}
-          team={<div className="grid gap-[18px]">
-            <MembersPanel members={members} projects={projectOptions} currentId={user.id} />
-            <AddMemberForm projects={projectOptions} />
-          </div>}
-          settings={<div className="grid gap-[18px]">
-            {warnProxy && (
-              <div className="flex items-start gap-3 rounded-xl bg-warning/14 px-4 py-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warning)_28%,transparent)]">
-                <TriangleAlert className="size-5 shrink-0 text-warning" />
-                <div>
-                  <b className="block font-semibold">Sign-in rate limit is shared</b>
-                  <p className="text-foreground/75">
-                    Public sign-in shares one request limit. Set <code className="rounded-md bg-warning/18 px-1.5 py-px font-mono text-xs">WR_TRUST_PROXY=true</code> after
-                    configuring the reverse proxy to forward the client IP.
-                  </p>
-                </div>
+      <StatsRow stats={stats} projectCount={projects.length} />
+      <AdminTabs members={members.length}
+        team={<div className="grid gap-[18px]">
+          <MembersPanel members={members} projects={projectOptions} currentId={user.id} />
+          <AddMemberForm projects={projectOptions} />
+        </div>}
+        settings={<div className="grid gap-[18px]">
+          {warnProxy && (
+            <div className="flex items-start gap-3 rounded-xl bg-warning/14 px-4 py-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warning)_28%,transparent)]">
+              <TriangleAlert className="size-5 shrink-0 text-warning" />
+              <div>
+                <b className="block font-semibold">Sign-in rate limit is shared</b>
+                <p className="text-foreground/75">
+                  Public sign-in shares one request limit. Set <code className="rounded-md bg-warning/18 px-1.5 py-px font-mono text-xs">WR_TRUST_PROXY=true</code> after
+                  configuring the reverse proxy to forward the client IP.
+                </p>
               </div>
-            )}
-            <SettingsForm settings={settings} />
-            {deletePanel}
-          </div>} />
-      ) : (
-        <div className="grid gap-[18px]">{projectsPanel}{deletePanel}</div>
-      )}
+            </div>
+          )}
+          <SettingsForm settings={settings} />
+          <UserDeleteForm projects={projectOptions} />
+        </div>} />
     </div>
   );
 }

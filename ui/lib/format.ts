@@ -26,3 +26,8 @@ export function formatBytes(bytes: number) {
   const power = Math.min(4, Math.floor(Math.log(bytes) / Math.log(1024)));
   return new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(bytes / 1024 ** power) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][power];
 }
+
+/** First letter of a name for avatar tiles ("01 · Storefront" → "S"), else its first character. */
+export function initial(name: string) {
+  return ((name.match(/\p{L}/u) ?? name.trim().match(/\S/))?.[0] ?? "?").toUpperCase();
+}

@@ -30,18 +30,17 @@ export default async function SessionsPage({ searchParams }: PageProps<"/session
   const range = filters.from || filters.to ? (filters.from ?? "…") + " – " + (filters.to ?? "today") + " UTC" : "Last 7 days";
   return (
     <div className="flex flex-col">
-      <div className="mb-5 flex flex-wrap items-end gap-x-4 gap-y-3">
-        <div>
-          <h1 className="text-[30px] leading-[1.1] font-semibold tracking-[-0.03em]">Sessions</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">Find and replay recordings by user, page, or browser activity.</p>
-        </div>
-        {filters.project && <div className="ml-auto"><SavedSearches key={query} project={filters.project} query={query} searches={await saved} /></div>}
+      <div className="mt-2 mb-5">
+        <h1 className="text-[30px] leading-[1.1] font-semibold tracking-[-0.03em]">Sessions</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">Find and replay recordings by user, page, or browser activity.</p>
       </div>
       {projects.length ? (
         <>
-          <Filters key={"filters:" + query} filters={filters} projects={projects} />
-          {error ? <p role="alert" className="mt-4 rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">{error}</p> :
-            <div className="mt-4"><SessionTable key={"recordings:" + query} initial={initial} filters={filters} header={
+          <Filters key={"filters:" + query} filters={filters}>
+            {filters.project && <SavedSearches key={query} project={filters.project} query={query} searches={await saved} />}
+          </Filters>
+          {error ? <p role="alert" className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">{error}</p> :
+            <div><SessionTable key={"recordings:" + query} initial={initial} filters={filters} header={
               <header className="flex flex-wrap items-center gap-3 px-[22px] pt-5 pb-4">
                 <h2 className="flex items-baseline gap-2.5 text-base font-semibold tracking-[-0.01em]">
                   Recordings <small className="text-[12.5px] font-medium text-muted-foreground">{range} · newest first</small>
@@ -56,7 +55,7 @@ export default async function SessionsPage({ searchParams }: PageProps<"/session
           <h2>{canCreateProject ? "No projects yet" : "No projects assigned"}</h2>
           <p>{canCreateProject ? "Create a project to get a recorder snippet for your website." :
             "An owner can grant you access to a recording project."}</p>
-          {canCreateProject && <Button asChild className="mt-2"><Link href="/admin#projects">Create a project <ArrowRight data-icon="inline-end" /></Link></Button>}
+          {canCreateProject && <Button asChild className="mt-2"><Link href="/projects">Create a project <ArrowRight data-icon="inline-end" /></Link></Button>}
         </section>
       )}
     </div>

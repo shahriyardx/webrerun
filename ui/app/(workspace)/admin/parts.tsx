@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { Switch } from "@/components/ui/switch";
+import { initial } from "@/lib/format";
 import type { Project } from "@/lib/models";
 import type { FormState } from "./actions";
 
@@ -47,19 +48,23 @@ export function Row({ title, description, htmlFor, icon, className, children }: 
 }) {
   const titleClass = "flex items-center gap-2 text-sm font-semibold [&_svg]:size-5";
   return (
-    <div className="grid gap-4 border-t border-foreground/7 px-6 py-[22px] lg:grid-cols-[290px_minmax(0,1fr)] lg:gap-10">
+    // Title above the controls unless the row is wide (64rem+), so narrow cards leave no empty left column.
+    <div className="@container border-t border-foreground/7">
+    <div className="grid gap-4 px-6 py-[22px] @5xl:grid-cols-[240px_minmax(0,1fr)] @5xl:gap-10">
       <div>
         {htmlFor ? <label htmlFor={htmlFor} className={titleClass}>{icon}{title}</label> : <h3 className={titleClass}>{icon}{title}</h3>}
         {description && <p className="mt-1 text-[13px] text-muted-foreground [&_code]:font-mono [&_code]:text-xs">{description}</p>}
       </div>
-      <div className={cn("grid min-w-0 content-start gap-3", className)}>{children}</div>
+      <div className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3", className)}>{children}</div>
+    </div>
     </div>
   );
 }
 
+/** Save bar: sticks to the bottom of the window while its card is on screen, so long forms always show their save button. */
 export function SectionFooter({ actions, children }: { actions: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-2.5 rounded-b-2xl border-t border-foreground/7 bg-surface-box px-6 py-3.5 text-[13px] text-muted-foreground [&>svg]:size-[18px] [&>svg]:shrink-0">
+    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2.5 rounded-b-2xl border-t border-foreground/7 bg-surface-box px-6 py-3.5 text-[13px] text-muted-foreground [&>svg]:size-[18px] [&>svg]:shrink-0">
       {children}
       <div className="ml-auto flex gap-2">{actions}</div>
     </div>
@@ -143,7 +148,7 @@ export function CopyButton({ text, label, className, children = "Copy" }: { text
   );
 }
 
-const TOKENS = /("[^"]*")|(<\/?[a-z]+|\/?>)|([\w-]+(?==)|\w+(?=:)|\basync\b)|(\w+(?=\())|(window\.)/g;
+const TOKENS = /("[^"]*")|(<\/?[A-Za-z]+|\/?>|\b(?:import|from)\b)|([\w-]+(?==)|\w+(?=:)|\basync\b)|(\w+(?=\())|(window\.|\/\/[^\n]*)/g;
 const TOKEN_CLASSES = [
   "text-[color-mix(in_srgb,var(--chart-2)_70%,var(--foreground))]",
   "text-[color-mix(in_srgb,var(--chart-5)_80%,var(--foreground))]",
@@ -184,7 +189,7 @@ export function ProjectTile({ project, size, className }: { project: Pick<Projec
   const tone = TONES[[...project.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % TONES.length];
   return (
     <IconTile tone={tone} size={size} className={cn(size === "md" && "rounded-[12px]", className)}>
-      <span className="font-bold">{project.name.trim().slice(0, 1).toUpperCase() || "?"}</span>
+      <span className="font-bold">{initial(project.name)}</span>
     </IconTile>
   );
 }

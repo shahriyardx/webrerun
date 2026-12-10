@@ -2,8 +2,8 @@
 
 import { useActionState, useId, useState } from "react";
 import {
-  ArrowLeftRight, Braces, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, CircleMinus, CodeXml, Globe, IdCard,
-  Info, Key, Laptop, Link, Plus, RectangleEllipsis, Search, ShieldCheck, Trash2, User, X,
+  ArrowLeftRight, Braces, Check, CircleAlert, CircleDot, Code, CodeXml, FileCode, Globe, IdCard,
+  Info, Key, Laptop, Link, Package, Plus, RectangleEllipsis, ShieldCheck, SquareTerminal, Trash2, User, X,
 } from "lucide-react";
 import { cn } from "cn";
 
@@ -13,110 +13,63 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { formatBytes } from "@/lib/format";
 import type { Project } from "@/lib/models";
 import { deleteProject, saveProject, type FormState } from "./actions";
-import { formText, identifySnippet, recorderSnippet } from "./form-data";
+import { formText, identifySnippet, npmInstall, npmSnippet, reactSnippet, recorderSnippet } from "./form-data";
 import {
-  CodeBlock, CopyButton, FooterStatus, IconInput, ProjectTile, Row, Section, SectionFooter, SectionHeader, Segmented, Toggle,
+  CodeBlock, CopyButton, FooterStatus, IconInput, ProjectTile, Row, Section, SectionFooter, Segmented, Toggle,
   fieldLabel, fieldSurface, hint, noSpinner,
 } from "./parts";
 import { SourceMapCard } from "./source-maps";
 
 export type ProjectStats = Record<string, { sessions: number; bytes: number }>;
 
-const table =
-  "w-full border-collapse text-sm [&_th]:border-b [&_th]:border-foreground/9 [&_th]:px-3.5 [&_th]:py-3 [&_th]:text-left [&_th]:text-[12.5px] [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_td]:border-b [&_td]:border-foreground/6 [&_td]:px-3.5 [&_td]:py-3 [&_th:first-child]:pl-6 [&_td:first-child]:pl-6 [&_th:last-child]:pr-[18px] [&_td:last-child]:pr-[18px] [&_tbody_tr:last-child_td]:border-b-0";
-
-function Flag({ on }: { on: boolean }) {
-  return on
-    ? <span className="inline-flex items-center gap-1.5 text-[13px]"><CircleCheck className="size-[18px] text-success" />On</span>
-    : <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground"><CircleMinus className="size-[18px]" />Off</span>;
-}
-
-export function ProjectsPanel({ projects, owner, stats, ingest }: {
-  projects: Project[]; owner: boolean; stats?: ProjectStats; ingest: string;
+export function ProjectsPanel({ projects, owner, stats, ingest, children }: {
+  projects: Project[]; owner: boolean; stats?: ProjectStats; ingest: string; children?: React.ReactNode;
 }) {
   // A project id, "new", or "name:<name>" right after creating one (the action does not return the id).
   const [selected, setSelected] = useState(projects.length ? projects[0].id : "new");
-  const [query, setQuery] = useState("");
   const current = selected === "new" && owner ? undefined : projects.findLast((p) => p.id === selected || "name:" + p.name === selected) ?? projects[0];
   const creating = owner && !current;
-  const needle = query.trim().toLowerCase();
-  const shown = projects.filter((p) => !needle || p.name.toLowerCase().includes(needle) || p.id.includes(needle));
 
   return (
-    <div id="projects" className="grid scroll-mt-20 gap-[18px]">
-      <Section>
-        <SectionHeader title="Projects" description="Each project has its own recorder key and allowed websites.">
-          {projects.length > 1 && <IconInput icon={<Search />} type="search" className="h-9 w-60" placeholder="Find a project" aria-label="Find a project"
-            value={query} onChange={(event) => setQuery(event.target.value)} />}
-          {owner && <Button size="sm" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New project</Button>}
-        </SectionHeader>
+    // Bleeds into the page padding so the project list sits flush against the main sidebar.
+    <div id="projects" className="flex items-start max-lg:flex-col max-lg:gap-3 lg:-mx-8 lg:-mt-2 lg:-mb-12">
+      <nav aria-label="Projects" className="sticky top-16 flex h-[calc(100vh-4rem)] w-60 shrink-0 flex-col gap-2 overflow-y-auto px-3 pt-2 pb-4 max-lg:static max-lg:h-auto max-lg:w-full max-lg:p-0">
+        <div className="flex h-9 items-center gap-1.5 pr-0.5 pl-2">
+          <h1 className="text-[15px] font-semibold tracking-[-0.01em]">Projects</h1>
+          {owner && <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground hover:text-foreground" aria-label="New project" title="New project"
+            onClick={() => setSelected("new")}><Plus /></Button>}
+        </div>
         {projects.length ? (
-          <div className="overflow-x-auto">
-            <table className={table}>
-              <thead><tr>
-                <th>Project</th><th>Allowed websites</th><th>Record rate</th><th>Capture</th><th>Mask inputs</th><th>Network bodies</th>
-                {stats && <th>Recorded</th>}<th><span className="sr-only">Open</span></th>
-              </tr></thead>
-              <tbody>
-                {shown.map((project) => {
-                  const active = project.id === current?.id;
-                  const recorded = stats?.[project.id];
-                  return (
-                    <tr key={project.id} aria-selected={active} onClick={() => setSelected(project.id)}
-                      className={cn("cursor-pointer transition-colors hover:bg-surface-box", active && "bg-primary/7 hover:bg-primary/7 [&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]")}>
-                      <td>
-                        <div className="flex items-center gap-3">
-                          <ProjectTile project={project} />
-                          <div className="min-w-0">
-                            <button type="button" className="block text-left font-semibold outline-none focus-visible:underline">{project.name}</button>
-                            <small className="font-mono text-xs text-muted-foreground">{project.id}</small>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="grid gap-0.5 font-mono text-[12.5px]">
-                          <span>{project.origins[0]}</span>
-                          {project.origins.length > 1 && <span className="font-sans text-muted-foreground">+{project.origins.length - 1} more</span>}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="grid min-w-[90px] gap-1.5">
-                          <b className="font-medium tabular-nums">{project.sample_rate}%</b>
-                          <div className="h-1 overflow-hidden rounded-full bg-surface-high"><div className="h-full rounded-full bg-primary" style={{ width: project.sample_rate + "%" }} /></div>
-                        </div>
-                      </td>
-                      <td>
-                        {project.recording_mode === "on_error"
-                          ? <Badge variant="destructive"><CircleAlert />On error only</Badge>
-                          : <Badge variant="secondary"><CircleDot />Eligible sessions</Badge>}
-                      </td>
-                      <td><Flag on={project.mask_inputs} /></td>
-                      <td><Flag on={project.network_bodies} /></td>
-                      {stats && <td>
-                        <b className="block font-medium tabular-nums">{(recorded?.sessions ?? 0).toLocaleString("en")}</b>
-                        <small className="text-[12.5px] text-muted-foreground">{formatBytes(recorded?.bytes ?? 0)}</small>
-                      </td>}
-                      <td><ChevronRight className={cn("size-5", active ? "text-primary" : "text-muted-foreground")} /></td>
-                    </tr>
-                  );
-                })}
-                {!shown.length && <tr><td colSpan={9} className="text-muted-foreground">No projects match “{query.trim()}”.</td></tr>}
-              </tbody>
-            </table>
-          </div>
+          <ul className="mt-1 grid gap-0.5">
+            {projects.map((project) => {
+              const active = project.id === current?.id;
+              return (
+                <li key={project.id}>
+                  <button type="button" aria-current={active || undefined} onClick={() => setSelected(project.id)} title={project.name}
+                    className={cn("flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-foreground/70 outline-none transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
+                      active && "bg-sidebar-accent font-medium text-foreground")}>
+                    <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
-          <p className="border-t border-foreground/7 px-6 py-5 text-sm text-muted-foreground">
+          <p className="px-2 text-[13px] text-muted-foreground">
             {owner ? "No projects yet. Create one to get its recorder snippet." : "No projects assigned."}
           </p>
         )}
-      </Section>
+      </nav>
 
-      {creating && <ProjectEditor key="new" onCreated={(name) => setSelected("name:" + name)} />}
-      {current && <>
-        <ProjectEditor key={current.id} project={current} owner={owner} ingest={ingest}
-          recorded={stats ? stats[current.id] ?? { sessions: 0, bytes: 0 } : undefined} />
-        <SourceMapCard key={"maps-" + current.id} project={current} />
-      </>}
+      <div className="grid min-w-0 flex-1 content-start gap-[18px] max-lg:w-full lg:pt-2 lg:pr-8 lg:pb-12">
+        {creating && <ProjectEditor key="new" onCreated={(name) => setSelected("name:" + name)} />}
+        {current && <>
+          <ProjectEditor key={current.id} project={current} owner={owner} ingest={ingest}
+            recorded={stats ? stats[current.id] ?? { sessions: 0, bytes: 0 } : undefined} />
+          <SourceMapCard key={"maps-" + current.id} project={current} />
+        </>}
+        {children}
+      </div>
     </div>
   );
 }
@@ -168,20 +121,7 @@ function ProjectEditor({ project, owner, ingest, recorded, onCreated }: {
       </div>
 
       <form action={action}>
-        {project?.key && ingest && (
-          <Row icon={<CodeXml className="text-primary" />} title="Install the recorder"
-            description={<>Paste this tag into the <code>&lt;head&gt;</code> of every page on your allowed websites. Sessions show up within a minute.</>}>
-            <CodeBlock icon={<CodeXml />} title="Recorder snippet" code={recorderSnippet(ingest, project.key)} />
-            <CodeBlock icon={<User />} title="Identify snippet" note="optional, after sign-in" code={identifySnippet} />
-            <div>
-              <label htmlFor={id + "-key"} className={fieldLabel}>Project key</label>
-              <div className="flex items-center gap-2.5">
-                <IconInput id={id + "-key"} icon={<Key />} className="flex-1" inputClassName="font-mono text-[13px] tracking-[0.02em]" readOnly value={project.key} />
-                <CopyButton text={project.key} label="Copy project key" className="h-10 px-4" />
-              </div>
-            </div>
-          </Row>
-        )}
+        {project?.key && ingest && <InstallRow id={id} ingest={ingest} projectKey={project.key} />}
 
         <div key={JSON.stringify(project) + version}>
           <Row title="Project name" htmlFor={id + "-name"} description="Shown in the project switcher and on every session.">
@@ -233,6 +173,43 @@ function ProjectEditor({ project, owner, ingest, recorded, onCreated }: {
 }
 
 /** A list edited one entry at a time; text still in the box is saved too. */
+const installMethods = [
+  { value: "script", label: "Script tag", icon: <CodeXml /> },
+  { value: "npm", label: "npm", icon: <Package /> },
+  { value: "react", label: "React / Next.js", icon: <Code /> },
+];
+
+const installHelp: Record<string, React.ReactNode> = {
+  script: <>Paste this tag into the <code>&lt;head&gt;</code> of every page on your allowed websites. Sessions show up within a minute.</>,
+  npm: <>Install the package and call <code>init</code> once when your app starts. It is safe during server rendering.</>,
+  react: <>Install the package and render <code>&lt;WebRerun&gt;</code> once in your root layout. It renders nothing.</>,
+};
+
+function InstallRow({ id, ingest, projectKey }: { id: string; ingest: string; projectKey: string }) {
+  const [method, setMethod] = useState("script");
+  return (
+    <Row icon={<CodeXml className="text-primary" />} title="Install the recorder" description={installHelp[method]}>
+      <Segmented name={id + "-install"} label="Install method" defaultValue="script" onValueChange={setMethod} options={installMethods} />
+      {method === "script" ? <>
+        <CodeBlock icon={<CodeXml />} title="Recorder snippet" code={recorderSnippet(ingest, projectKey)} />
+        <CodeBlock icon={<User />} title="Identify snippet" note="optional, after sign-in" code={identifySnippet} />
+      </> : <>
+        <CodeBlock icon={<SquareTerminal />} title="Install" code={npmInstall} />
+        {method === "npm"
+          ? <CodeBlock icon={<FileCode />} title="Start recording" note="Vue, Nuxt, Svelte, TanStack Start" code={npmSnippet(ingest, projectKey)} />
+          : <CodeBlock icon={<Code />} title="app/layout.tsx" note="Next.js, React" code={reactSnippet(ingest, projectKey)} />}
+      </>}
+      <div>
+        <label htmlFor={id + "-key"} className={fieldLabel}>Project key</label>
+        <div className="flex items-center gap-2.5">
+          <IconInput id={id + "-key"} icon={<Key />} className="flex-1" inputClassName="font-mono text-[13px] tracking-[0.02em]" readOnly value={projectKey} />
+          <CopyButton text={projectKey} label="Copy project key" className="h-10 px-4" />
+        </div>
+      </div>
+    </Row>
+  );
+}
+
 function useDraftList(initial: string[]) {
   const [items, setItems] = useState(initial);
   const [draft, setDraft] = useState("");

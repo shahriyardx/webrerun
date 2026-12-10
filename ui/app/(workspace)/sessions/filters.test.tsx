@@ -18,85 +18,71 @@ const project: Project = {
 
 afterEach(cleanup);
 
-const form = () => screen.getByRole("button", { name: "Search" }).closest("form")!;
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const pushed = () => Object.fromEntries(new URLSearchParams(push.mock.lastCall![0].split("?")[1]));
 
-test("add filter popover edits the same search form by category without navigating", () => {
-  render(<Filters projects={[project]} filters={{
-    project: project.id, user: "Taylor", url: "/cart?step=2", errors: "true",
-  }} />);
+afterEach(() => push.mockClear());
 
-  const trigger = screen.getByRole("button", { name: "Add filter" });
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.queryByRole("checkbox", { name: "Has console errors" })).toBeNull();
-  fireEvent.click(trigger);
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+test("quick toggles apply at once and keep the other filters", () => {
+  render(<Filters filters={{ project: project.id, errors: "1", url: "/cart" }} />);
+  const errors = screen.getByRole("button", { name: "Errors" });
+  expect(errors.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "Slow pages" }).getAttribute("aria-pressed")).toBe("false");
 
-  const errors = screen.getByRole("checkbox", { name: "Has console errors" });
-  expect(errors.getAttribute("aria-checked")).toBe("true");
-  expect(screen.getByRole("button", { name: /Activity/ }).textContent).toContain("1/5");
+  fireEvent.click(screen.getByRole("button", { name: "Rage clicks" }));
+  expect(pushed()).toEqual({ project: project.id, url: "/cart", errors: "1", rage_clicks: "true" });
   fireEvent.click(errors);
-  fireEvent.click(screen.getByRole("checkbox", { name: "Has failed requests" }));
-  expect(screen.getByRole("button", { name: /Activity/ }).textContent).toContain("1/5");
-
-  // Other categories stay mounted (so they submit) but only one is shown at a time.
-  expect(screen.queryByRole("textbox", { name: "Visited URL" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /Page & content/ }));
-  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Visited URL" }).value).toBe("/cart?step=2");
-  expect(screen.queryByRole("checkbox", { name: "Has failed requests" })).toBeNull();
-
-  fireEvent.change(screen.getByLabelText("Find a filter"), { target: { value: "browser" } });
-  expect(screen.getByRole("textbox", { name: "Browser" })).toBeTruthy();
-  expect(screen.queryByRole("textbox", { name: "Visited URL" })).toBeNull();
-
-  fireEvent.keyDown(screen.getByRole("dialog", { name: "Add filter" }), { key: "Escape" });
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
-
-  const submitted = new FormData(form());
-  expect(submitted.get("errors")).toBeNull();
-  expect(submitted.get("failed")).toBe("true");
-  expect(submitted.get("user")).toBe("Taylor");
-  expect(submitted.get("url")).toBe("/cart?step=2");
-  expect(submitted.get("project")).toBe(project.id);
+  expect(pushed()).toEqual({ project: project.id, url: "/cart" });
 });
 
-test("applied filters become removable chips and saved values keep their validation", () => {
-  render(<Filters projects={[project]} filters={{
-    project: project.id, from: "2026-12-01", to: "2026-12-09", event: "Checkout:payment-submitted_v2.1",
-    dead_clicks: "1", slow: "t", browser: "Safari", min_seconds: "15",
-  }} />);
+test("More filters opens the builder with old flat keys turned into conditions", () => {
+  render(<Filters filters={{ project: project.id, url: "/checkout", errors: "true" }} />);
+  fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+  const builder = screen.getByRole("region", { name: "Query builder" });
+  expect(within(builder).getByLabelText("Value")).toHaveProperty("value", "/checkout");
+  fireEvent.click(within(builder).getByRole("button", { name: "Apply" }));
+  const q = JSON.stringify({ m: "all", c: [{ f: "url", o: "contains", v: "/checkout" }] });
+  expect(pushed()).toEqual({ project: project.id, errors: "true", q });
+});
 
+test("a query shows as a summary that clears with one click", () => {
+  const q = JSON.stringify({ m: "any", c: [{ f: "has_errors", o: "did" }, { f: "browser", o: "is", v: "Safari" }] });
+  render(<Filters filters={{ project: project.id, q }} />);
+  expect(screen.getByRole("button", { name: "Edit query: Had console errors OR Browser is Safari" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Clear query" }).getAttribute("href")).toBe("/sessions?project=" + project.id);
+});
+
+test("set filters show as chips that remove only their own key", () => {
+  render(<Filters filters={{ project: project.id, slow: "t", event: "checkout_started", browser: "Safari", min_seconds: "45" }} />);
   const chips = screen.getByRole("group", { name: "Applied filters" });
-  expect(chips.textContent).toContain("Safari");
-  expect(chips.textContent).toContain("15 s");
-  const remove = within(chips).getByRole("link", { name: "Remove Browser" }).getAttribute("href")!;
-  expect(remove).toContain("min_seconds=15");
-  expect(remove).not.toContain("browser");
-  expect(within(chips).getByRole("link", { name: "Clear filters" }).getAttribute("href")).toBe("/sessions?project=" + project.id);
-  expect(screen.getByRole("button", { name: /Custom/ }).textContent).toContain("Dec 1 – Dec 9 · UTC");
-
-  expect(Object.fromEntries(new FormData(form()))).toMatchObject({
-    event: "Checkout:payment-submitted_v2.1", dead_clicks: "true", slow: "true",
-    browser: "Safari", min_seconds: "15", from: "2026-12-01", to: "2026-12-09",
+  expect(chips.textContent).toContain("checkout_started");
+  expect(chips.textContent).toContain("≥ 45 s");
+  const href = within(chips).getByRole("link", { name: "Remove Browser" }).getAttribute("href")!;
+  expect(Object.fromEntries(new URLSearchParams(href.split("?")[1]))).toEqual({
+    project: project.id, slow: "t", event: "checkout_started", min_seconds: "45",
   });
-  fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
-  fireEvent.click(screen.getByRole("button", { name: /Page & content/ }));
-  const event = screen.getByRole<HTMLInputElement>("textbox", { name: "Exact event name" });
-  expect(event.checkValidity()).toBe(true);
-  event.value = "two words";
-  expect(event.checkValidity()).toBe(false);
+  expect(within(chips).queryByRole("link", { name: /Slow/ })).toBeNull();
 });
 
-test("date presets fill from and to, and the default range sends neither", () => {
-  render(<Filters projects={[project]} filters={{ project: project.id }} />);
-  expect(screen.queryByRole("link", { name: "Clear filters" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /Last 7 days/ }));
+test("user search applies on Enter, and slash focuses it", () => {
+  render(<Filters filters={{ project: project.id, dead_clicks: "true", url: "/cart" }} />);
+  const user = screen.getByRole<HTMLInputElement>("searchbox", { name: "User" });
+  fireEvent.keyDown(document.body, { key: "/" });
+  expect(document.activeElement).toBe(user);
+  fireEvent.change(user, { target: { value: "maya@example.test" } });
+  fireEvent.submit(user.form!);
+  expect(pushed()).toEqual({ project: project.id, dead_clicks: "true", url: "/cart", user: "maya@example.test" });
+  expect(new FormData(user.form!).get("project")).toBe(project.id);
+});
+
+test("date presets apply at once, and the default range sends neither date", () => {
+  render(<Filters filters={{ project: project.id, from: "2026-12-01", to: "2026-12-09" }} />);
+  fireEvent.click(screen.getByRole("button", { name: /Dec 1 – Dec 9/ }));
   fireEvent.click(screen.getByRole("button", { name: "Last 30 days" }));
-  const values = new FormData(form());
-  expect(values.get("to")).toBe(new Date().toISOString().slice(0, 10));
-  expect(values.get("from")).toBe(new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
-  fireEvent.click(screen.getByRole("button", { name: /Last 30 days/ }));
+  expect(pushed()).toEqual({ project: project.id, from: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10) });
   fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
-  expect(new FormData(form()).get("from")).toBeNull();
+  expect(pushed()).toEqual({ project: project.id });
 });
 
 test("session rows show signals, device, and a watch link to the replay", () => {

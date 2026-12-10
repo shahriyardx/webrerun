@@ -34,6 +34,17 @@ selfservice:
             - http://localhost:3000
     code:
       enabled: true
+    lookup_secret:
+      enabled: true
+    webauthn:
+      enabled: true
+      config:
+        passwordless: false
+        rp:
+          display_name: WebRerun
+          id: localhost
+          origins:
+            - http://localhost:3000
   flows:
     registration:
       enabled: false

@@ -50,8 +50,8 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
   const projectName = "Browser Demo " + Date.now();
   let key = "";
   await test.step("configure a recording project", async () => {
-    await page.goto("/admin");
-    await expect(page.getByRole("heading", { name: "Administration" })).toBeVisible();
+    await page.goto("/projects");
+    await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
     const project = page.locator("#projects");
     await project.getByRole("button", { name: "New project" }).click();
     await project.getByLabel("Project name").fill(projectName);
@@ -60,7 +60,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
       await project.getByLabel("Allowed websites").press("Enter");
     }
     await project.getByRole("button", { name: "Create project" }).click();
-    await project.getByRole("row").filter({ hasText: projectName }).click();
+    await project.getByRole("button", { name: projectName }).click();
     await expect(project.getByRole("heading", { name: projectName })).toBeVisible();
     const snippet = await project.locator("pre").first().textContent();
     key = snippet?.match(/data-key="([a-f0-9]{24})"/)?.[1] ?? "";
@@ -148,9 +148,9 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
 
   await test.step("search and play back the captured session", async () => {
     await page.goto("/sessions");
-    await page.getByRole("combobox", { name: "Project" }).click();
-    await page.getByRole("option", { name: projectName }).click();
-    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("button", { name: "Workspace project" }).click();
+    await page.getByRole("menuitemradio", { name: projectName }).click();
+    await expect(page).toHaveURL(/\/sessions\?project=/);
     await expect(async () => {
       await page.reload();
       await expect(page.getByRole("link", { name: /Demo Visitor/ })).toBeVisible({ timeout: 2000 });
@@ -160,23 +160,37 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(row.getByText(/^1 (error|failed)$/)).toHaveCount(2);
     await page.screenshot({ path: testInfo.outputPath("sessions.png") });
 
-    const unfilteredURL = page.url();
-    await page.getByRole("button", { name: "Add filter", exact: true }).click();
-    await page.getByRole("checkbox", { name: "Rage clicks" }).check();
-    await page.getByRole("checkbox", { name: "Dead clicks" }).check();
-    await page.getByRole("button", { name: /Page & content/ }).click();
-    await page.getByRole("textbox", { name: "Exact event name" }).fill("checkout_started");
-    await expect(page).toHaveURL(unfilteredURL);
-    await page.getByRole("button", { name: "Apply filters", exact: true }).click();
-    await expect(page.getByRole("group", { name: "Applied filters" })).toContainText("checkout_started");
+    await page.getByRole("button", { name: "Rage clicks", exact: true }).click();
+    await expect(page).toHaveURL(/rage_clicks=true/);
+    await page.getByRole("button", { name: "Dead clicks", exact: true }).click();
+    await expect(page).toHaveURL(/dead_clicks=true/);
+    await page.getByRole("button", { name: "More filters", exact: true }).click();
+    const builder = page.getByRole("region", { name: "Query builder" });
+    const first = builder.getByRole("group", { name: "Condition", exact: true }).first();
+    await first.getByRole("button", { name: "Visited URL" }).click();
+    await page.getByRole("option", { name: "Custom event", exact: true }).click();
+    await first.getByLabel("Value").fill("checkout_started");
+    await builder.getByRole("button", { name: "Add group" }).click();
+    const any = builder.getByRole("group", { name: "Condition group" });
+    await any.getByRole("button", { name: "Visited URL" }).click();
+    await page.getByRole("option", { name: "Had console errors" }).click();
+    await any.getByRole("button", { name: "Add condition" }).click();
+    const status = any.getByRole("group", { name: "Condition", exact: true }).nth(1);
+    await status.getByRole("button", { name: "Visited URL" }).click();
+    await page.getByRole("option", { name: "Request status" }).click();
+    await status.getByLabel("Value").fill("404");
+    await builder.getByRole("button", { name: "Apply" }).click();
+    await expect(page).toHaveURL(/[?&]q=/);
+    await expect(page.getByRole("button", { name: /^Edit query: Event checkout_started AND \(Had console errors OR Request status is 404\)$/ })).toBeVisible();
     await expect(row).toBeVisible();
-    await page.getByRole("button", { name: "Save search", exact: true }).click();
+    await page.getByRole("button", { name: "Saved searches", exact: true }).click();
+    await page.getByRole("button", { name: "Save current search…" }).click();
     await page.getByLabel("Saved search name").fill("Checkout friction");
-    await page.getByRole("button", { name: "Save current filters" }).click();
+    await page.getByRole("button", { name: "Save search", exact: true }).click();
     await expect(page.getByText("Search saved.")).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: /Saved searches/ }).click();
-    await expect(page.getByRole("link", { name: "Checkout friction" })).toHaveAttribute("href", /event=checkout_started/);
+    await page.getByRole("button", { name: "Saved searches", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Checkout friction" })).toHaveAttribute("href", /checkout_started/);
     await page.keyboard.press("Escape");
     await row.getByRole("link", { name: /Demo Visitor/ }).click();
     await expect(page.locator("[data-replay-player] iframe").first()).toBeVisible();
@@ -268,7 +282,8 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(newMember.getByRole("button", { name: "Save access" })).toHaveCount(0);
     await expect(newMember.getByLabel("Role", { exact: true })).toContainText("Admin");
     await nextPage.goto("/admin");
-    await expect(nextPage.getByRole("heading", { name: "Project administration" })).toBeVisible();
+    await expect(nextPage).toHaveURL(/\/projects$/);
+    await expect(nextPage.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
     await expect(nextPage.getByRole("heading", { name: "Members", exact: true })).toHaveCount(0);
 
     await newMember.getByLabel("Role", { exact: true }).click();

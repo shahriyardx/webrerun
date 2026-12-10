@@ -59,7 +59,7 @@ export default async function IssuesPage({ searchParams }: PageProps<"/issues">)
           <p>{project ? "Recorded console errors will appear here." : user.role === "owner" ?
             "Create a project and install the recorder to start tracking errors." : "An owner can grant you access to a recording project."}</p>
           {!project && user.role === "owner" && <Button asChild className="mt-2">
-            <Link href="/admin#projects">Create a project <ArrowRight data-icon="inline-end" /></Link>
+            <Link href="/projects">Create a project <ArrowRight data-icon="inline-end" /></Link>
           </Button>}
         </section>
       ) : (

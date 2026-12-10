@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Account</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting.
+  (() => {
+    const saved = new URLSearchParams(location.search).get("theme") || localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from sc-dash globals.css + surfaces.css ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root { --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); }
+  /* Derived soft tones used by badges and tiles */
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --quiet-hover: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+    --hot: var(--chart-5);
+    --hot-soft: color-mix(in srgb, var(--chart-5) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; transition: background .25s, color .25s; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .mono { font-family: "Geist Mono", monospace; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 20px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+  .ms.fill { font-variation-settings: "FILL" 1, "opsz" 20; }
+
+  /* ============ Primitives ============ */
+  /* Button (rounded-full, h-10 / sm h-8) */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 500; white-space: nowrap; transition: box-shadow .15s, color .15s, transform .1s, background .15s; }
+  .btn:active { transform: scale(.97); }
+  .btn.sm { height: 32px; padding: 0 14px; gap: 6px; font-size: 13.5px; }
+  .btn.sm .ms { font-size: 18px; }
+  .btn.primary { background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255 / .15), rgb(0 0 0 / .05)); color: var(--primary-foreground); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 1px 2px rgb(0 0 0 / .15); }
+  .btn.primary:hover { background-color: color-mix(in srgb, var(--primary) 90%, transparent); }
+  .btn.quiet { background: var(--quiet-bg); color: var(--foreground); box-shadow: var(--quiet-ring); }
+  .btn.quiet .ms { color: var(--muted-foreground); }
+  .btn.quiet:hover, .btn.quiet[aria-expanded="true"] { color: var(--primary); box-shadow: var(--quiet-hover); }
+  .btn.quiet:hover .ms, .btn.quiet[aria-expanded="true"] .ms { color: var(--primary); }
+  .btn.tonal { background: var(--tonal); color: var(--tonal-fg); }
+  .btn.ghost:hover { background: var(--surface-2); }
+  .btn.icon { width: 40px; padding: 0; }
+  .btn.icon.sm { width: 32px; }
+
+  /* Badge (pill, h-5, text-xs) */
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .badge .ms { font-size: 14px; }
+  .badge.secondary { background: var(--surface-2); color: var(--foreground); }
+  .badge.destructive { background: var(--bad-soft); color: var(--destructive); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.hot { background: var(--hot-soft); color: var(--hot); }
+  .badge.primary { background: var(--primary); color: var(--primary-foreground); }
+  .badge.outline { box-shadow: inset 0 0 0 1px var(--border); }
+
+  /* Icon tile (Board UI) */
+  .tile { display: grid; place-items: center; flex: none; color: #fff; width: 32px; height: 32px; border-radius: 10px; background-image: linear-gradient(to bottom, rgb(255 255 255 / .2), rgb(0 0 0 / .1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
+  .tile .ms { font-size: 17px; }
+  .tile.md { width: 40px; height: 40px; border-radius: 12px; }
+  .tile.md .ms { font-size: 19px; }
+  .tile.plain { background: var(--quiet-bg); background-image: none; color: var(--muted-foreground); box-shadow: 0 1px 1px rgb(0 0 0 / .05), 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
+  .t-primary { background-color: var(--primary); } .t-violet { background-color: #8b5cf6; } .t-teal { background-color: #14b8a6; }
+  .t-amber { background-color: #f59e0b; } .t-pink { background-color: #ec4899; } .t-emerald { background-color: #10b981; }
+  .t-sky { background-color: #0ea5e9; } .t-red { background-color: #ef4444; }
+
+  /* Card: white surface, hairline + contact shadow */
+  .card { background: var(--surface-1); border-radius: var(--radius-2xl); box-shadow: var(--hairline); animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .card-h { display: flex; align-items: center; gap: 12px; padding: 20px 22px 0; }
+  .card-h h3 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+  .card-h p { color: var(--muted-foreground); font-size: 13px; }
+  .card-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  /* Tabs: pill list */
+  .tabs { display: inline-flex; padding: 4px; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent); }
+  .tabs button { padding: 0 14px; border-radius: 999px; font-weight: 500; color: color-mix(in srgb, var(--foreground) 60%, transparent); display: inline-flex; align-items: center; gap: 6px; }
+  .tabs button:hover { color: var(--foreground); }
+  .tabs button.on { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .12), inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .dark .tabs button.on { background: var(--background); }
+  /* Tabs: line */
+  .tabs-line { display: flex; gap: 26px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); padding: 0 22px; }
+  .tabs-line a { position: relative; padding: 10px 0 12px; color: var(--muted-foreground); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+  .tabs-line a:hover { color: var(--foreground); }
+  .tabs-line a.on { color: var(--foreground); font-weight: 600; }
+  .tabs-line a.on .ms { color: var(--primary); }
+  .tabs-line a.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 99px; background: var(--primary); }
+  .tabs-line .ms { font-size: 18px; }
+
+  /* Kbd */
+  .kbd { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 6px; font-family: "Geist Mono", monospace; font-size: 11px; color: var(--muted-foreground); background: var(--surface-2); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--foreground) 10%, transparent); }
+
+  /* Switch */
+  .switch { width: 36px; height: 20px; border-radius: 99px; background: var(--primary); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: right .2s; }
+  .switch.off { background: color-mix(in srgb, var(--foreground) 18%, transparent); }
+  .switch.off::after { right: 18px; }
+
+  /* Field (input) */
+  .field { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), inset 0 1px 2px rgb(0 0 0 / .04); }
+  .field .ms { font-size: 19px; }
+
+  /* ============ Layout ============ */
+  .app { display: grid; grid-template-columns: 264px 1fr; min-height: 100vh; }
+  aside { background: var(--sidebar); border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; }
+  .dotlive { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); animation: ping 1.8s infinite; flex: none; }
+  @keyframes ping { 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+  .progress { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .progress span { display: block; height: 100%; width: 64%; border-radius: 99px; background: var(--primary); }
+  .me { display: flex; align-items: center; gap: 10px; padding: 6px 8px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 12px; flex: none; position: relative; }
+  .me b { font-weight: 600; display: block; font-size: 13.5px; }
+  .me small { color: var(--muted-foreground); font-size: 12px; }
+
+  main { padding: 0 32px 48px; min-width: 0; }
+  .topbar { height: 68px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--background) 85%, transparent); backdrop-filter: blur(12px); }
+  .topbar .field { width: 420px; }
+  .topbar .field .kbd { margin-left: auto; }
+  .topbar .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .page-h { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 22px; }
+  .page-h h1 { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+  .page-h p { color: var(--muted-foreground); margin-top: 6px; display: flex; gap: 10px; align-items: center; }
+  .page-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; height: 32px; border-radius: 999px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); overflow: hidden; font-size: 13px; }
+  .chip > span { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; height: 100%; }
+  .chip .k { color: var(--muted-foreground); font-weight: 500; padding-left: 12px; }
+  .chip .k .ms { font-size: 17px; }
+  .chip .op { color: var(--muted-foreground); background: var(--surface-box); }
+  .chip .v { font-weight: 600; }
+  .chip .x { padding: 0 10px 0 4px; color: var(--muted-foreground); cursor: pointer; }
+  .chip .x .ms { font-size: 16px; }
+  .chip .x:hover { color: var(--destructive); }
+  .chip:hover { box-shadow: var(--quiet-hover); }
+  .opt { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px 6px 6px; border-radius: var(--radius-xl); cursor: pointer; }
+  .opt:hover, .opt.hl { background: var(--accent); }
+  .opt b { font-weight: 600; font-size: 13.5px; display: block; }
+  .opt small { color: var(--muted-foreground); font-size: 12px; }
+  .pop .foot { grid-column: 1 / -1; display: flex; gap: 14px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; background: var(--surface-box); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--muted-foreground); font-size: 12.5px; padding: 12px 14px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); white-space: nowrap; }
+  th.sort { color: var(--foreground); }
+  th .ms { font-size: 16px; vertical-align: -3px; }
+  td { padding: 12px 14px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); vertical-align: middle; }
+  tbody tr { transition: background .15s; }
+  tbody tr:hover, tbody tr.hover { background: var(--surface-box); }
+  tbody tr:hover .rowact, tbody tr.hover .rowact { opacity: 1; }
+  .cb { width: 18px; height: 18px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 22%, transparent); }
+  .who { display: flex; align-items: center; gap: 12px; }
+  .who b { font-weight: 600; display: block; }
+  .who small { color: var(--muted-foreground); font-size: 12.5px; }
+  .avatar.live::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--surface-1); }
+  .rowact { opacity: 0; display: flex; gap: 6px; justify-content: flex-end; transition: opacity .15s; }
+  /* Theme toggle */
+  .theme { display: inline-flex; padding: 4px; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent); }
+  .theme button { width: 32px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button .ms { font-size: 18px; }
+  .theme button.on { background: var(--card); color: var(--primary); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .dark .theme button.on { background: var(--background); }
+
+  /* ============ Sidebar: Board UI style ============ */
+  aside { gap: 14px; padding: 14px 12px; border-right: 1px solid var(--border); }
+  .dark aside { background: oklch(0.18 0 0); border-right-color: oklch(1 0 0 / 6%); }
+  .s-top { display: flex; align-items: center; gap: 10px; padding: 2px 2px 2px 4px; }
+  .s-top .avatar { width: 30px; height: 30px; font-size: 13px; }
+  .s-top b { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+  .s-chev { font-size: 16px; color: var(--muted-foreground); margin-left: -4px; }
+  .s-collapse { margin-left: auto; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .s-collapse:hover { background: var(--accent); color: var(--foreground); }
+  .s-collapse .ms { font-size: 19px; }
+  .s-search { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 12px; border-radius: 12px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent); cursor: text; }
+  .dark .s-search { background: oklch(0.235 0 0); box-shadow: none; }
+  .s-search .ms { font-size: 20px; }
+  .s-search .kbd { margin-left: auto; height: 22px; padding: 0 7px; font-size: 11.5px; background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); box-shadow: none; }
+  .s-nav, .s-foot { display: grid; gap: 4px; }
+  .s-foot { margin-top: auto; }
+  .s-item { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px 0 11px; border-radius: 12px; color: color-mix(in srgb, var(--foreground) 62%, transparent); text-decoration: none; font-weight: 500; font-size: 14.5px; transition: background .15s, color .15s; }
+  .s-item .ms { font-size: 21px; font-variation-settings: "FILL" 0, "wght" 300, "opsz" 24; color: inherit; }
+  .s-item:hover, .s-item.hover { background: var(--accent); color: var(--foreground); }
+  .dark .s-item:hover, .dark .s-item.hover { background: oklch(0.235 0 0); }
+  .s-item.on { color: #fff; background: oklch(0.6 0.2 259.66); background-image: linear-gradient(to bottom, rgb(255 255 255 / .12), rgb(0 0 0 / .04));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 0 0 1px oklch(0.52 0.2 259.66), 0 4px 14px -6px oklch(0.6 0.2 259.66 / .8); }
+  .s-item.on .ms { font-variation-settings: "FILL" 0, "wght" 400, "opsz" 24; }
+  .s-count { margin-left: auto; font-family: "Geist Mono", monospace; font-size: 11.5px; font-weight: 600; height: 20px; padding: 0 6px; border-radius: 6px; display: inline-flex; align-items: center; background: color-mix(in srgb, var(--foreground) 9%, transparent); color: var(--foreground); }
+  .s-item.on .s-count { background: rgb(255 255 255 / .9); color: oklch(0.5 0.2 259.66); }
+  .s-count.bad { background: var(--bad-soft); color: var(--destructive); }
+  .s-ws { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px 12px 10px 10px; border-radius: 14px; background: var(--surface-1); box-shadow: var(--hairline); cursor: pointer; }
+  .dark .s-ws { background: oklch(0.235 0 0); box-shadow: none; }
+  .s-ws b { display: block; font-weight: 600; }
+  .s-ws small { color: var(--muted-foreground); font-size: 13px; }
+  .s-ws > .ms { margin-left: auto; color: var(--muted-foreground); }
+  .crumbs { display: flex; align-items: center; gap: 4px; font-weight: 500; }
+  .crumbs .ms { font-size: 18px; }
+  .crumbs b { font-weight: 600; }
+
+
+  /* ============ Account (scoped: calm, dense settings page) ============ */
+  .acct { max-width: 860px; }
+  .acct .page-h { margin: 8px 0 20px; }
+  .acct .page-h h1 { font-size: 24px; letter-spacing: -.02em; }
+  .acct .page-h p { font-size: 13.5px; margin-top: 4px; }
+  .stack { display: grid; gap: 16px; }
+
+  /* Compact controls: 36px fields, 32px buttons, modest radii */
+  .acct .btn { border-radius: 8px; }
+  .acct .btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+  .acct .btn.icon.sm { width: 32px; padding: 0; }
+  .acct .btn.ghost { color: var(--muted-foreground); }
+  .acct .btn.ghost:hover { color: var(--foreground); }
+  .acct .btn.bad { color: var(--destructive); }
+  .acct .btn.bad:hover { background: var(--bad-soft); color: var(--destructive); }
+  .btn.bad .ms { color: var(--destructive); }
+
+  .set { border-radius: 12px; animation: none; }
+  .set-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; }
+  .set-h h2 { font-size: 15px; font-weight: 600; letter-spacing: -.005em; }
+  .set-h p { color: var(--muted-foreground); font-size: 13px; }
+  .set-h .tile { width: 32px; height: 32px; border-radius: 8px; }
+  .set-h .tile .ms { font-size: 18px; }
+  .row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; padding: 18px 20px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .row h4 { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .row h4 .ms { font-size: 17px; color: var(--muted-foreground); }
+  .row .d { color: var(--muted-foreground); font-size: 13px; margin-top: 4px; }
+  .ctl { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .hint { color: var(--muted-foreground); font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
+  .hint .ms { font-size: 15px; }
+  .set-f { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 20px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); background: var(--surface-box); border-radius: 0 0 12px 12px; color: var(--muted-foreground); font-size: 12.5px; }
+  .set-f > .ms { font-size: 16px; }
+  .set-f .r { margin-left: auto; display: flex; gap: 8px; }
+
+  .lbl2 { display: block; font-size: 12.5px; font-weight: 500; margin-bottom: 6px; }
+  .acct .field { height: 36px; border-radius: 8px; padding: 0 12px; gap: 8px; font-size: 13.5px; }
+  .acct .field .ms { font-size: 17px; color: var(--muted-foreground); }
+  .field.input { color: var(--foreground); }
+  .field.input .ph { color: var(--muted-foreground); }
+  .field.input .btn { margin-left: auto; margin-right: -8px; height: 28px; width: 28px; }
+  .field.input.err { box-shadow: 0 0 0 1px var(--destructive), 0 0 0 3px var(--bad-soft); }
+  .err-msg { display: flex; align-items: center; gap: 6px; color: var(--destructive); font-size: 12.5px; margin-top: 6px; }
+  .err-msg .ms { font-size: 15px; }
+  .hint.ok { color: var(--ok); }
+
+  .status { display: flex; align-items: center; gap: 8px; margin: 0 20px 16px; padding: 8px 12px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); font-size: 13px; font-weight: 500; }
+  .status .ms { font-size: 17px; }
+
+  /* State line: status on the left, action on the right */
+  .state { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+  .state .r { margin-left: auto; display: flex; gap: 6px; }
+  .badge { height: 20px; border-radius: 6px; padding: 0 7px; }
+  .badge.secondary { color: var(--muted-foreground); }
+  .chev { font-size: 18px !important; transition: transform .15s; }
+  [aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+  /* Inset panel (setup, codes) */
+  .inset { border-radius: 10px; background: var(--surface-box); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .inset[hidden] { display: none; }
+  .inset-b { padding: 16px; }
+  .inset-f { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--muted-foreground); font-size: 12.5px; }
+  .inset-f .r { margin-left: auto; display: flex; gap: 6px; }
+  .inset .field { background: var(--surface-1); }
+  .setup { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 20px; }
+  .qr { width: 132px; height: 132px; padding: 8px; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, #000 10%, transparent); }
+  .qr svg { display: block; width: 100%; height: 100%; }
+  .steps { display: grid; gap: 14px; align-content: start; }
+  .keyline { display: flex; gap: 8px; }
+  .keyline .field { flex: 1; }
+  .keyline .mono { letter-spacing: .06em; font-size: 13px; }
+  .code-in { width: 168px; }
+  .code-in .mono { font-size: 15px; letter-spacing: .35em; }
+
+  .codes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; padding: 14px 18px; border-radius: 8px; background: var(--surface-1); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent); font: 13.5px/1.6 "Geist Mono", monospace; letter-spacing: .04em; }
+  .codes span { display: flex; gap: 12px; }
+  .codes i { font-style: normal; color: var(--muted-foreground); width: 16px; text-align: right; }
+  .note { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border-radius: 8px; background: var(--warn-soft); font-size: 13px; }
+  .note .ms { color: var(--warn); font-size: 17px; }
+  .codes-h { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .codes-h .lbl2 { margin: 0; }
+  .codes-h .r { margin-left: auto; display: flex; gap: 6px; }
+
+  .list { border-radius: 10px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent); overflow: hidden; }
+  .li { display: flex; align-items: center; gap: 12px; padding: 9px 8px 9px 14px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .li:first-child { border-top: 0; }
+  .li > .ms { color: var(--muted-foreground); font-size: 19px; }
+  .li b { display: block; font-weight: 500; font-size: 13.5px; }
+  .li small { color: var(--muted-foreground); font-size: 12px; }
+  .li .btn { margin-left: auto; }
+  .add { display: flex; gap: 8px; align-items: flex-end; }
+  .add > div { flex: 1; }
+
+  .variant-l { display: flex; align-items: center; gap: 8px; margin: 10px 0 -6px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+  .variant-l::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--foreground) 9%, transparent); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ========== Sidebar ========== -->
+  <aside>
+    <div class="s-top">
+      <div class="avatar" style="background:color-mix(in srgb,var(--foreground) 14%,transparent);color:var(--foreground)">O</div>
+      <b>owner</b><span class="ms s-chev">unfold_more</span>
+      <button class="s-collapse" title="Collapse sidebar"><span class="ms">dock_to_right</span></button>
+    </div>
+    <div class="s-search"><span class="ms">search</span>Quick Search<span class="kbd">⌘K</span></div>
+    <nav class="s-nav">
+      <a class="s-item" href="#"><span class="ms">home</span>Overview</a>
+      <a class="s-item" href="#"><span class="ms">smart_display</span>Sessions</a>
+      <a class="s-item" href="#"><span class="ms">warning</span>Errors</a>
+      <a class="s-item" href="#"><span class="ms">bug_report</span>Issues</a>
+      <a class="s-item" href="#"><span class="ms">monitoring</span>Analytics</a>
+      <a class="s-item" href="#"><span class="ms">lan</span>Network</a>
+      <a class="s-item" href="#"><span class="ms">folder_open</span>Projects</a>
+    </nav>
+    <div class="s-foot">
+      <a class="s-item" href="#"><span class="ms">admin_panel_settings</span>Administration</a>
+      <a class="s-item on" href="#"><span class="ms">account_circle</span>Account</a>
+      <div class="s-ws">
+        <span class="tile md t-primary"><span class="ms fill">storefront</span></span>
+        <div><b>01 · Storefront demo</b><small>Kept 30 days</small></div>
+        <span class="ms">expand_more</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========== Main ========== -->
+  <main>
+    <div class="topbar">
+      <div class="crumbs"><b>Account</b></div>
+      <div class="r">
+        <div class="theme" role="radiogroup" aria-label="Theme">
+          <button data-theme="light" title="Light"><span class="ms">light_mode</span></button>
+          <button data-theme="dark" title="Dark"><span class="ms">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="acct">
+      <div class="page-h">
+        <div>
+          <h1>Account</h1>
+          <p>Your sign-in email, password, and second steps.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <!-- ===== Profile ===== -->
+        <section class="card set">
+          <div class="set-h"><span class="tile plain"><span class="ms">person</span></span><div><h2>Profile</h2><p>The email address you sign in with.</p></div></div>
+          <div class="row">
+            <div><h4>Email address</h4><p class="d">Changing it may require verifying the new address before you can sign in with it.</p></div>
+            <div class="ctl">
+              <div><label class="lbl2" for="email">Email</label><div class="field input" id="email"><span class="ms">mail</span>owner@acme.io</div></div>
+            </div>
+          </div>
+          <div class="set-f"><span class="ms">mark_email_unread</span>We may send a verification link to the new address.<div class="r"><button class="btn primary sm">Save email</button></div></div>
+        </section>
+
+        <!-- ===== Password ===== -->
+        <section class="card set">
+          <div class="set-h"><span class="tile plain"><span class="ms">lock</span></span><div><h2>Password</h2><p>Set a new password for signing in.</p></div></div>
+          <div class="status" role="status"><span class="ms fill">check_circle</span>Password changed.</div>
+          <div class="row">
+            <div><h4>New password</h4><p class="d">Passwords that appear in known data breaches are rejected.</p></div>
+            <div class="ctl">
+              <div>
+                <label class="lbl2" for="pw">New password</label>
+                <div class="field input" id="pw"><span class="ms">key</span><span class="ph" id="pw-v">Enter a new password</span><button class="btn ghost icon sm" id="eye" title="Show password"><span class="ms">visibility</span></button></div>
+                <p class="hint" style="margin-top:6px">At least 8 characters</p>
+              </div>
+            </div>
+          </div>
+          <div class="set-f"><span class="ms">schedule</span>If you signed in a while ago, you’ll be asked to sign in again first.<div class="r"><button class="btn primary sm">Change password</button></div></div>
+        </section>
+
+        <!-- ===== Two-step sign-in ===== -->
+        <section class="card set">
+          <div class="set-h"><span class="tile plain"><span class="ms">shield_lock</span></span><div><h2>Two-step sign-in</h2><p>After your password, ask for a second step.</p></div></div>
+
+          <!-- Authenticator app: state A (not set up, setup open) -->
+          <div class="row">
+            <div><h4><span class="ms">smartphone</span>Authenticator app</h4><p class="d">A 6-digit code from an app like 1Password, Google Authenticator, or Authy.</p></div>
+            <div class="ctl">
+              <div class="state"><span class="badge secondary">Not set up</span><div class="r"><button class="btn quiet sm" data-toggle="totp" aria-expanded="true">Set up<span class="ms chev">expand_more</span></button></div></div>
+              <div class="inset" id="totp">
+                <div class="inset-b setup">
+                  <div class="qr" title="QR code"><svg id="qr" viewBox="0 0 25 25" shape-rendering="crispEdges"></svg></div>
+                  <div class="steps">
+                    <div><span class="lbl2">1. Scan the QR code with your app</span><p class="hint">Can’t scan it? Enter this key instead.</p></div>
+                    <div class="keyline">
+                      <div class="field input"><span class="mono">JBSW Y3DP EHPK 3PXP</span></div>
+                      <button class="btn quiet sm copy" data-copy="JBSWY3DPEHPK3PXP" style="height:36px"><span class="ms">content_copy</span>Copy</button>
+                    </div>
+                    <div>
+                      <label class="lbl2" for="otp">2. Enter the 6-digit code</label>
+                      <div class="field input err code-in" id="otp"><span class="mono">482917</span></div>
+                      <p class="err-msg"><span class="ms">error</span>That code didn’t match. Codes change every 30 seconds.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="inset-f">Your app will show a new code every 30 seconds.<div class="r"><button class="btn ghost sm" data-toggle="totp">Cancel</button><button class="btn primary sm">Verify and turn on</button></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Backup codes: generated state -->
+          <div class="row">
+            <div><h4><span class="ms">pin</span>Backup codes</h4><p class="d">One-time codes for when you can’t use your app or security key.</p></div>
+            <div class="ctl">
+              <div class="state"><span class="badge secondary">Not set up</span><div class="r"><button class="btn quiet sm" data-toggle="codes" aria-expanded="true">Generate codes<span class="ms chev">expand_more</span></button></div></div>
+              <div class="inset" id="codes">
+                <div class="inset-b">
+                  <div class="note"><span class="ms fill">warning</span>Each code works once. Store them somewhere safe.</div>
+                  <div class="codes-h"><span class="lbl2">Your 10 codes</span><div class="r"><button class="btn quiet sm copy" data-copy="8vkz3ufm wq7n2hxa p4tj9ced m2rb6yks t8gf3nqz hx5c7awe 3dyu8kvp n9qe4mrt c6jw2tbz rk7a5fyd"><span class="ms">content_copy</span>Copy all</button><button class="btn quiet sm"><span class="ms">download</span>Download</button></div></div>
+                  <div class="codes">
+                    <span><i>1</i>8vkz3ufm</span><span><i>6</i>hx5c7awe</span>
+                    <span><i>2</i>wq7n2hxa</span><span><i>7</i>3dyu8kvp</span>
+                    <span><i>3</i>p4tj9ced</span><span><i>8</i>n9qe4mrt</span>
+                    <span><i>4</i>m2rb6yks</span><span><i>9</i>c6jw2tbz</span>
+                    <span><i>5</i>t8gf3nqz</span><span><i>10</i>rk7a5fyd</span>
+                  </div>
+                </div>
+                <div class="inset-f">Codes only work after you save them.<div class="r"><button class="btn ghost sm" data-toggle="codes">Cancel</button><button class="btn primary sm">Save codes</button></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Security keys -->
+          <div class="row">
+            <div><h4><span class="ms">key</span>Security keys</h4><p class="d">A hardware key, like a YubiKey, that you tap after entering your password.</p></div>
+            <div class="ctl">
+              <div class="list">
+                <div class="li"><span class="ms">key</span><div><b>YubiKey 5C</b><small>Added Nov 3, 2026</small></div><button class="btn ghost bad sm">Remove</button></div>
+                <div class="li"><span class="ms">key</span><div><b>Backup YubiKey</b><small>Added Nov 3, 2026</small></div><button class="btn ghost bad sm">Remove</button></div>
+              </div>
+              <div class="add">
+                <div><label class="lbl2" for="kname">Name for the new key</label><div class="field input" id="kname"><span class="ph">e.g. Office YubiKey</span></div></div>
+                <button class="btn quiet sm" style="height:36px"><span class="ms">add</span>Add security key</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Variant: authenticator app when on -->
+        <div class="variant-l">Variant · Authenticator app when it’s on</div>
+        <section class="card set">
+          <div class="row" style="border-top:0">
+            <div><h4><span class="ms">smartphone</span>Authenticator app</h4><p class="d">A 6-digit code from an app like 1Password, Google Authenticator, or Authy.</p></div>
+            <div class="ctl">
+              <div class="state"><span class="badge ok"><span class="ms">check</span>On</span><span class="hint">Sign-in asks for a code from your app.</span><div class="r"><button class="btn ghost bad sm">Turn off</button></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== Passkeys ===== -->
+        <section class="card set">
+          <div class="set-h"><span class="tile plain"><span class="ms">passkey</span></span><div><h2>Passkeys</h2><p>Sign in with your fingerprint, face, or device PIN instead of a password.</p></div></div>
+          <div class="row">
+            <div><h4>Your passkeys</h4><p class="d">Stored on your device or in your password manager.</p></div>
+            <div class="ctl">
+              <div class="list">
+                <div class="li"><span class="ms">laptop_mac</span><div><b>MacBook Touch ID</b><small>Added Oct 14, 2026</small></div><button class="btn ghost bad sm">Remove</button></div>
+                <div class="li"><span class="ms">smartphone</span><div><b>iPhone</b><small>Added Nov 30, 2026</small></div><button class="btn ghost bad sm">Remove</button></div>
+              </div>
+            </div>
+          </div>
+          <div class="set-f"><span class="ms">info</span>Your browser will ask where to save the new passkey.<div class="r"><button class="btn primary sm"><span class="ms">add</span>Add passkey</button></div></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  // Theme switch
+  const root = document.documentElement;
+  const btns = document.querySelectorAll(".theme button");
+  const paint = () => btns.forEach(b => b.classList.toggle("on", (b.dataset.theme === "dark") === root.classList.contains("dark")));
+  btns.forEach(b => b.addEventListener("click", () => {
+    root.classList.toggle("dark", b.dataset.theme === "dark");
+    localStorage.setItem("wr-theme", b.dataset.theme);
+    paint();
+  }));
+  paint();
+
+  const $$ = (s, el = document) => el.querySelectorAll(s);
+
+  // Set up / Generate codes reveal their panel; Cancel hides it
+  $$("[data-toggle]").forEach(b => b.addEventListener("click", () => {
+    const panel = document.getElementById(b.dataset.toggle);
+    panel.hidden = !panel.hidden;
+    $$(`[data-toggle="${b.dataset.toggle}"][aria-expanded]`).forEach(x => x.setAttribute("aria-expanded", !panel.hidden));
+  }));
+
+  // Show / hide password (mock)
+  const eye = document.getElementById("eye");
+  eye.addEventListener("click", () => {
+    const on = eye.querySelector(".ms").textContent === "visibility";
+    eye.querySelector(".ms").textContent = on ? "visibility_off" : "visibility";
+    eye.title = on ? "Hide password" : "Show password";
+  });
+
+  // Copy buttons
+  $$(".copy").forEach(b => b.addEventListener("click", async () => {
+    const html = b.innerHTML;
+    try { await navigator.clipboard.writeText(b.dataset.copy); } catch {}
+    b.innerHTML = '<span class="ms" style="color:var(--ok)">check</span>Copied';
+    setTimeout(() => b.innerHTML = html, 1500);
+  }));
+
+  // Placeholder QR: three finder patterns + seeded noise
+  (() => {
+    const n = 25, cells = [];
+    let s = 7;
+    const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    const finder = (x, y) => x >= 0 && x < 7 && y >= 0 && y < 7 && (x % 6 === 0 || y % 6 === 0 || (x > 1 && x < 5 && y > 1 && y < 5));
+    const inFinder = (x, y) => (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const on = inFinder(x, y) ? finder(x, y) || finder(x - (n - 7), y) || finder(x, y - (n - 7)) : rnd() > .52;
+      if (on) cells.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
+    }
+    document.getElementById("qr").innerHTML = `<g fill="#111">${cells.join("")}</g>`;
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Sessions filter bar options</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting.
+  (() => {
+    const saved = new URLSearchParams(location.search).get("theme") || localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from sc-dash globals.css + surfaces.css ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root { --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); }
+  /* Derived soft tones used by badges and tiles */
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --quiet-hover: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+    --hot: var(--chart-5);
+    --hot-soft: color-mix(in srgb, var(--chart-5) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; transition: background .25s, color .25s; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .mono { font-family: "Geist Mono", monospace; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 20px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+  .ms.fill { font-variation-settings: "FILL" 1, "opsz" 20; }
+
+  /* ============ Primitives ============ */
+  /* Button (rounded-full, h-10 / sm h-8) */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 500; white-space: nowrap; transition: box-shadow .15s, color .15s, transform .1s, background .15s; }
+  .btn:active { transform: scale(.97); }
+  .btn.sm { height: 32px; padding: 0 14px; gap: 6px; font-size: 13.5px; }
+  .btn.sm .ms { font-size: 18px; }
+  .btn.primary { background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255 / .15), rgb(0 0 0 / .05)); color: var(--primary-foreground); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 1px 2px rgb(0 0 0 / .15); }
+  .btn.primary:hover { background-color: color-mix(in srgb, var(--primary) 90%, transparent); }
+  .btn.quiet { background: var(--quiet-bg); color: var(--foreground); box-shadow: var(--quiet-ring); }
+  .btn.quiet .ms { color: var(--muted-foreground); }
+  .btn.quiet:hover, .btn.quiet[aria-expanded="true"] { color: var(--primary); box-shadow: var(--quiet-hover); }
+  .btn.quiet:hover .ms, .btn.quiet[aria-expanded="true"] .ms { color: var(--primary); }
+  .btn.tonal { background: var(--tonal); color: var(--tonal-fg); }
+  .btn.ghost:hover { background: var(--surface-2); }
+  .btn.icon { width: 40px; padding: 0; }
+  .btn.icon.sm { width: 32px; }
+
+  /* Badge (pill, h-5, text-xs) */
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .badge .ms { font-size: 14px; }
+  .badge.secondary { background: var(--surface-2); color: var(--foreground); }
+  .badge.destructive { background: var(--bad-soft); color: var(--destructive); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.hot { background: var(--hot-soft); color: var(--hot); }
+  .badge.primary { background: var(--primary); color: var(--primary-foreground); }
+  .badge.outline { box-shadow: inset 0 0 0 1px var(--border); }
+
+  /* Icon tile (Board UI) */
+  .tile { display: grid; place-items: center; flex: none; color: #fff; width: 32px; height: 32px; border-radius: 10px; background-image: linear-gradient(to bottom, rgb(255 255 255 / .2), rgb(0 0 0 / .1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
+  .tile .ms { font-size: 17px; }
+  .tile.md { width: 40px; height: 40px; border-radius: 12px; }
+  .tile.md .ms { font-size: 19px; }
+  .tile.plain { background: var(--quiet-bg); background-image: none; color: var(--muted-foreground); box-shadow: 0 1px 1px rgb(0 0 0 / .05), 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
+  .t-primary { background-color: var(--primary); } .t-violet { background-color: #8b5cf6; } .t-teal { background-color: #14b8a6; }
+  .t-amber { background-color: #f59e0b; } .t-pink { background-color: #ec4899; } .t-emerald { background-color: #10b981; }
+  .t-sky { background-color: #0ea5e9; } .t-red { background-color: #ef4444; }
+
+  /* Card: white surface, hairline + contact shadow */
+  .card { background: var(--surface-1); border-radius: var(--radius-2xl); box-shadow: var(--hairline); animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .card-h { display: flex; align-items: center; gap: 12px; padding: 20px 22px 0; }
+  .card-h h3 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+  .card-h p { color: var(--muted-foreground); font-size: 13px; }
+  .card-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  /* Tabs: pill list */
+  .tabs { display: inline-flex; padding: 4px; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent); }
+  .tabs button { padding: 0 14px; border-radius: 999px; font-weight: 500; color: color-mix(in srgb, var(--foreground) 60%, transparent); display: inline-flex; align-items: center; gap: 6px; }
+  .tabs button:hover { color: var(--foreground); }
+  .tabs button.on { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .12), inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .dark .tabs button.on { background: var(--background); }
+  /* Tabs: line */
+  .tabs-line { display: flex; gap: 26px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); padding: 0 22px; }
+  .tabs-line a { position: relative; padding: 10px 0 12px; color: var(--muted-foreground); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+  .tabs-line a:hover { color: var(--foreground); }
+  .tabs-line a.on { color: var(--foreground); font-weight: 600; }
+  .tabs-line a.on .ms { color: var(--primary); }
+  .tabs-line a.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 99px; background: var(--primary); }
+  .tabs-line .ms { font-size: 18px; }
+
+  /* Kbd */
+  .kbd { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 6px; font-family: "Geist Mono", monospace; font-size: 11px; color: var(--muted-foreground); background: var(--surface-2); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--foreground) 10%, transparent); }
+
+  /* Switch */
+  .switch { width: 36px; height: 20px; border-radius: 99px; background: var(--primary); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: right .2s; }
+  .switch.off { background: color-mix(in srgb, var(--foreground) 18%, transparent); }
+  .switch.off::after { right: 18px; }
+
+  /* Field (input) */
+  .field { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), inset 0 1px 2px rgb(0 0 0 / .04); }
+  .field .ms { font-size: 19px; }
+
+  /* ============ Layout ============ */
+  .app { display: grid; grid-template-columns: 264px 1fr; min-height: 100vh; }
+  aside { background: var(--sidebar); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 12px; flex: none; position: relative; }
+  .dotlive { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); animation: ping 1.8s infinite; flex: none; }
+  @keyframes ping { 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+  .progress { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .progress span { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
+
+  main { padding: 0 32px 48px; min-width: 0; }
+  .topbar { height: 68px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--background) 85%, transparent); backdrop-filter: blur(12px); }
+  .topbar .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  .page-h { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 20px; }
+  .page-h h1 { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+  .page-h p { color: var(--muted-foreground); margin-top: 6px; }
+  .page-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .count-pill { font-family: "Geist Mono", monospace; font-size: 11.5px; font-weight: 600; height: 20px; min-width: 20px; padding: 0 6px; border-radius: 99px; display: inline-grid; place-items: center; background: color-mix(in srgb, var(--foreground) 9%, transparent); color: var(--foreground); }
+  .btn.quiet .chev { font-size: 18px; margin: 0 -4px 0 -2px; }
+
+  /* Theme toggle */
+  .theme { display: inline-flex; padding: 4px; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent); }
+  .theme button { width: 32px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button .ms { font-size: 18px; }
+  .theme button.on { background: var(--card); color: var(--primary); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .dark .theme button.on { background: var(--background); }
+
+  /* ============ Sidebar: Board UI style ============ */
+  aside { gap: 14px; padding: 14px 12px; border-right: 1px solid var(--border); }
+  .dark aside { background: oklch(0.18 0 0); border-right-color: oklch(1 0 0 / 6%); }
+  .s-top { display: flex; align-items: center; gap: 10px; padding: 2px 2px 2px 4px; }
+  .s-top .avatar { width: 30px; height: 30px; font-size: 13px; }
+  .s-top b { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+  .s-chev { font-size: 16px; color: var(--muted-foreground); margin-left: -4px; }
+  .s-collapse { margin-left: auto; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .s-collapse:hover { background: var(--accent); color: var(--foreground); }
+  .s-collapse .ms { font-size: 19px; }
+  .s-search { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 12px; border-radius: 12px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent); cursor: text; }
+  .dark .s-search { background: oklch(0.235 0 0); box-shadow: none; }
+  .s-search .ms { font-size: 20px; }
+  .s-search .kbd { margin-left: auto; height: 22px; padding: 0 7px; font-size: 11.5px; background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); box-shadow: none; }
+  .s-nav, .s-foot { display: grid; gap: 4px; }
+  .s-foot { margin-top: auto; }
+  .s-item { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px 0 11px; border-radius: 12px; color: color-mix(in srgb, var(--foreground) 62%, transparent); text-decoration: none; font-weight: 500; font-size: 14.5px; transition: background .15s, color .15s; }
+  .s-item .ms { font-size: 21px; font-variation-settings: "FILL" 0, "wght" 300, "opsz" 24; color: inherit; }
+  .s-item:hover, .s-item.hover { background: var(--accent); color: var(--foreground); }
+  .dark .s-item:hover, .dark .s-item.hover { background: oklch(0.235 0 0); }
+  .s-item.on { color: #fff; background: oklch(0.6 0.2 259.66); background-image: linear-gradient(to bottom, rgb(255 255 255 / .12), rgb(0 0 0 / .04));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 0 0 1px oklch(0.52 0.2 259.66), 0 4px 14px -6px oklch(0.6 0.2 259.66 / .8); }
+  .s-item.on .ms { font-variation-settings: "FILL" 0, "wght" 400, "opsz" 24; }
+  .s-count { margin-left: auto; font-family: "Geist Mono", monospace; font-size: 11.5px; font-weight: 600; height: 20px; padding: 0 6px; border-radius: 6px; display: inline-flex; align-items: center; background: color-mix(in srgb, var(--foreground) 9%, transparent); color: var(--foreground); }
+  .s-item.on .s-count { background: rgb(255 255 255 / .9); color: oklch(0.5 0.2 259.66); }
+  .s-count.bad { background: var(--bad-soft); color: var(--destructive); }
+  .s-ws { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px 12px 10px 10px; border-radius: 14px; background: var(--surface-1); box-shadow: var(--hairline); cursor: pointer; }
+  .dark .s-ws { background: oklch(0.235 0 0); box-shadow: none; }
+  .s-ws b { display: block; font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+  .s-ws small { color: var(--muted-foreground); font-size: 13px; }
+  .s-ws > .ms { margin-left: auto; color: var(--muted-foreground); }
+  .crumbs { display: flex; align-items: center; gap: 4px; font-weight: 500; }
+  .crumbs .ms { font-size: 18px; }
+  .crumbs b { font-weight: 600; }
+  /* ============ Sessions page ============ */
+  .panel { padding: 14px; display: grid; gap: 12px; position: relative; z-index: 5; overflow: visible; }
+  .toolbar { display: flex; gap: 8px; align-items: center; }
+  .toolbar .field { flex: 1; color: var(--muted-foreground); }
+  .toolbar .field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; color: var(--foreground); }
+  .toolbar .field input::placeholder { color: var(--muted-foreground); }
+  .toolbar .field:focus-within { box-shadow: var(--quiet-hover); }
+  .proj .tile { width: 22px; height: 22px; border-radius: 7px; margin-left: -6px; }
+  .proj .tile .ms { font-size: 14px; }
+  .vsep { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
+
+  .chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .chips .lbl { font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); margin-right: 2px; }
+  .chip { display: inline-flex; align-items: center; height: 32px; border-radius: 999px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); overflow: hidden; font-size: 13px; }
+  .chip > span { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; height: 100%; }
+  .chip .k { color: var(--muted-foreground); font-weight: 500; padding-left: 12px; }
+  .chip .k .ms { font-size: 17px; }
+  .chip .op { color: var(--muted-foreground); background: var(--surface-box); }
+  .chip .v { font-weight: 600; }
+  .chip .v.mono { font-weight: 500; font-size: 12.5px; }
+  .chip .x { padding: 0 10px 0 4px; color: var(--muted-foreground); cursor: pointer; }
+  .chip .x .ms { font-size: 16px; }
+  .chip .x:hover { color: var(--destructive); }
+  .chip:hover { box-shadow: var(--quiet-hover); }
+  .chips .clear { color: var(--muted-foreground); font-weight: 500; font-size: 13px; padding: 0 6px; }
+  .chips .clear:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 4px; }
+  .chips .r { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 12.5px; }
+
+  /* Add-filter popover */
+  .addf { position: relative; }
+  .pop { position: absolute; top: 42px; right: 0; width: 600px; transform-origin: top right; background: var(--popover); border-radius: 16px; z-index: 40; overflow: hidden; display: grid; grid-template-columns: 190px 1fr;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 24px 48px -12px rgb(0 0 0 / .25); animation: pop .25s cubic-bezier(.2,.8,.2,1) .4s both; }
+  .dark .pop { background: oklch(0.225 0 0); box-shadow: 0 0 0 1px oklch(1 0 0 / 12%), 0 24px 48px -12px rgb(0 0 0 / .7); }
+  .pop[hidden] { display: none; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  .pop .search { grid-column: 1 / -1; padding: 10px; border-bottom: 1px solid var(--border); }
+  .pop .search .field { height: 36px; }
+  .cats { padding: 8px; display: grid; gap: 2px; align-content: start; border-right: 1px solid var(--border); background: var(--surface-box); }
+  .dark .cats { background: oklch(0.2 0 0); }
+  .cats button { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 10px; border-radius: 999px; color: color-mix(in srgb, var(--foreground) 75%, transparent); font-weight: 500; font-size: 13.5px; text-align: left; }
+  .cats button:hover { background: var(--accent); }
+  .cats button .ms { font-size: 18px; color: var(--muted-foreground); }
+  .cats button .n { margin-left: auto; font-family: "Geist Mono"; font-size: 11px; color: var(--muted-foreground); }
+  .cats button.on { background: var(--tonal); color: var(--tonal-fg); font-weight: 600; }
+  .cats button.on .ms { color: var(--primary); }
+  .opts { padding: 8px; display: grid; gap: 2px; align-content: start; min-height: 292px; }
+  .opts[hidden] { display: none; }
+  .opts h6 { font-size: 12px; font-weight: 500; color: var(--muted-foreground); padding: 6px 10px 4px; }
+  .opt { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; min-height: 44px; padding: 6px 10px 6px 6px; border-radius: 12px; cursor: pointer; }
+  .opt:hover, .opt.hl { background: var(--accent); }
+  .dark .opt:hover, .dark .opt.hl { background: oklch(0.27 0 0); }
+  .opt b { font-weight: 600; font-size: 13.5px; display: block; }
+  .opt small { color: var(--muted-foreground); font-size: 12px; }
+  .opt .field { height: 32px; padding: 0 12px; font-size: 13px; width: 180px; }
+  .opt .field input { width: 100%; border: 0; outline: 0; background: none; font: inherit; color: var(--foreground); }
+  .opt .field input::placeholder { color: color-mix(in srgb, var(--muted-foreground) 80%, transparent); }
+  .pop .foot { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; padding: 9px 10px 9px 14px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; background: var(--surface-box); }
+  .dark .pop .foot { background: oklch(0.2 0 0); }
+  .pop .foot .btn { margin-left: auto; }
+
+  /* Custom checkbox */
+  .check { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 24%, transparent); color: transparent; transition: background .15s; }
+  .check .ms { font-size: 15px; font-variation-settings: "wght" 600; }
+  .check.on { background: var(--primary); color: var(--primary-foreground); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25); }
+
+  /* Results card */
+  .res { margin-top: 16px; overflow: hidden; animation-delay: .08s; }
+  .res .card-h { padding-bottom: 16px; }
+  .res .card-h h3 { display: flex; align-items: baseline; gap: 10px; }
+  .res .card-h h3 small { font-size: 12.5px; color: var(--muted-foreground); font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--muted-foreground); font-size: 12.5px; padding: 10px 14px; background: var(--surface-box); border-block: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); white-space: nowrap; }
+  .dark th { background: oklch(0.19 0 0); }
+  th:first-child, td:first-child { padding-left: 22px; }
+  th:last-child, td:last-child { padding-right: 18px; }
+  th.sort { color: var(--foreground); }
+  th .ms { font-size: 16px; vertical-align: -3px; }
+  td { padding: 11px 14px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); vertical-align: middle; }
+  tbody tr { transition: background .15s; cursor: pointer; }
+  tbody tr:hover, tbody tr.hover { background: var(--surface-box); }
+  .dark tbody tr:hover, .dark tbody tr.hover { background: oklch(0.215 0 0); }
+  tbody tr:hover .rowact, tbody tr.hover .rowact { opacity: 1; }
+  tbody tr:hover .who b, tbody tr.hover .who b { color: var(--primary); }
+  .who { display: flex; align-items: center; gap: 12px; }
+  .who b { font-weight: 600; display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .15s; }
+  .who small { color: var(--muted-foreground); font-size: 12.5px; display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who small.mono { font-size: 11.5px; }
+  .avatar.live::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--surface-1); }
+  .avatar.anon { background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--muted-foreground); }
+  .avatar.anon .ms { font-size: 18px; }
+  .when b { font-weight: 500; display: block; font-variant-numeric: tabular-nums; }
+  .when small { color: var(--muted-foreground); font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; }
+  .when small.live { color: var(--ok); font-weight: 600; }
+  .dur { display: grid; gap: 6px; width: 96px; }
+  .dur b { font-weight: 500; font-size: 12.5px; }
+  .dur .progress { height: 4px; }
+  .dur.live .progress span { background: var(--ok); }
+  .journey { display: flex; align-items: center; }
+  .journey i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 35%, var(--surface-1)); }
+  .journey i.last { background: var(--primary); }
+  .journey s { width: 8px; height: 1.5px; background: var(--border); }
+  .journey em { font-style: normal; color: var(--muted-foreground); font-size: 12.5px; margin-left: 8px; white-space: nowrap; }
+  .path { display: block; margin-top: 5px; font-size: 11.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+  .path b { color: color-mix(in srgb, var(--foreground) 80%, transparent); font-weight: 500; }
+  .sigs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .zero { color: color-mix(in srgb, var(--muted-foreground) 70%, transparent); font-size: 12.5px; }
+  .dev { display: flex; align-items: center; gap: 10px; }
+  .dev .ms { color: var(--muted-foreground); font-size: 19px; }
+  .dev b { font-weight: 500; display: block; white-space: nowrap; }
+  .dev small { color: var(--muted-foreground); font-size: 11.5px; }
+  td.act { position: relative; width: 0; padding: 0; }
+  .rowact { opacity: 0; position: absolute; right: 18px; top: 50%; transform: translateY(-50%); display: flex; padding-left: 40px; background: linear-gradient(to right, transparent, var(--surface-box) 40px); transition: opacity .15s; }
+  .dark .rowact { background: linear-gradient(to right, transparent, oklch(0.215 0 0) 40px); }
+  .tfoot { display: flex; align-items: center; gap: 12px; padding: 14px 22px; color: var(--muted-foreground); font-size: 13px; }
+  .tfoot b { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tfoot .mid { margin: 0 auto; }
+  .tfoot .kb { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+
+  /* ============ Mockup page: filter bar options ============ */
+  .intro { margin: 6px 0 30px; }
+  .intro h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  .intro p { color: var(--muted-foreground); margin-top: 4px; max-width: 820px; }
+  .osec { padding-top: 28px; margin-top: 36px; border-top: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); }
+  .osec:first-of-type { margin-top: 0; }
+  .cap { margin-bottom: 16px; }
+  .cap h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+  .cap h2 .badge { font-weight: 600; }
+  .cap p { color: var(--muted-foreground); font-size: 13px; margin-top: 4px; max-width: 900px; }
+  .cap code, .note code { font-family: "Geist Mono", monospace; font-size: 12px; color: var(--foreground); background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+  .stage { position: relative; }
+  .stage .res { margin-top: 0; }
+  .badge.pri { background: var(--pri-soft); color: var(--primary); }
+
+  /* Compact controls (32px, 8px radius: denser than the pill buttons) */
+  .sbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; position: relative; z-index: 10; }
+  .sbar .grow { flex: 1; }
+  .wrap { position: relative; display: inline-flex; }
+  .c-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; background: var(--quiet-bg); color: var(--foreground); box-shadow: var(--quiet-ring); transition: box-shadow .15s, color .15s; }
+  .c-btn .ms { font-size: 17px; color: var(--muted-foreground); }
+  .c-btn .chev { font-size: 17px; margin: 0 -3px 0 -2px; }
+  .c-btn .sub { font-family: "Geist Mono", monospace; font-size: 11.5px; color: var(--muted-foreground); }
+  .c-btn:hover, .c-btn[aria-expanded="true"] { box-shadow: var(--quiet-hover); }
+  .c-btn.icon { width: 32px; padding: 0; justify-content: center; }
+  .c-btn.ghost { background: none; box-shadow: none; color: var(--muted-foreground); }
+  .c-btn.ghost:hover { background: var(--surface-2); color: var(--foreground); }
+  .c-btn.primary { background: var(--primary); color: var(--primary-foreground); box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 1px 2px rgb(0 0 0 / .15); }
+  .c-btn.primary .ms { color: inherit; }
+  .sbar.tall .c-btn, .sbar.tall .c-field { height: 36px; }
+  .c-field { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 8px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), inset 0 1px 2px rgb(0 0 0 / .04); cursor: text; }
+  .c-field .ms { font-size: 17px; }
+  .c-field input { flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; background: none; font: inherit; font-size: 13px; color: var(--foreground); }
+  .c-field input::placeholder { color: var(--muted-foreground); }
+  .c-field input.mono { font-family: "Geist Mono", monospace; font-size: 12.5px; }
+  .c-field:focus-within { box-shadow: var(--quiet-hover); }
+  .c-field .kbd { height: 18px; }
+
+  /* Menus / popovers */
+  .menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 240px; padding: 6px; border-radius: 12px; background: var(--popover); z-index: 50; text-align: left;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 18px 40px -12px rgb(0 0 0 / .28); animation: pop .18s cubic-bezier(.2,.8,.2,1) both; }
+  .dark .menu { background: oklch(0.225 0 0); box-shadow: 0 0 0 1px oklch(1 0 0 / 12%), 0 18px 40px -12px rgb(0 0 0 / .75); }
+  .menu[hidden] { display: none; }
+  .menu.left { left: 0; right: auto; }
+  .menu h6 { font-size: 11.5px; font-weight: 500; color: var(--muted-foreground); padding: 6px 8px 4px; }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 6px -6px; }
+  .mi { display: flex; align-items: center; gap: 9px; width: 100%; height: 30px; padding: 0 8px; border-radius: 7px; font-size: 13px; text-align: left; cursor: pointer; white-space: nowrap; }
+  .mi:hover, .mi.hl { background: var(--accent); }
+  .dark .mi:hover, .dark .mi.hl { background: oklch(0.275 0 0); }
+  .mi > .ms { font-size: 17px; color: var(--muted-foreground); }
+  .mi .hint { margin-left: auto; padding-left: 12px; font-family: "Geist Mono", monospace; font-size: 11.5px; color: var(--muted-foreground); }
+  .mi .tick { margin-left: auto; color: var(--primary); font-size: 17px; }
+  .mi .rm { margin-left: auto; opacity: 0; color: var(--muted-foreground); }
+  .mi .rm .ms { font-size: 16px; }
+  .mi:hover .rm { opacity: 1; }
+  .mi .rm:hover { color: var(--destructive); }
+  .menu .range { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 6px 2px; }
+  .menu .range label { font-size: 11.5px; color: var(--muted-foreground); display: grid; gap: 3px; }
+  .menu .range .c-field { height: 30px; }
+  .menu .mfoot { display: flex; align-items: center; gap: 8px; padding: 8px 8px 2px; font-size: 11.5px; color: var(--muted-foreground); }
+  .menu .mfoot .c-btn { margin-left: auto; height: 28px; }
+
+  /* Segmented control */
+  .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--field-card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .seg button { height: 24px; padding: 0 9px; border-radius: 6px; font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap; }
+  .seg button:hover { color: var(--foreground); }
+  .seg button.on { background: var(--surface-1); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .dark .seg button.on { background: oklch(0.32 0 0); }
+
+  /* Radio (custom) */
+  .radio { width: 16px; height: 16px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 24%, transparent); }
+  .radio.on { box-shadow: inset 0 0 0 5px var(--primary); }
+  .check { width: 16px; height: 16px; border-radius: 5px; flex: none; }
+  .check .ms { font-size: 14px; }
+
+  /* ---------- Option A: smart search ---------- */
+  .omni { flex: 1; min-width: 0; position: relative; }
+  .omni-f { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px 0 10px; border-radius: 10px; background: var(--surface-1); color: var(--muted-foreground); box-shadow: var(--quiet-ring); cursor: text; }
+  .dark .omni-f { background: var(--surface-2); }
+  .omni-f.focus, .omni-f:focus-within { box-shadow: var(--quiet-hover); }
+  .omni-f > .ms { font-size: 18px; margin-right: 2px; }
+  .omni-f input { flex: 1; min-width: 140px; border: 0; outline: 0; background: none; font: inherit; font-size: 13.5px; color: var(--foreground); }
+  .omni-f input::placeholder { color: var(--muted-foreground); }
+  .tok { display: inline-flex; align-items: center; height: 24px; border-radius: 6px; background: var(--tonal); color: var(--tonal-fg); font-size: 12.5px; font-weight: 500; flex: none; white-space: nowrap; }
+  .tok > .ms { font-size: 15px; margin-left: 7px; }
+  .tok .k { padding: 0 5px 0 8px; color: color-mix(in srgb, var(--tonal-fg) 62%, transparent); }
+  .tok > .ms + .k, .tok > .ms + span { padding-left: 5px; }
+  .tok .v.mono { font-family: "Geist Mono", monospace; font-size: 12px; }
+  .tok .x { display: grid; place-items: center; width: 22px; height: 24px; color: color-mix(in srgb, var(--tonal-fg) 55%, transparent); }
+  .tok .x .ms { font-size: 14px; }
+  .tok .x:hover { color: var(--destructive); }
+  .ac { left: 0; right: auto; width: 620px; padding: 0; overflow: hidden; }
+  .ac-grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .ac-col { padding: 6px; }
+  .ac-col + .ac-col { border-left: 1px solid var(--border); }
+  .ac-vals { padding: 6px; }
+  .ac-vals[hidden], .ac-grid[hidden] { display: none; }
+  .ac-foot { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted-foreground); background: var(--surface-box); }
+  .dark .ac-foot { background: oklch(0.2 0 0); }
+  .ac-foot .r { margin-left: auto; }
+
+  /* ---------- Option B: facet column ---------- */
+  .facet-layout { display: grid; grid-template-columns: 236px 1fr; gap: 20px; align-items: start; }
+  .facet-layout > div:last-child { min-width: 0; }
+  .facet-layout .when small { white-space: nowrap; }
+  .facet-layout .res th:nth-child(6), .facet-layout .res td:nth-child(6) { display: none; }
+  .facets { position: relative; z-index: 10; font-size: 13px; }
+  .facets .fh { display: flex; align-items: center; gap: 8px; height: 32px; margin-bottom: 8px; }
+  .facets .fh b { font-weight: 600; }
+  .facets .fh .link { margin-left: auto; color: var(--muted-foreground); font-size: 12.5px; }
+  .facets .fh .link:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+  .facets > .wrap { display: flex; margin-bottom: 10px; }
+  .facets > .wrap > .c-btn { flex: 1; }
+  .facets > .wrap > .c-btn .chev { margin-left: auto; }
+  .grp { border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); padding: 4px 0; }
+  .grp summary { list-style: none; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 4px; cursor: pointer; font-weight: 600; font-size: 12.5px; }
+  .grp summary::-webkit-details-marker { display: none; }
+  .grp summary .val { margin-left: auto; font-weight: 500; color: var(--primary); }
+  .grp summary .chev { font-size: 17px; color: var(--muted-foreground); transition: transform .15s; }
+  .grp summary .val + .chev { margin-left: 0; }
+  .grp summary > .chev:first-child { margin-left: auto; }
+  .grp[open] summary .chev { transform: rotate(180deg); }
+  .grp .body { display: grid; gap: 1px; padding: 0 0 6px; }
+  .fo { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 6px; border-radius: 7px; cursor: pointer; color: color-mix(in srgb, var(--foreground) 85%, transparent); }
+  .fo:hover { background: var(--surface-2); }
+  .fo > .ms { margin-left: auto; font-size: 16px; color: var(--muted-foreground); }
+  .fo.sub { font-size: 12px; color: var(--muted-foreground); height: auto; padding: 6px 6px 2px; cursor: default; }
+  .fo.sub:hover { background: none; }
+  .grp .c-field { height: 30px; margin: 0 2px 4px; }
+  .facets .note { font-size: 11.5px; color: var(--muted-foreground); padding: 10px 4px 0; border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); }
+
+  /* ---------- Option C: slim toolbar ---------- */
+  .sbar.c { gap: 6px; }
+  .sbar .vsep { height: 20px; margin: 0 3px; }
+  .tgl { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; color: color-mix(in srgb, var(--foreground) 75%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 11%, transparent); transition: background .15s, color .15s, box-shadow .15s; }
+  .tgl:hover { color: var(--foreground); background: var(--surface-2); }
+  .tgl .ms { font-size: 16px; display: none; }
+  .tgl.on { background: var(--pri-soft); color: var(--primary); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); }
+  .tgl.on .ms { display: inline-grid; margin-left: -3px; }
+  .fchip { display: inline-flex; align-items: center; height: 32px; border-radius: 8px; padding-left: 10px; font-size: 12.5px; white-space: nowrap; background: var(--quiet-bg); box-shadow: var(--quiet-ring); }
+  .fchip .k { color: var(--muted-foreground); margin-right: 5px; }
+  .fchip .v.mono { font-family: "Geist Mono", monospace; font-size: 12px; font-weight: 500; }
+  .fchip .x { display: grid; place-items: center; width: 26px; height: 100%; color: var(--muted-foreground); }
+  .fchip .x .ms { font-size: 15px; }
+  .fchip .x:hover { color: var(--destructive); }
+  .sbar .usearch { flex: 0 1 210px; min-width: 150px; }
+  .more { width: 530px; padding: 0; left: auto; right: 0; }
+  .more .rows { padding: 8px 12px; display: grid; gap: 8px; }
+  .more .row { display: grid; grid-template-columns: 136px 1fr; align-items: center; gap: 10px; font-size: 13px; }
+  .more .row > span { color: color-mix(in srgb, var(--foreground) 80%, transparent); }
+  .more .c-field { height: 30px; }
+  .more .foot { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--border); background: var(--surface-box); font-size: 12px; color: var(--muted-foreground); border-radius: 0 0 12px 12px; }
+  .dark .more .foot { background: oklch(0.2 0 0); }
+  .more .foot .r { margin-left: auto; display: flex; gap: 6px; }
+
+  /* ---------- Option D: query builder ---------- */
+  .nb { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); display: inline-block; flex: none; }
+  .qsum { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 6px 0 10px; border-radius: 10px; background: var(--surface-1); box-shadow: var(--quiet-ring); cursor: pointer; overflow: hidden; color: var(--muted-foreground); }
+  .dark .qsum { background: var(--surface-2); }
+  .qsum.open { box-shadow: var(--quiet-hover); }
+  .qsum > .ms { font-size: 18px; margin-right: 3px; }
+  .qsum .q { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--tonal); color: var(--tonal-fg); font-size: 12.5px; font-weight: 500; white-space: nowrap; flex: none; }
+  .qsum .q .k { color: color-mix(in srgb, var(--tonal-fg) 62%, transparent); font-weight: 400; }
+  .qsum .q .mono { font-family: "Geist Mono", monospace; font-size: 12px; }
+  .qsum .cj { font-family: "Geist Mono", monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; color: var(--muted-foreground); flex: none; }
+  .qsum .cj.not { color: var(--destructive); }
+  .qsum .par { font-family: "Geist Mono", monospace; font-size: 15px; color: var(--muted-foreground); flex: none; }
+  .qsum .q.more { background: var(--surface-2); color: var(--muted-foreground); }
+  .qsum .edit { margin-left: auto; flex: none; }
+  .qb { background: var(--surface-1); border-radius: 14px; box-shadow: var(--hairline); margin-bottom: 12px; position: relative; z-index: 9; }
+  .qb[hidden] { display: none; }
+  .qb-h { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); font-size: 13px; }
+  .qb-h .r { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--muted-foreground); font-size: 12px; }
+  .qb-body { padding: 12px 14px 8px; display: grid; gap: 6px; }
+  .cond { display: flex; align-items: center; gap: 6px; }
+  .cond > .conj { width: 50px; flex: none; text-align: right; padding-right: 4px; font-family: "Geist Mono", monospace; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--muted-foreground); text-transform: uppercase; }
+  .cond > .conj.or { color: var(--primary); }
+  .cond .drag { font-size: 18px; color: color-mix(in srgb, var(--muted-foreground) 70%, transparent); cursor: grab; flex: none; }
+  .cond .pick { justify-content: flex-start; }
+  .cond .pick .chev { margin-left: auto; }
+  .cond .pick.f { width: 196px; }
+  .cond .pick.o { width: 176px; }
+  .cond .pick.empty { color: var(--muted-foreground); }
+  .cond .c-field { width: 220px; }
+  .cond .c-field.sm { width: 110px; }
+  .cond .word { font-size: 12.5px; color: var(--muted-foreground); flex: none; }
+  .cond .rmv { margin-left: auto; }
+  .gbox { flex: 1; min-width: 0; display: grid; gap: 6px; padding: 8px 10px 6px 0; border-radius: 10px; background: var(--surface-box); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .dark .gbox { background: oklch(0.19 0 0); }
+  .gbox .gh { display: flex; align-items: center; gap: 8px; padding-left: 14px; font-size: 12.5px; color: var(--muted-foreground); }
+  .gbox .gh .rmv { margin-left: auto; }
+  .gbox .cond .pick.f { width: 180px; }
+  .gbox .addc { margin-left: 56px; }
+  .qb-f { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .qb-f .legend { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; font-size: 12px; color: var(--muted-foreground); }
+  .qb-f .r { margin-left: auto; display: flex; gap: 6px; }
+  .fpick { width: 540px; padding: 0; }
+  .fpick .s { padding: 8px; border-bottom: 1px solid var(--border); }
+  .fpick .cols { display: grid; grid-template-columns: 1fr 1fr; padding: 4px 6px 6px; column-gap: 6px; }
+  .fpick .cat[hidden] { display: none; }
+  .fpick .mi .nb { margin-left: auto; }
+  .opsm { min-width: 200px; }
+  .opsm .mi .nb { margin-left: auto; }
+
+  /* Comparison */
+  .cmp { margin-top: 0; overflow: hidden; }
+  .cmp table td, .cmp table th { vertical-align: top; font-size: 13px; }
+  .cmp table th { font-size: 12.5px; }
+  .cmp tbody tr { cursor: default; }
+  .cmp tbody tr:hover { background: none; }
+  .cmp td:first-child { color: var(--muted-foreground); font-weight: 500; white-space: nowrap; width: 150px; }
+  .cmp .pick-col { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+  .cmp th.pick-col { color: var(--primary); }
+  .rec { padding: 14px 22px 16px; font-size: 13.5px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); display: grid; gap: 6px; }
+  .rec b { font-weight: 600; }
+  .rec p { color: color-mix(in srgb, var(--foreground) 85%, transparent); max-width: 1000px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ========== Sidebar (same as 8-sessions) ========== -->
+  <aside>
+    <div class="s-top">
+      <div class="avatar" style="background:color-mix(in srgb,var(--foreground) 14%,transparent);color:var(--foreground)">O</div>
+      <b>owner</b><span class="ms s-chev">unfold_more</span>
+      <button class="s-collapse" title="Collapse sidebar"><span class="ms">dock_to_right</span></button>
+    </div>
+    <div class="s-search"><span class="ms">search</span>Quick Search<span class="kbd">⌘K</span></div>
+    <nav class="s-nav">
+      <a class="s-item" href="#"><span class="ms">home</span>Overview</a>
+      <a class="s-item on" href="#"><span class="ms">smart_display</span>Sessions<span class="dotlive" style="margin-left:auto;background:#fff"></span></a>
+      <a class="s-item" href="#"><span class="ms">warning</span>Errors</a>
+      <a class="s-item" href="#"><span class="ms">bug_report</span>Issues</a>
+      <a class="s-item" href="#"><span class="ms">monitoring</span>Analytics</a>
+      <a class="s-item" href="#"><span class="ms">lan</span>Network</a>
+      <a class="s-item" href="#"><span class="ms">folder_open</span>Projects</a>
+    </nav>
+    <div class="s-foot">
+      <a class="s-item" href="#"><span class="ms">admin_panel_settings</span>Administration</a>
+      <a class="s-item" href="#"><span class="ms">account_circle</span>Account</a>
+      <div class="s-ws">
+        <span class="tile md t-primary"><span class="ms fill">storefront</span></span>
+        <div><b>01 · Storefront demo</b><small>Kept 30 days</small></div>
+        <span class="ms">expand_more</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========== Main ========== -->
+  <main>
+    <div class="topbar">
+      <div class="crumbs"><b>Sessions</b></div>
+      <div class="r">
+        <div class="theme" role="radiogroup" aria-label="Theme">
+          <button data-theme="light" title="Light"><span class="ms">light_mode</span></button>
+          <button data-theme="dark" title="Dark"><span class="ms">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="intro">
+      <h1>Sessions filter bar: 4 options</h1>
+      <p>Each option replaces the whole filter card and the Saved searches / Save search buttons. The project stays in the sidebar switcher, so it is not repeated here. Controls are clickable.</p>
+    </div>
+
+    <!-- ===================== Option A ===================== -->
+    <section class="osec" id="opt-a">
+      <div class="cap">
+        <h2>Option A — One smart search field</h2>
+        <p>One line does everything: type a name to search users, or pick a filter from the autocomplete and it becomes a token (<code>page: /checkout</code>, <code>browser: Chrome</code>). Enter applies, so there is no Search button. Date and saved searches sit at the right of the same 36 px row.</p>
+      </div>
+      <div class="stage">
+        <div class="sbar tall">
+          <div class="omni">
+            <label class="omni-f focus" id="a-field">
+              <span class="ms">search</span>
+              <span class="tok"><span class="ms">error</span><span>Has console errors</span><button class="x" title="Remove"><span class="ms">close</span></button></span>
+              <span class="tok"><span class="k">page</span><span class="v mono">/checkout</span><button class="x" title="Remove"><span class="ms">close</span></button></span>
+              <span class="tok"><span class="k">browser</span><span class="v">Chrome</span><button class="x" title="Remove"><span class="ms">close</span></button></span>
+              <input id="a-input" placeholder="Search users or add a filter…" autocomplete="off">
+              <span class="kbd">/</span>
+            </label>
+            <div class="menu ac" id="a-ac">
+              <div class="ac-grid" id="a-main">
+                <div class="ac-col">
+                  <h6>Signals · one click</h6>
+                  <button class="mi" data-sig="Has console errors" data-icon="error"><span class="ms">error</span>Has console errors<span class="hint">errors</span></button>
+                  <button class="mi hl" data-sig="Has failed requests" data-icon="cloud_off"><span class="ms">cloud_off</span>Has failed requests<span class="hint">failed</span></button>
+                  <button class="mi" data-sig="Rage clicks" data-icon="ads_click"><span class="ms">ads_click</span>Rage clicks<span class="hint">rage</span></button>
+                  <button class="mi" data-sig="Dead clicks" data-icon="touch_app"><span class="ms">touch_app</span>Dead clicks<span class="hint">dead</span></button>
+                  <button class="mi" data-sig="Slow pages" data-icon="speed"><span class="ms">speed</span>Slow pages (poor Web Vitals)<span class="hint">slow</span></button>
+                </div>
+                <div class="ac-col">
+                  <h6>Filter by</h6>
+                  <button class="mi" data-key="page"><span class="ms">web</span>Page URL contains<span class="hint">page:</span></button>
+                  <button class="mi" data-key="console"><span class="ms">terminal</span>Console text contains<span class="hint">console:</span></button>
+                  <button class="mi" data-key="event"><span class="ms">bolt</span>Custom event name<span class="hint">event:</span></button>
+                  <button class="mi" data-key="browser"><span class="ms">public</span>Browser<span class="hint">browser:</span></button>
+                  <button class="mi" data-key="os"><span class="ms">computer</span>Operating system<span class="hint">os:</span></button>
+                  <button class="mi" data-key="length"><span class="ms">timer</span>Minimum length<span class="hint">length:</span></button>
+                </div>
+              </div>
+              <div class="ac-vals" id="a-vals" hidden></div>
+              <div class="ac-foot"><span class="kbd">↑</span><span class="kbd">↓</span> move <span class="kbd">↵</span> add <span class="kbd">⌫</span> remove last<span class="r">Plain text searches name, email or user ID</span></div>
+            </div>
+          </div>
+          <div class="wrap"><button class="c-btn" data-menu="a-date"><span class="ms">calendar_today</span>Last 7 days<span class="sub">Dec 3 – 10 UTC</span><span class="ms chev">expand_more</span></button><div class="menu" id="a-date" data-tpl="tpl-date" hidden></div></div>
+          <div class="wrap"><button class="c-btn icon" title="Saved searches" data-menu="a-saved"><span class="ms">bookmarks</span></button><div class="menu" id="a-saved" data-tpl="tpl-saved" hidden></div></div>
+        </div>
+        <section class="card res"><table><thead data-tpl="tpl-head"></thead><tbody class="rows"></tbody></table></section>
+      </div>
+    </section>
+
+    <!-- ===================== Option B ===================== -->
+    <section class="osec" id="opt-b">
+      <div class="cap">
+        <h2>Option B — Facet sidebar</h2>
+        <p>Every filter is visible at once in a narrow column next to the table, and each one is a single click: no popover to open, nothing hidden. Above the table only the user search and the date range remain. The cost is ~256 px of table width: at 1440 px the table has to drop the Device column.</p>
+      </div>
+      <div class="stage facet-layout">
+        <div class="facets">
+          <div class="fh"><b>Filters</b><span class="count-pill">3</span><button class="link">Clear all</button></div>
+          <div class="wrap"><button class="c-btn" data-menu="b-saved"><span class="ms">bookmarks</span>Saved searches<span class="ms chev">expand_more</span></button><div class="menu left" id="b-saved" data-tpl="tpl-saved" hidden></div></div>
+          <details class="grp" open>
+            <summary>Signals<span class="ms chev">expand_more</span></summary>
+            <div class="body">
+              <label class="fo"><span class="check on"><span class="ms">check</span></span>Console errors</label>
+              <label class="fo"><span class="check"><span class="ms">check</span></span>Failed requests</label>
+              <label class="fo"><span class="check"><span class="ms">check</span></span>Rage clicks</label>
+              <label class="fo"><span class="check"><span class="ms">check</span></span>Dead clicks</label>
+              <label class="fo"><span class="check"><span class="ms">check</span></span>Slow pages<span class="ms" title="Poor Web Vitals: LCP > 4 s, INP > 500 ms or CLS > 0.25">info</span></label>
+            </div>
+          </details>
+          <details class="grp" open>
+            <summary>Page and content<span class="ms chev">expand_more</span></summary>
+            <div class="body">
+              <span class="fo sub">Page URL contains</span>
+              <label class="c-field"><input class="mono" value="/checkout"></label>
+              <span class="fo sub">Console text contains</span>
+              <label class="c-field"><input placeholder="TypeError"></label>
+              <span class="fo sub">Custom event name</span>
+              <label class="c-field"><input class="mono" placeholder="checkout_started"></label>
+            </div>
+          </details>
+          <details class="grp" open>
+            <summary>Browser<span class="val">Chrome</span><span class="ms chev">expand_more</span></summary>
+            <div class="body" data-radio>
+              <label class="fo"><span class="radio"></span>Any</label>
+              <label class="fo"><span class="radio on"></span>Chrome</label>
+              <label class="fo"><span class="radio"></span>Safari</label>
+              <label class="fo"><span class="radio"></span>Firefox</label>
+              <label class="fo"><span class="radio"></span>Edge</label>
+            </div>
+          </details>
+          <details class="grp">
+            <summary>Operating system<span class="val" style="color:var(--muted-foreground)">Any</span><span class="ms chev">expand_more</span></summary>
+            <div class="body" data-radio>
+              <label class="fo"><span class="radio on"></span>Any</label>
+              <label class="fo"><span class="radio"></span>macOS</label>
+              <label class="fo"><span class="radio"></span>Windows</label>
+              <label class="fo"><span class="radio"></span>iOS</label>
+              <label class="fo"><span class="radio"></span>Android</label>
+              <label class="fo"><span class="radio"></span>Linux</label>
+            </div>
+          </details>
+          <details class="grp" open>
+            <summary>Minimum length<span class="ms chev">expand_more</span></summary>
+            <div class="body"><div class="seg" style="margin:2px 2px 4px"><button class="on">Any</button><button>10 s</button><button>30 s</button><button>1 min</button><button>5 min</button></div></div>
+          </details>
+          <p class="note">No counts next to values: the API does not return facet counts yet. They could be added here later.</p>
+        </div>
+        <div>
+          <div class="sbar">
+            <label class="c-field" style="flex:1"><span class="ms">search</span><input placeholder="Search by name, email or user ID"><span class="kbd">/</span></label>
+            <div class="wrap"><button class="c-btn" data-menu="b-date"><span class="ms">calendar_today</span>Last 7 days<span class="sub">Dec 3 – 10 UTC</span><span class="ms chev">expand_more</span></button><div class="menu" id="b-date" data-tpl="tpl-date" hidden></div></div>
+          </div>
+          <section class="card res"><table><thead data-tpl="tpl-head"></thead><tbody class="rows"></tbody></table></section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Option C ===================== -->
+    <section class="osec" id="opt-c">
+      <div class="cap">
+        <h2>Option C — Slim toolbar with quick toggles</h2>
+        <p>The five signals people filter by most are one-click toggles in a single 32 px row. Rarer filters live behind More filters and show up as small chips in the same row once set. User search is a compact field on the right, saved searches a small menu.</p>
+      </div>
+      <div class="stage">
+        <div class="sbar c">
+          <div class="wrap"><button class="c-btn" data-menu="c-date"><span class="ms">calendar_today</span>Last 7 days<span class="ms chev">expand_more</span></button><div class="menu left" id="c-date" data-tpl="tpl-date" hidden></div></div>
+          <span class="vsep"></span>
+          <button class="tgl on" aria-pressed="true"><span class="ms">check</span>Errors</button>
+          <button class="tgl" aria-pressed="false"><span class="ms">check</span>Failed requests</button>
+          <button class="tgl" aria-pressed="false"><span class="ms">check</span>Rage clicks</button>
+          <button class="tgl" aria-pressed="false"><span class="ms">check</span>Dead clicks</button>
+          <button class="tgl" aria-pressed="false"><span class="ms">check</span>Slow pages</button>
+          <span class="vsep"></span>
+          <div class="wrap">
+            <button class="c-btn" data-menu="c-more" aria-expanded="true"><span class="ms">tune</span>More filters</button>
+            <div class="menu more" id="c-more">
+              <div class="rows">
+                <label class="row"><span>Page URL contains</span><span class="c-field"><input class="mono" value="/checkout"></span></label>
+                <label class="row"><span>Console text contains</span><span class="c-field"><input placeholder="TypeError"></span></label>
+                <label class="row"><span>Custom event name</span><span class="c-field"><input class="mono" placeholder="checkout_started"></span></label>
+                <div class="row"><span>Browser</span><div class="seg"><button class="on">Any</button><button>Chrome</button><button>Safari</button><button>Firefox</button><button>Edge</button></div></div>
+                <div class="row"><span>Operating system</span><div class="seg"><button class="on">Any</button><button>macOS</button><button>Windows</button><button>iOS</button><button>Android</button><button>Linux</button></div></div>
+                <div class="row"><span>Minimum length</span><div class="seg"><button class="on">Any</button><button>10 s</button><button>30 s</button><button>1 min</button><button>5 min</button></div></div>
+              </div>
+              <div class="foot"><span class="kbd">↵</span> apply <span class="kbd">esc</span> close<div class="r"><button class="c-btn ghost">Reset</button><button class="c-btn primary">Apply</button></div></div>
+            </div>
+          </div>
+          <span class="fchip"><span class="k">Page</span><span class="v mono">/checkout</span><button class="x" title="Remove"><span class="ms">close</span></button></span>
+          <span class="grow"></span>
+          <label class="c-field usearch"><span class="ms">search</span><input placeholder="Search users"><span class="kbd">/</span></label>
+          <div class="wrap"><button class="c-btn icon" title="Saved searches" data-menu="c-saved"><span class="ms">bookmarks</span></button><div class="menu" id="c-saved" data-tpl="tpl-saved" hidden></div></div>
+        </div>
+        <section class="card res"><table><thead data-tpl="tpl-head"></thead><tbody class="rows"></tbody></table></section>
+      </div>
+    </section>
+
+    <!-- ===================== Option D ===================== -->
+    <section class="osec" id="opt-d">
+      <div class="cap">
+        <h2>Option D — Query builder <span class="badge pri">AND / OR / NOT</span></h2>
+        <p>For questions the other options cannot ask: conditions are rows of <b>field · operator · value</b>, combined with Match all / Match any, plus nested groups with their own AND/OR. Closed, the query reads as one line of chips (click it to edit); open, it is the builder below. <span class="nb"></span> marks a field or operator that needs new backend work: today the API is a flat AND of the existing filters.</p>
+      </div>
+      <div class="stage">
+        <div class="sbar tall">
+          <div class="qsum open" id="d-sum" title="Edit query">
+            <span class="ms">filter_list</span>
+            <span class="q"><span class="k">Visited</span><span class="mono">/checkout</span></span>
+            <span class="cj">AND</span><span class="par">(</span>
+            <span class="q"><span class="k">Error contains</span><span class="mono">orderId</span></span>
+            <span class="cj">OR</span>
+            <span class="q"><span class="k">Request status ≥</span><span class="mono">500</span></span>
+            <span class="cj">OR</span>
+            <span class="q">Rage clicks</span>
+            <span class="par">)</span><span class="cj">AND</span><span class="cj not">NOT</span>
+            <span class="q">Safari</span>
+            <span class="q more">+3 more</span>
+            <button class="c-btn ghost edit" id="d-toggle" aria-expanded="true"><span class="ms">expand_less</span>Close</button>
+          </div>
+          <div class="wrap"><button class="c-btn" data-menu="d-date"><span class="ms">calendar_today</span>Last 7 days<span class="sub">Dec 3 – 10 UTC</span><span class="ms chev">expand_more</span></button><div class="menu" id="d-date" data-tpl="tpl-date" hidden></div></div>
+          <div class="wrap"><button class="c-btn icon" title="Saved searches" data-menu="d-saved"><span class="ms">bookmarks</span></button><div class="menu" id="d-saved" data-tpl="tpl-saved" hidden></div></div>
+        </div>
+
+        <div class="qb" id="d-panel">
+          <div class="qb-h">
+            Sessions that match
+            <div class="seg" data-conj="top"><button class="on" data-v="and">all</button><button data-v="or">any <span class="nb"></span></button></div>
+            of these conditions
+            <div class="r"><span>8 conditions · 1 group</span><button class="c-btn ghost">Clear all</button></div>
+          </div>
+          <div class="qb-body" id="d-body">
+            <div class="cond">
+              <span class="conj">Where</span><span class="ms drag">drag_indicator</span>
+              <div class="wrap"><button class="c-btn pick f" data-field><span class="ms">web</span>Visited URL<span class="ms chev">expand_more</span></button></div>
+              <div class="wrap"><button class="c-btn pick o" data-ops="text">contains<span class="ms chev">expand_more</span></button></div>
+              <label class="c-field"><input class="mono" value="/checkout"></label>
+              <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+            </div>
+            <div class="cond">
+              <span class="conj" data-top>and</span><span class="ms drag">drag_indicator</span>
+              <div class="gbox">
+                <div class="gh">
+                  Any of
+                  <div class="seg" data-conj="grp"><button data-v="and">all</button><button class="on" data-v="or">any <span class="nb"></span></button></div>
+                  <span>these (nested group <span class="nb" title="Needs backend"></span>)</span>
+                  <button class="c-btn ghost icon rmv" title="Remove group"><span class="ms">close</span></button>
+                </div>
+                <div class="cond">
+                  <span class="conj or">Where</span><span class="ms drag">drag_indicator</span>
+                  <div class="wrap"><button class="c-btn pick f" data-field><span class="ms">error</span>Console error<span class="ms chev">expand_more</span></button></div>
+                  <div class="wrap"><button class="c-btn pick o" data-ops="text">message contains<span class="nb"></span><span class="ms chev">expand_more</span></button></div>
+                  <label class="c-field"><input class="mono" value="orderId"></label>
+                  <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+                </div>
+                <div class="cond">
+                  <span class="conj or" data-grp>or</span><span class="ms drag">drag_indicator</span>
+                  <div class="wrap"><button class="c-btn pick f" data-field><span class="ms">lan</span>Network request<span class="nb"></span><span class="ms chev">expand_more</span></button></div>
+                  <div class="wrap"><button class="c-btn pick o" data-ops="num">status ≥<span class="nb"></span><span class="ms chev">expand_more</span></button></div>
+                  <label class="c-field sm"><input class="mono" value="500"></label>
+                  <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+                </div>
+                <div class="cond">
+                  <span class="conj or" data-grp>or</span><span class="ms drag">drag_indicator</span>
+                  <div class="wrap"><button class="c-btn pick f" data-field><span class="ms">ads_click</span>Rage clicks<span class="ms chev">expand_more</span></button></div>
+                  <div class="wrap"><button class="c-btn pick o" data-ops="sig">did happen<span class="ms chev">expand_more</span></button></div>
+                  <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+                </div>
+                <button class="c-btn ghost addc" data-add="cond"><span class="ms">add</span>Add condition</button>
+              </div>
+            </div>
+            <div class="cond">
+              <span class="conj" data-top>and</span><span class="ms drag">drag_indicator</span>
+              <div class="wrap"><button class="c-btn pick f" data-field><span class="ms">public</span>Browser<span class="ms chev">expand_more</span></button></div>
+              <div class="wrap"><button class="c-btn pick o" data-ops="enum">is not<span class="nb"></span><span class="ms chev">expand_more</span></button></div>
+              <label class="c-field"><input value="Safari"></label>
+              <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+            </div>
+            <div class="cond">
+              <span class="conj" data-top>and</span><span class="ms drag">drag_indicator</span>
+              <div class="wrap"><button class="c-btn pick f" data-field><span class="ms">timer</span>Session length<span class="ms chev">expand_more</span></button></div>
+              <div class="wrap"><button class="c-btn pick o" data-ops="num">greater than<span class="ms chev">expand_more</span></button></div>
+              <label class="c-field sm"><input class="mono" value="2"><span>min</span></label>
+              <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+            </div>
+            <div class="cond">
+              <span class="conj" data-top>and</span><span class="ms drag">drag_indicator</span>
+              <div class="wrap"><button class="c-btn pick f" data-field><span class="ms">bolt</span>Custom event<span class="ms chev">expand_more</span></button></div>
+              <div class="wrap"><button class="c-btn pick o" data-ops="text">named<span class="ms chev">expand_more</span></button></div>
+              <label class="c-field"><input class="mono" value="checkout_started"></label>
+              <span class="word">with property</span><span class="nb" title="Needs backend"></span>
+              <label class="c-field sm"><input class="mono" value="plan"></label>
+              <span class="word">=</span>
+              <label class="c-field sm"><input class="mono" value="pro"></label>
+              <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+            </div>
+            <div class="cond">
+              <span class="conj" data-top>and</span><span class="ms drag">drag_indicator</span>
+              <div class="wrap"><button class="c-btn pick f" data-field><span class="ms">person</span>User email<span class="nb"></span><span class="ms chev">expand_more</span></button></div>
+              <div class="wrap"><button class="c-btn pick o" data-ops="text">ends with<span class="nb"></span><span class="ms chev">expand_more</span></button></div>
+              <label class="c-field"><input class="mono" value="@acme.io"></label>
+              <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+            </div>
+            <div class="cond" id="d-new">
+              <span class="conj" data-top>and</span><span class="ms drag">drag_indicator</span>
+              <div class="wrap">
+                <button class="c-btn pick f empty" data-field aria-expanded="true"><span class="ms">add_circle</span>Choose a field<span class="ms chev">expand_more</span></button>
+                <div class="menu left fpick" id="d-fields">
+                  <div class="s"><label class="c-field"><span class="ms">search</span><input id="d-fsearch" placeholder="Search fields…" autocomplete="off"></label></div>
+                  <div class="cols">
+                    <div>
+                      <div class="cat"><h6>User</h6>
+                        <button class="mi"><span class="ms">person</span>Name, email or ID</button>
+                        <button class="mi"><span class="ms">alternate_email</span>User email<span class="nb"></span></button></div>
+                      <div class="cat"><h6>Page &amp; navigation</h6>
+                        <button class="mi"><span class="ms">web</span>Visited URL</button>
+                        <button class="mi"><span class="ms">speed</span>Slow page (Web Vitals)</button></div>
+                      <div class="cat"><h6>Interaction</h6>
+                        <button class="mi hl"><span class="ms">left_click</span>Clicked element<span class="nb"></span></button>
+                        <button class="mi"><span class="ms">ads_click</span>Rage clicks</button>
+                        <button class="mi"><span class="ms">touch_app</span>Dead clicks</button></div>
+                      <div class="cat"><h6>Console &amp; errors</h6>
+                        <button class="mi"><span class="ms">error</span>Console error</button>
+                        <button class="mi"><span class="ms">terminal</span>Console log text</button></div>
+                    </div>
+                    <div>
+                      <div class="cat"><h6>Network</h6>
+                        <button class="mi"><span class="ms">cloud_off</span>Failed request</button>
+                        <button class="mi"><span class="ms">lan</span>Network request status<span class="nb"></span></button></div>
+                      <div class="cat"><h6>Custom events</h6>
+                        <button class="mi"><span class="ms">bolt</span>Custom event</button>
+                        <button class="mi"><span class="ms">data_object</span>Event property<span class="nb"></span></button></div>
+                      <div class="cat"><h6>Device &amp; environment</h6>
+                        <button class="mi"><span class="ms">public</span>Browser</button>
+                        <button class="mi"><span class="ms">computer</span>Operating system</button></div>
+                      <div class="cat"><h6>Session</h6>
+                        <button class="mi"><span class="ms">timer</span>Session length</button></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="wrap"><button class="c-btn pick o empty" data-ops="text" disabled>operator<span class="ms chev">expand_more</span></button></div>
+              <label class="c-field"><input placeholder="value" disabled></label>
+              <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+            </div>
+          </div>
+          <div class="qb-f">
+            <button class="c-btn" data-add="cond"><span class="ms">add</span>Add condition</button>
+            <button class="c-btn" data-add="group"><span class="ms">add_box</span>Add group<span class="nb"></span></button>
+            <span class="legend"><span class="nb"></span>needs backend work</span>
+            <div class="r"><button class="c-btn ghost">Cancel</button><button class="c-btn primary"><span class="ms">check</span>Apply</button></div>
+          </div>
+        </div>
+        <section class="card res"><table><thead data-tpl="tpl-head"></thead><tbody class="rows"></tbody></table></section>
+      </div>
+    </section>
+
+    <!-- ===================== Comparison ===================== -->
+    <section class="osec">
+      <div class="cap"><h2>Comparison</h2></div>
+      <section class="card cmp">
+        <table>
+          <thead><tr><th></th><th>A · Smart search</th><th>B · Facet sidebar</th><th>C · Slim toolbar</th><th>D · Query builder</th><th class="pick-col">Pick · C row + D builder</th></tr></thead>
+          <tbody>
+            <tr><td>Clicks to “has errors”</td><td>2 (focus, pick), or type <span class="mono">errors ↵</span></td><td>1</td><td>1</td><td>4 (open, add, field, operator)</td><td class="pick-col">1 (toggle in the row)</td></tr>
+            <tr><td>Space used</td><td>One 36 px row</td><td>36 px row + 236 px column</td><td>One 32 px row</td><td>36 px summary row; panel only while editing</td><td class="pick-col">One 32 px row; summary chips when advanced</td></tr>
+            <tr><td>AND / OR / NOT</td><td>AND only (OR syntax possible but hard to read)</td><td>AND only</td><td>AND only</td><td>Full: any/all, nested groups, negation</td><td class="pick-col">Full, via the builder</td></tr>
+            <tr><td>Best for</td><td>Keyboard users who know what they want</td><td>Browsing when unsure what to look for</td><td>Daily triage with the common signals</td><td>Precise questions (“checkout, errors or 5xx, not Safari”)</td><td class="pick-col">Both: fast everyday, powerful when needed</td></tr>
+          </tbody>
+        </table>
+        <div class="rec">
+          <p><span class="badge pri">Recommended</span> <b>C’s slim row as the everyday bar, with D’s builder behind “More filters”.</b> The five signal toggles stay one click; “More filters” opens the builder instead of a flat list; once a query uses OR, NOT or a group, the toggles give way to D’s one-line chip summary in the same row.</p>
+          <p class="muted">Ship order: C works on today’s API with no backend changes. The builder can ship next with AND-only rows (all existing filters), then OR / NOT / groups and the dotted fields once the backend accepts a query tree instead of flat parameters.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<!-- Shared menu contents -->
+<template id="tpl-date">
+  <h6>Date range · UTC</h6>
+  <button class="mi">Last 24 hours</button>
+  <button class="mi">Last 7 days<span class="ms tick">check</span></button>
+  <button class="mi">Last 30 days</button>
+  <hr>
+  <div class="range">
+    <label>From<span class="c-field"><input class="mono" value="2026-12-03 00:00"></span></label>
+    <label>To<span class="c-field"><input class="mono" value="2026-12-10 23:59"></span></label>
+  </div>
+  <div class="mfoot">All times UTC<button class="c-btn primary">Apply</button></div>
+</template>
+<template id="tpl-saved">
+  <h6>Saved searches</h6>
+  <button class="mi"><span class="ms">bookmark</span>Checkout errors<span class="rm" title="Remove"><span class="ms">close</span></span></button>
+  <button class="mi"><span class="ms">bookmark</span>Rage clicks on mobile<span class="rm" title="Remove"><span class="ms">close</span></span></button>
+  <button class="mi"><span class="ms">bookmark</span>Slow pages · Safari<span class="rm" title="Remove"><span class="ms">close</span></span></button>
+  <hr>
+  <button class="mi"><span class="ms">bookmark_add</span>Save current search…</button>
+</template>
+<template id="tpl-head"><tr><th>User</th><th class="sort">Started <span class="ms">arrow_downward</span></th><th>Length</th><th>Pages</th><th>Signals</th><th>Device</th><th class="act" style="padding:0"></th></tr></template>
+<template id="tpl-cond">
+  <div class="cond">
+    <span class="conj" data-top>and</span><span class="ms drag">drag_indicator</span>
+    <div class="wrap"><button class="c-btn pick f empty" data-field><span class="ms">add_circle</span>Choose a field<span class="ms chev">expand_more</span></button></div>
+    <div class="wrap"><button class="c-btn pick o" data-ops="text">contains<span class="ms chev">expand_more</span></button></div>
+    <label class="c-field"><input placeholder="value"></label>
+    <button class="c-btn ghost icon rmv" title="Remove"><span class="ms">close</span></button>
+  </div>
+</template>
+
+<script>
+  // Theme switch
+  const root = document.documentElement;
+  const btns = document.querySelectorAll(".theme button");
+  const paint = () => btns.forEach(b => b.classList.toggle("on", (b.dataset.theme === "dark") === root.classList.contains("dark")));
+  btns.forEach(b => b.addEventListener("click", () => {
+    root.classList.toggle("dark", b.dataset.theme === "dark");
+    localStorage.setItem("wr-theme", b.dataset.theme);
+    paint();
+  }));
+  paint();
+
+  // Fill shared templates
+  document.querySelectorAll("[data-tpl]").forEach(el => el.append(document.getElementById(el.dataset.tpl).content.cloneNode(true)));
+
+  // Table rows (4 per option)
+  const rows = [
+    { n: "Maya Chen", s: "maya.chen@gmail.com", c: "#6366f1", live: true, t: "Today, 14:32", ago: "Live now", d: "6m 41s", sec: 401, pages: 5, urls: ["/products/studio-tote", "/checkout"], err: 2, fail: 1, dev: ["computer", "Chrome · macOS", "1512 × 982"] },
+    { n: "Anonymous", s: "anon_7f3ac21e9b04", c: "", t: "Today, 14:18", ago: "Ended 12 min ago", d: "12m 05s", sec: 725, pages: 7, urls: ["/", "/checkout/payment"], err: 1, fail: 0, dev: ["computer", "Chrome · Windows", "1920 × 1080"] },
+    { n: "Diego Alvarez", s: "diego@alvarez.studio", c: "#10b981", t: "Today, 13:57", ago: "Ended 34 min ago", d: "3m 12s", sec: 192, pages: 4, urls: ["/collections/bags", "/checkout"], err: 4, fail: 2, dev: ["computer", "Chrome · Linux", "1920 × 1080"] },
+    { n: "Priya Raman", s: "priya@hey.com", c: "#f59e0b", t: "Today, 13:40", ago: "Ended 51 min ago", d: "8m 52s", sec: 532, pages: 6, urls: ["/products/linen-shirt", "/checkout/confirm"], err: 1, fail: 0, dev: ["computer", "Chrome · Windows", "1366 × 768"] },
+  ];
+  const max = Math.max(...rows.map(r => r.sec));
+  const rowHtml = r => {
+    const anon = !r.c;
+    const ini = r.n.split(" ").map(x => x[0]).join("").slice(0, 2).toUpperCase();
+    const av = anon ? `<div class="avatar anon${r.live ? " live" : ""}"><span class="ms">person</span></div>`
+                    : `<div class="avatar${r.live ? " live" : ""}" style="background:${r.c}">${ini}</div>`;
+    let j = "";
+    for (let i = 1; i <= r.pages; i++) j += (i > 1 ? "<s></s>" : "") + `<i class="${i === r.pages ? "last" : ""}"></i>`;
+    const sig = [
+      r.err ? `<span class="badge destructive"><span class="ms">error</span>${r.err} ${r.err === 1 ? "error" : "errors"}</span>` : "",
+      r.fail ? `<span class="badge warn"><span class="ms">cloud_off</span>${r.fail} failed</span>` : "",
+    ].join("") || `<span class="zero">None</span>`;
+    return `<tr>
+      <td><div class="who">${av}<div><b>${r.n}</b><small class="${anon ? "mono" : ""}">${r.s}</small></div></div></td>
+      <td><div class="when"><b>${r.t}</b><small class="${r.live ? "live" : ""}">${r.live ? '<span class="dotlive"></span>' : ""}${r.ago}</small></div></td>
+      <td><div class="dur${r.live ? " live" : ""}"><b class="mono">${r.d}</b><div class="progress"><span style="width:${Math.max(6, r.sec / max * 100)}%"></span></div></div></td>
+      <td><div class="journey">${j}<em>${r.pages} pages</em></div><span class="path mono">${r.urls[0]} <span>→</span> <b>${r.urls[1]}</b></span></td>
+      <td><div class="sigs">${sig}</div></td>
+      <td><div class="dev"><span class="ms">${r.dev[0]}</span><div><b>${r.dev[1]}</b><small class="mono">${r.dev[2]}</small></div></div></td>
+      <td class="act"><div class="rowact"><button class="btn primary sm"><span class="ms fill">play_arrow</span>${r.live ? "Watch live" : "Watch"}</button></div></td></tr>`;
+  };
+  document.querySelectorAll("tbody.rows").forEach(tb => tb.innerHTML = rows.map(rowHtml).join(""));
+
+  // Menus: [data-menu] toggles #id; click outside closes. A and D field pickers start open on purpose.
+  const closeAll = keep => document.querySelectorAll(".menu").forEach(m => {
+    if (m === keep || m.contains(keep)) return;
+    m.hidden = true;
+    const b = m.parentElement.querySelector("[aria-expanded]");
+    if (b) b.setAttribute("aria-expanded", "false");
+  });
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-menu]");
+    if (t) { const m = document.getElementById(t.dataset.menu), open = m.hidden; closeAll(m); m.hidden = !open; t.setAttribute("aria-expanded", open); return; }
+    if (!e.target.closest(".menu, .omni, [data-field], [data-ops]")) closeAll();
+    const x = e.target.closest(".tok .x, .fchip .x, .mi .rm");
+    if (x) { e.preventDefault(); x.parentElement.remove(); }
+  });
+
+  // Toggles, segmented controls, checkboxes, radios
+  document.querySelectorAll(".tgl").forEach(b => b.addEventListener("click", () => b.setAttribute("aria-pressed", b.classList.toggle("on"))));
+  document.addEventListener("click", e => {
+    const s = e.target.closest(".seg button");
+    if (s) s.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === s));
+    const conj = s && s.parentElement.dataset.conj;
+    if (conj) {
+      const sel = conj === "top" ? "#d-body > .cond > .conj[data-top]" : ".gbox .conj[data-grp]";
+      document.querySelectorAll(sel).forEach(c => { c.textContent = s.dataset.v; c.classList.toggle("or", s.dataset.v === "or"); });
+    }
+  });
+  document.querySelectorAll(".fo:not(.sub)").forEach(l => l.addEventListener("click", e => {
+    e.preventDefault();
+    const box = l.querySelector(".check, .radio");
+    if (box.classList.contains("radio")) {
+      l.parentElement.querySelectorAll(".radio").forEach(r => r.classList.toggle("on", r === box));
+      const v = l.closest("details").querySelector(".val"); if (v) v.textContent = l.textContent.trim();
+    } else box.classList.toggle("on");
+  }));
+
+  // Option A: autocomplete → tokens
+  const aInput = document.getElementById("a-input"), aAc = document.getElementById("a-ac"),
+        aMain = document.getElementById("a-main"), aVals = document.getElementById("a-vals");
+  const values = { browser: ["Chrome", "Safari", "Firefox", "Edge"], os: ["macOS", "Windows", "iOS", "Android", "Linux"], length: ["10 s", "30 s", "1 min", "5 min"] };
+  const tok = (k, v, icon) => {
+    const s = document.createElement("span");
+    s.className = "tok";
+    s.innerHTML = (icon ? `<span class="ms">${icon}</span><span>${v}</span>` : `<span class="k">${k}</span><span class="v${/page|console|event/.test(k) ? " mono" : ""}">${v}</span>`)
+      + `<button class="x" title="Remove"><span class="ms">close</span></button>`;
+    aInput.before(s);
+  };
+  const showMain = () => { aMain.hidden = false; aVals.hidden = true; };
+  const showVals = key => {
+    aMain.hidden = true; aVals.hidden = false;
+    aVals.innerHTML = `<h6>${key}: pick a value or type one, then ↵</h6>` + (values[key] || []).map(v => `<button class="mi" data-v="${v}">${v}</button>`).join("");
+  };
+  aInput.addEventListener("focus", () => { aAc.hidden = false; });
+  aAc.addEventListener("click", e => {
+    const m = e.target.closest(".mi"); if (!m) return;
+    if (m.dataset.sig) { tok(null, m.dataset.sig, m.dataset.icon); aInput.value = ""; }
+    else if (m.dataset.key) { aInput.value = m.dataset.key + ": "; showVals(m.dataset.key); }
+    else if (m.dataset.v) { tok(aInput.value.split(":")[0], m.dataset.v); aInput.value = ""; showMain(); }
+    aInput.focus();
+  });
+  aInput.addEventListener("input", () => { const k = aInput.value.match(/^(\w+):/); k ? showVals(k[1]) : showMain(); });
+  aInput.addEventListener("keydown", e => {
+    if (e.key === "Enter" && aInput.value.trim()) {
+      const m = aInput.value.match(/^(\w+):\s*(.+)$/), sig = { errors: ["Has console errors", "error"], failed: ["Has failed requests", "cloud_off"], rage: ["Rage clicks", "ads_click"], dead: ["Dead clicks", "touch_app"], slow: ["Slow pages", "speed"] }[aInput.value.trim()];
+      if (m) tok(m[1], m[2].trim()); else if (sig) tok(null, sig[0], sig[1]); else tok("user", aInput.value.trim());
+      aInput.value = ""; showMain();
+    } else if (e.key === "Backspace" && !aInput.value) {
+      const toks = aInput.parentElement.querySelectorAll(".tok"); toks.length && toks[toks.length - 1].remove();
+    } else if (e.key === "Escape") aAc.hidden = true;
+  });
+
+  // Option D: summary toggles the builder; field picker; operator menu; add/remove rows
+  const dPanel = document.getElementById("d-panel"), dSum = document.getElementById("d-sum"), dToggle = document.getElementById("d-toggle");
+  dSum.addEventListener("click", () => {
+    dPanel.hidden = !dPanel.hidden;
+    dSum.classList.toggle("open", !dPanel.hidden);
+    dToggle.setAttribute("aria-expanded", !dPanel.hidden);
+    dToggle.innerHTML = dPanel.hidden ? '<span class="ms">edit</span>Edit query' : '<span class="ms">expand_less</span>Close';
+  });
+  const fpick = document.getElementById("d-fields"), fsearch = document.getElementById("d-fsearch");
+  let fTarget = fpick.parentElement.querySelector("[data-field]");
+  fsearch.addEventListener("input", () => {
+    const q = fsearch.value.toLowerCase();
+    fpick.querySelectorAll(".cat").forEach(c => {
+      let any = false;
+      c.querySelectorAll(".mi").forEach(m => { const hit = m.textContent.toLowerCase().includes(q); m.hidden = !hit; any ||= hit; });
+      c.hidden = !any;
+    });
+  });
+  const OPS = {
+    text: [["contains"], ["is", 1], ["is not", 1], ["does not contain", 1], ["starts with", 1], ["ends with", 1]],
+    num: [["greater than"], ["less than", 1], ["is", 1]],
+    sig: [["did happen"], ["did not happen", 1]],
+    enum: [["is"], ["is not", 1]],
+  };
+  const opsMenu = document.createElement("div");
+  opsMenu.className = "menu left opsm"; opsMenu.hidden = true;
+  let oTarget;
+  document.getElementById("d-body").parentElement.addEventListener("click", e => {
+    const f = e.target.closest("[data-field]"), o = e.target.closest("[data-ops]"), mi = e.target.closest(".mi"),
+          rm = e.target.closest(".rmv"), add = e.target.closest("[data-add]");
+    if (mi && fpick.contains(mi)) {
+      fTarget.classList.remove("empty");
+      fTarget.innerHTML = mi.innerHTML.replace(/<span class="nb"><\/span>/, '<span class="nb"></span>') + '<span class="ms chev">expand_more</span>';
+      const row = fTarget.closest(".cond");
+      row.querySelectorAll("[disabled]").forEach(x => x.disabled = false);
+      fpick.hidden = true; fTarget.setAttribute("aria-expanded", "false");
+    } else if (mi && opsMenu.contains(mi)) {
+      oTarget.innerHTML = mi.innerHTML + '<span class="ms chev">expand_more</span>'; opsMenu.hidden = true;
+    } else if (f) {
+      fTarget = f; f.parentElement.append(fpick); fpick.hidden = false; opsMenu.hidden = true; fsearch.value = ""; fsearch.dispatchEvent(new Event("input")); fsearch.focus();
+    } else if (o) {
+      oTarget = o; fpick.hidden = true;
+      opsMenu.innerHTML = "<h6>Operator</h6>" + OPS[o.dataset.ops].map(([l, nb]) => `<button class="mi">${l}${nb ? '<span class="nb"></span>' : ""}</button>`).join("");
+      o.parentElement.append(opsMenu); opsMenu.hidden = false;
+    } else if (rm) {
+      const g = rm.closest(".gh"); (g ? g.closest(".cond") : rm.closest(".cond")).remove();
+    } else if (add) {
+      const tpl = document.getElementById("tpl-cond").content.cloneNode(true);
+      if (add.dataset.add === "group") {
+        const row = tpl.querySelector(".cond"), inner = row.cloneNode(true);
+        inner.querySelector(".conj").textContent = "Where"; inner.querySelector(".conj").removeAttribute("data-top");
+        const box = document.createElement("div"); box.className = "gbox";
+        box.innerHTML = '<div class="gh">Any of <div class="seg" data-conj="grp"><button data-v="and">all</button><button class="on" data-v="or">any</button></div> these<button class="c-btn ghost icon rmv" title="Remove group"><span class="ms">close</span></button></div>';
+        box.append(inner);
+        row.querySelectorAll(":scope > :not(.conj):not(.drag)").forEach(n => n.remove());
+        row.append(box);
+        document.getElementById("d-body").append(row);
+      } else if (add.closest(".gbox")) {
+        const row = tpl.querySelector(".cond"); const c = row.querySelector(".conj"); c.removeAttribute("data-top"); c.dataset.grp = ""; c.textContent = "or"; c.classList.add("or");
+        add.before(row);
+      } else document.getElementById("d-body").append(tpl);
+    }
+  });
+</script>
+</body>
+</html>

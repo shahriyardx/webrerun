@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Console rows — layout options</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.4 Inter, system-ui, sans-serif; padding: 28px; background: #eef0f5; color: #1a1a1a; }
+  h1 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .lede { color: #666; margin-bottom: 24px; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 360px); gap: 24px; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+  h2 small { font-weight: 400; color: #777; }
+  .modes { display: grid; gap: 16px; }
+
+  .panel { --fg: oklch(0.145 0 0); --muted: oklch(0.556 0 0); --box: #f1f3f8; --surface: #fff; --line: rgb(0 0 0 / 7%);
+    --err-bg: color-mix(in srgb, oklch(0.577 0.245 27.325) 12%, #fff); --err-fg: oklch(0.5 0.2 27);
+    --cur: color-mix(in srgb, oklch(0.577 0.245 27.325) 10%, transparent); --cur-line: oklch(0.577 0.245 27.325);
+    background: var(--surface); color: var(--fg); border-radius: 16px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+  .panel.dark { --fg: oklch(0.985 0 0); --muted: oklch(0.708 0 0); --box: oklch(0.235 0 0); --surface: oklch(0.205 0 0); --line: rgb(255 255 255 / 8%);
+    --err-bg: color-mix(in srgb, oklch(0.704 0.191 22.216) 22%, transparent); --err-fg: oklch(0.78 0.15 22);
+    --cur: color-mix(in srgb, oklch(0.704 0.191 22.216) 10%, transparent); --cur-line: oklch(0.704 0.191 22.216); }
+  .tabs { display: flex; gap: 20px; padding: 0 16px; height: 44px; align-items: center; border-bottom: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
+  .tabs b { color: var(--fg); font-weight: 500; }
+  .tabs span::after { content: attr(data-n); margin-left: 5px; font-size: 11.5px; color: var(--muted); }
+  .sum { padding: 10px 16px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .sum b { color: var(--fg); font-weight: 600; } .sum em { font-style: normal; color: var(--cur-line); font-weight: 600; }
+
+  .row { display: grid; border-left: 3px solid transparent; padding: 9px 16px 9px 13px; column-gap: 10px; row-gap: 3px; align-items: start; }
+  .row:hover { background: var(--box); }
+  .row.cur { background: var(--cur); border-left-color: var(--cur-line); }
+  .row.cur time { color: var(--fg); font-weight: 600; }
+  time { font: 12px ui-monospace, "JetBrains Mono", monospace; color: var(--muted); padding-top: 1px; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px; font: 600 10.5px ui-monospace, monospace; letter-spacing: .03em; text-transform: uppercase; background: var(--err-bg); color: var(--err-fg); width: fit-content; }
+  .badge.warn { background: color-mix(in srgb, #ca8a04 18%, transparent); color: #b07800; }
+  .msg { font: 12.5px/1.5 ui-monospace, "JetBrains Mono", monospace; color: color-mix(in srgb, var(--fg) 90%, transparent); overflow-wrap: anywhere; min-width: 0; }
+  .sub { display: block; margin-top: 2px; font: 11.5px Inter, system-ui, sans-serif; color: var(--muted); }
+
+  /* Before: three columns */
+  .before .row { grid-template-columns: 42px 52px minmax(0, 1fr); }
+  /* A: time + badge on one meta line, message full width under it */
+  .a .row { grid-template-columns: minmax(0, 1fr); }
+  .a .meta { display: flex; align-items: center; gap: 8px; }
+  /* B: time column stays, badge flows inline at the start of the message */
+  .b .row { grid-template-columns: 42px minmax(0, 1fr); }
+  .b .badge { margin-right: 6px; vertical-align: 1px; }
+</style>
+</head>
+<body>
+<h1>Console rows — use the empty left space</h1>
+<p class="lede">Session replay, Console tab. The panel is 360px wide here (same as the real side panel).</p>
+
+<div class="grid">
+  <section class="before">
+    <h2>Now <small>— time and badge columns leave a gap</small></h2>
+    <div class="modes" data-variant="before"></div>
+  </section>
+  <section class="a">
+    <h2>A · Meta line on top <small>(recommended)</small></h2>
+    <div class="modes" data-variant="a"></div>
+  </section>
+  <section class="b">
+    <h2>B · Badge inline with text</h2>
+    <div class="modes" data-variant="b"></div>
+  </section>
+</div>
+
+<script>
+  const rows = [
+    { t: "00:41", lvl: "warn", msg: "Deprecation: 'unload' listener is ignored in this page", sub: "" },
+    { t: "01:14", lvl: "error", msg: "TypeError: Cannot read properties of undefined (reading 'orderId')", sub: "4 stack lines", cur: true },
+    { t: "12:53", lvl: "error", msg: "TypeError: Cannot read properties of undefined (reading 'orderId')", sub: "4 stack lines" },
+  ];
+  const badge = (r) => `<span class="badge ${r.lvl === "warn" ? "warn" : ""}">${r.lvl}</span>`;
+  const sub = (r) => r.sub ? `<span class="sub">${r.sub}</span>` : "";
+  const row = {
+    before: (r) => `<time>${r.t}</time>${badge(r)}<span class="msg">${r.msg}${sub(r)}</span>`,
+    a: (r) => `<span class="meta"><time>${r.t}</time>${badge(r)}</span><span class="msg">${r.msg}${sub(r)}</span>`,
+    b: (r) => `<time>${r.t}</time><span class="msg">${badge(r)}${r.msg}${sub(r)}</span>`,
+  };
+  const panel = (v, dark) => `<div class="panel ${dark ? "dark" : ""}">
+      <div class="tabs"><b><span data-n="3">Console</span></b><span data-n="2">Network</span><span data-n="25">Pages</span><span data-n="11">Signals</span></div>
+      <p class="sum"><b>3</b> messages · <em>2</em> errors</p>
+      ${rows.map((r) => `<div class="row ${r.cur ? "cur" : ""}">${row[v](r)}</div>`).join("")}
+    </div>`;
+  document.querySelectorAll(".modes").forEach((el) => { const v = el.dataset.variant; el.innerHTML = panel(v, false) + panel(v, true); });
+</script>
+</body>
+</html>

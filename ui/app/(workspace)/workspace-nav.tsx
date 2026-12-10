@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  Activity, Bug, ChevronRight, ChevronsUpDown, CircleUserRound, FolderOpen, House, LogOut, Network,
-  PanelLeft, Search, Settings2, TriangleAlert, Video,
+  Activity, Bug, ChevronsUpDown, CircleUserRound, FolderOpen, House, LogOut,
+  Menu, PanelLeft, Search, Settings2, Video,
 } from "lucide-react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconTile } from "@/components/ui/icon-tile";
 import { Kbd } from "@/components/ui/kbd";
+import { initial } from "@/lib/format";
 import { roleLabels, type Role } from "@/lib/models";
 import type { Theme } from "@/lib/theme";
 
@@ -27,18 +28,25 @@ export function WorkspaceNav({
   const query = useSearchParams();
   const search = useRef<HTMLInputElement>(null);
   const [collapsed, setCollapsed] = useState(false);
+  // Mobile only: the sidebar is a left sheet. Following a link or pressing Escape closes it.
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   const overview = pathname === "/overview";
   const sessions = pathname.startsWith("/sessions");
   const issues = pathname === "/issues";
   const analytics = pathname === "/analytics";
   const replay = sessions && pathname !== "/sessions";
   const admin = pathname === "/admin";
+  const projectsPage = pathname === "/projects";
   const owner = role === "owner";
   const managesProjects = owner || role === "admin";
   const account = pathname === "/settings";
-  const errors = pathname === "/sessions" && query.get("errors") === "true";
-  const failed = pathname === "/sessions" && query.get("failed") === "true";
-  const section = overview ? "Overview" : admin ? (owner ? "Administration" : "Projects") :
+  const section = overview ? "Overview" : admin ? "Administration" : projectsPage ? "Projects" :
     account ? "Account" : replay ? "Replay" : issues ? "Issues" : analytics ? "Analytics" : "Sessions";
   const selected = query.get("project") ?? (replay ? pathname.split("/")[2] : null);
   const project = projects.find(({ id }) => id === selected) ?? projects[0];
@@ -46,10 +54,6 @@ export function WorkspaceNav({
   const overviewQuery = new URLSearchParams(sessionQuery);
   const days = query.get("days");
   if (days && overview) overviewQuery.set("days", days);
-  const errorQuery = new URLSearchParams(sessionQuery);
-  errorQuery.set("errors", "true");
-  const failedQuery = new URLSearchParams(sessionQuery);
-  failedQuery.set("failed", "true");
   const toOverview = "/overview" + (overviewQuery.size ? "?" + overviewQuery : "");
   const withProject = (path: string) => path + (sessionQuery.size ? "?" + sessionQuery : "");
   const name = email.split("@")[0];
@@ -72,6 +76,7 @@ export function WorkspaceNav({
     const params = overview ? new URLSearchParams(overviewQuery) :
       pathname === "/sessions" ? new URLSearchParams(query) : new URLSearchParams();
     params.set("project", id);
+    setOpen(false);
     router.push(destination + "?" + params);
   }
 
@@ -84,7 +89,9 @@ export function WorkspaceNav({
   return (
     <>
       <a href="#workspace-content" className="workspace-skip">Skip to content</a>
-      <aside className="workspace-sidebar" aria-label="Workspace" data-collapsed={collapsed || undefined}>
+      {open && <div className="workspace-backdrop" aria-hidden onClick={() => setOpen(false)} />}
+      <aside id="workspace-sidebar" className="workspace-sidebar" aria-label="Workspace" data-open={open || undefined} data-collapsed={(collapsed && !open) || undefined}
+        onClick={(event) => { if ((event.target as Element).closest("a")) setOpen(false); }}>
         <div className="sidebar-top">
           <details className="sidebar-account">
             <summary title={email}>
@@ -116,12 +123,10 @@ export function WorkspaceNav({
 
         <nav className="workspace-nav-group" aria-label="Analyze">
           {item(toOverview, overview, House, "Overview")}
-          {item(withProject("/sessions"), sessions && !errors && !failed, Video, "Sessions")}
-          {item("/sessions?" + errorQuery, errors && !failed, TriangleAlert, "Errors")}
+          {item(withProject("/sessions"), sessions, Video, "Sessions")}
           {item(withProject("/issues"), issues, Bug, "Issues")}
           {item(withProject("/analytics"), analytics, Activity, "Analytics")}
-          {item("/sessions?" + failedQuery, failed, Network, "Network")}
-          {managesProjects && item("/admin#projects", admin && !owner, FolderOpen, "Projects")}
+          {managesProjects && item("/projects", projectsPage, FolderOpen, "Projects")}
         </nav>
 
         <div className="workspace-sidebar-foot">
@@ -132,7 +137,7 @@ export function WorkspaceNav({
           {project ? (
             <DropdownMenu>
               <DropdownMenuTrigger className="sidebar-workspace w-full cursor-pointer text-left outline-none" aria-label="Workspace project">
-                <IconTile tone="primary" size="md"><span className="text-sm font-bold">{project.name.trim().slice(0, 1).toUpperCase()}</span></IconTile>
+                <IconTile tone="primary" size="md"><span className="text-sm font-bold">{initial(project.name)}</span></IconTile>
                 <span className="nav-label grid min-w-0 leading-tight">
                   <span className="truncate font-semibold">{project.name}</span>
                   <span className="truncate text-[13px] text-muted-foreground">
@@ -146,14 +151,14 @@ export function WorkspaceNav({
                 <DropdownMenuRadioGroup value={project.id} onValueChange={switchProject}>
                   {projects.map((p) => (
                     <DropdownMenuRadioItem key={p.id} value={p.id}>
-                      <IconTile tone={p.id === project.id ? "primary" : "plain"} className="size-6 rounded-lg text-[11px] font-bold">{p.name.trim().slice(0, 1).toUpperCase()}</IconTile>
+                      <IconTile tone={p.id === project.id ? "primary" : "plain"} className="size-6 rounded-lg text-[11px] font-bold">{initial(p.name)}</IconTile>
                       <span className="truncate">{p.name}</span>
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
                 {managesProjects && <>
                   <div className="-mx-1.5 my-1 h-px bg-border" />
-                  <Link href="/admin#projects" className="flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
+                  <Link href="/projects" className="flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
                     <FolderOpen className="size-4" aria-hidden /> Manage projects
                   </Link>
                 </>}
@@ -163,15 +168,17 @@ export function WorkspaceNav({
             <div className="sidebar-workspace">
               <IconTile tone="primary" size="md"><FolderOpen /></IconTile>
               {owner ? (
-                <Link className="nav-label text-sm font-semibold hover:underline" href="/admin#projects">Create a project</Link>
+                <Link className="nav-label text-sm font-semibold hover:underline" href="/projects">Create a project</Link>
               ) : <p className="nav-label text-sm text-muted-foreground">No projects assigned</p>}
             </div>
           )}
         </div>
       </aside>
       <div className="workspace-topbar" aria-label="Current view">
-        <span className="truncate">{project?.name ?? "Workspace"}</span>
-        <ChevronRight className="size-4 shrink-0" aria-hidden />
+        <button type="button" className="workspace-menu" aria-label="Open menu" aria-controls="workspace-sidebar" aria-expanded={open}
+          onClick={() => setOpen(true)}>
+          <Menu className="size-5" aria-hidden />
+        </button>
         <span className="font-semibold text-foreground">{section}</span>
         <ThemeToggle initial={theme} className="ml-auto" />
       </div>

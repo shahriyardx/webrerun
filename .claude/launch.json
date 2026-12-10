@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ui-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "ip() { docker inspect -f \"{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}\" \"$1\"; }; exec env ORY_SDK_URL=http://$(ip webrerun-local-demo-kratos-1):4433 WR_API_URL=http://$(ip webrerun-local-demo-webrerun-1):8081 WR_PUBLIC_INGEST_URL=http://localhost:8080 WR_TRUST_PROXY=false WR_UI_ORIGIN=http://localhost:3000 pnpm --dir ui dev --port 3000"
+      ],
+      "port": 3000
+    }
+  ]
+}

@@ -88,6 +88,7 @@ export async function deleteUser(_state: FormState, form: FormData): Promise<For
       body: JSON.stringify({ project: formText(form, "project"), [field]: formText(form, "identifier").trim() }),
     });
     revalidatePath("/admin");
+    revalidatePath("/projects");
     return {
       message: "Deleted " + result.deleted + (result.deleted === 1 ? " session." : " sessions."),
       skipped: result.skipped,

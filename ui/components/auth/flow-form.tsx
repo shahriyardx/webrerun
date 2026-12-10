@@ -16,7 +16,9 @@ const LABELS: Record<number, string> = { 1070004: "Email" };
 
 const label = (node: UiNode) => {
   const text = node.meta.label;
-  return text ? LABELS[text.id] ?? text.text : "";
+  if (text) return LABELS[text.id] ?? text.text;
+  // The identity schema gives the email trait no title, so Kratos sends no label.
+  return node.attributes.name === "traits.email" ? "Email" : "";
 };
 const isButton = (node: UiNode) => node.type === "input" && ["submit", "button"].includes(node.attributes.type ?? "");
 const isHidden = (node: UiNode) => node.type === "input" && node.attributes.type === "hidden";
@@ -43,7 +45,10 @@ export function Messages({ messages, className }: { messages?: UiText[]; classNa
 
 type FieldLink = { href: string; label: string };
 
-function NodeField({ node, primary, link }: { node: UiNode; primary: boolean; link?: FieldLink }) {
+export { label as nodeLabel, value as nodeValue };
+
+/** One Kratos node, drawn the way FlowForm draws it. */
+export function NodeField({ node, primary, link }: { node: UiNode; primary: boolean; link?: FieldLink }) {
   const a = node.attributes;
   const text = label(node);
 

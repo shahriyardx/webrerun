@@ -35,12 +35,40 @@ export function readMemberAccess(data: FormData): { role: Role; project_ids: str
   return { role: role as Role, project_ids: role === "owner" ? [] : projectIds.map(String) };
 }
 
-export function recorderSnippet(ingest: string, projectKey: string) {
+function recorderURL(ingest: string, projectKey: string) {
   const url = new URL("/r.js", ingest);
   if (!["http:", "https:"].includes(url.protocol) || !/^[a-f0-9]{24}$/.test(projectKey)) {
     throw new Error("Invalid recorder URL or project key");
   }
-  return '<script src="' + url.href + '" data-key="' + projectKey + '" async></script>';
+  return url;
+}
+
+export function recorderSnippet(ingest: string, projectKey: string) {
+  return '<script src="' + recorderURL(ingest, projectKey).href + '" data-key="' + projectKey + '" async></script>';
+}
+
+export const npmInstall = "npm i webrerun";
+
+export function npmSnippet(ingest: string, projectKey: string) {
+  const host = recorderURL(ingest, projectKey).origin;
+  return [
+    'import { init, identify } from "webrerun";',
+    "",
+    'init({ key: "' + projectKey + '", host: "' + host + '" });',
+    "",
+    "// Optional, after sign-in",
+    'identify({ id: "user-123", name: "Jane Doe", email: "jane@example.com" });',
+  ].join("\n");
+}
+
+export function reactSnippet(ingest: string, projectKey: string) {
+  const host = recorderURL(ingest, projectKey).origin;
+  return [
+    'import { WebRerun } from "webrerun/react";',
+    "",
+    "// Inside <body>, once. Add user={{ id, name, email }} after sign-in.",
+    '<WebRerun projectKey="' + projectKey + '" host="' + host + '" />',
+  ].join("\n");
 }
 
 export const identifySnippet = 'window.webrerun.identify({ id: "user-123", name: "Jane Doe", email: "jane@example.com" });';

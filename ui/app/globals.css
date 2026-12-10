@@ -317,15 +317,22 @@
   @apply flex min-h-9 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-sm text-foreground hover:bg-surface has-checked:bg-tonal has-checked:text-tonal-foreground;
 }
 
+.workspace-menu { @apply -ml-1.5 hidden size-9 place-items-center rounded-lg text-foreground hover:bg-sidebar-accent focus-visible:outline-2; }
+
+/* Mobile: the sidebar becomes a left sheet opened from the top bar's menu button. */
 @media (max-width: 920px) {
   .workspace-shell { display: block; }
-  .workspace-sidebar { @apply static h-auto flex-row flex-wrap items-center gap-2 border-r-0 border-b px-4 py-3; }
-  .sidebar-collapse, .sidebar-search, .workspace-sidebar-foot .workspace-nav-group { @apply hidden; }
-  .sidebar-top { @apply flex-none; }
-  .workspace-sidebar > .workspace-nav-group { @apply order-last flex w-full gap-1 overflow-x-auto; }
-  .workspace-sidebar-foot { @apply mt-0 ml-auto; }
-  .sidebar-workspace { @apply mt-0; }
-  .workspace-topbar { @apply static h-12 px-4; }
+  .workspace-sidebar {
+    @apply fixed inset-y-0 left-0 z-50 w-[min(288px,85vw)] border-r-0;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform .22s ease, visibility .22s;
+  }
+  .workspace-sidebar[data-open] { transform: none; visibility: visible; box-shadow: 0 24px 64px -12px rgb(0 0 0 / .45); }
+  .workspace-backdrop { @apply fixed inset-0 z-40 bg-black/40 animate-in fade-in-0; }
+  .sidebar-collapse { @apply hidden; }
+  .workspace-menu { @apply grid; }
+  .workspace-topbar { @apply h-14 px-4; }
   .workspace-content { @apply px-4 pt-1.5; }
 }
 
@@ -345,10 +352,17 @@
 .activity-row {
   @apply grid w-full grid-cols-[42px_minmax(0,1fr)] items-start gap-x-2.5 gap-y-[3px] border-l-3 border-transparent py-[9px] pr-4 pl-[13px] text-left transition-colors hover:bg-surface-box focus-visible:outline-2 focus-visible:-outline-offset-2;
 }
-.activity-row[data-kind="log"] { grid-template-columns: 42px 52px minmax(0, 1fr); }
+/* Console: time and level share a meta line; the message gets the full width under it. */
+.activity-row[data-kind="log"] { grid-template-columns: minmax(0, 1fr); }
 .activity-row[data-current] { background: color-mix(in srgb, var(--primary) 9%, transparent); border-left-color: var(--primary); }
 .activity-row[data-current][data-error] { background: color-mix(in srgb, var(--destructive) 10%, transparent); border-left-color: var(--destructive); }
 .activity-row[data-current] .activity-time { @apply font-semibold text-foreground; }
+
+/* A row plus extra lines under it (Web Vitals chips) that highlight as one block. */
+.activity-group { @apply border-l-3 border-transparent transition-colors hover:bg-surface-box; }
+.activity-group > .activity-row { @apply border-l-0 pl-[13px] hover:bg-transparent; }
+.activity-group[data-current] { background: color-mix(in srgb, var(--primary) 9%, transparent); border-left-color: var(--primary); }
+.activity-group[data-current] .activity-time { @apply font-semibold text-foreground; }
 
 .activity-time {
   @apply pt-px font-mono text-xs text-muted-foreground tabular-nums;
@@ -389,19 +403,19 @@
 /* Timeline markers; --c is the lane colour. */
 .replay-marker {
   --c: var(--primary);
-  @apply absolute top-1/2 z-1 inline-flex h-[22px] min-w-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full px-1 font-mono text-[11px] font-semibold transition-[scale,background-color] focus-visible:outline-2 focus-visible:outline-ring;
-  color: var(--c);
-  background: color-mix(in srgb, var(--c) 16%, var(--surface-1));
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 55%, transparent), 0 0 0 2px var(--surface-box);
-}
-.replay-marker svg { @apply size-3.5 shrink-0; }
-.replay-marker:hover { scale: 1.15; z-index: 3; }
-.replay-marker[data-on], .replay-marker[data-state="open"] {
+  @apply absolute top-1/2 z-1 h-3.5 w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full transition-[height,width,box-shadow] focus-visible:outline-2 focus-visible:outline-ring;
   background: var(--c);
-  color: #fff;
-  box-shadow: 0 0 0 2px var(--surface-box), 0 2px 8px -2px color-mix(in srgb, var(--c) 70%, transparent);
+  box-shadow: 0 0 0 2px var(--surface-box);
 }
-.dark .replay-marker[data-on], .dark .replay-marker[data-state="open"] { color: oklch(0.2 0 0); }
+/* Several events close together: a small pill with the count. */
+.replay-marker[data-count] {
+  @apply inline-flex h-4 w-auto min-w-4 items-center justify-center px-1 font-mono text-[10px] leading-none font-semibold text-white;
+}
+.replay-marker:hover, .replay-marker[data-on], .replay-marker[data-state="open"] {
+  z-index: 3;
+  box-shadow: 0 0 0 2px var(--surface-box), 0 0 0 4px color-mix(in srgb, var(--c) 35%, transparent);
+}
+.replay-marker:not([data-count]):hover, .replay-marker:not([data-count])[data-on] { @apply h-[18px] w-1.5; }
 
 /* Small dark tooltip from data-tip (the element must be positioned). */
 .replay-tip:hover::after, .replay-tip:focus-visible::after {

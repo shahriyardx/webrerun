@@ -62,7 +62,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
             </nav>
             {canInstall && (
               <Button asChild>
-                <Link href="/admin#projects"><Code2 data-icon="inline-start" />Install recorder</Link>
+                <Link href="/projects"><Code2 data-icon="inline-start" />Install recorder</Link>
               </Button>
             )}
           </div>
@@ -75,7 +75,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
           <h2>{owner ? "No projects yet" : "No projects assigned"}</h2>
           <p>{owner ? "Create a project and install its recorder snippet to see recording activity here." :
             "Ask the workspace owner to assign you a project."}</p>
-          {owner && <Button asChild className="mt-2"><Link href="/admin#projects">Create a project <ArrowRight data-icon="inline-end" /></Link></Button>}
+          {owner && <Button asChild className="mt-2"><Link href="/projects">Create a project <ArrowRight data-icon="inline-end" /></Link></Button>}
         </section>
       )}
 

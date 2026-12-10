@@ -14,7 +14,7 @@ const tree: Group = { m: "all", c: [
 
 test("field list matches internal/api/query.go", () => {
   const pinned: Record<string, string[]> = {
-    browser: ["is", "is_not"], console_error: ["contains", "not_contains"], console_text: ["contains", "not_contains"],
+    browser: ["is", "is_not"], clicked_element: ["contains", "not_contains", "is"], console_error: ["contains", "not_contains"], console_text: ["contains", "not_contains"],
     dead_click: ["did", "did_not", "on_page"], device: ["is", "is_not"], email: ["is", "is_not", "contains", "ends_with"],
     error_count: ["gt", "lt"], event: ["did", "did_not"], event_property: ["is", "contains"],
     has_errors: ["did", "did_not"], has_failed: ["did", "did_not"], length: ["gt", "lt"], os: ["is", "is_not"],

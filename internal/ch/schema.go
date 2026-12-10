@@ -33,7 +33,8 @@ var schema = []table{
 	{"pageviews", `ts ` + stamp + `, url String, title String`,
 		"MergeTree", "ts", "project_id, ts, session_id"},
 	{"signals", `started_at ` + stamp + `, ts ` + stamp + `,
-	kind LowCardinality(String), name String, properties String, value Float64, page_ts Int64, url String`,
+	kind LowCardinality(String), name String, properties String, value Float64, page_ts Int64, url String,
+	x Float32 DEFAULT -1, y Float32 DEFAULT -1, selector String, tag LowCardinality(String)`,
 		"MergeTree", "started_at", "project_id, started_at, session_id, ts"},
 }
 
@@ -69,6 +70,12 @@ func (c *Client) Migrate(ctx context.Context, days int) error {
 		if err := c.Exec(ctx, "ALTER TABLE "+t.name+" ADD COLUMN IF NOT EXISTS "+receipt, nil); err != nil {
 			return fmt.Errorf("index receipts %s: %w", t.name, err)
 		}
+	}
+	// Click details arrived after the first signals schema.
+	if err := c.Exec(ctx, `ALTER TABLE signals
+		ADD COLUMN IF NOT EXISTS x Float32 DEFAULT -1, ADD COLUMN IF NOT EXISTS y Float32 DEFAULT -1,
+		ADD COLUMN IF NOT EXISTS selector String, ADD COLUMN IF NOT EXISTS tag LowCardinality(String)`, nil); err != nil {
+		return fmt.Errorf("click columns: %w", err)
 	}
 	// Install the membership columns on databases created before user erasure
 	// could search every identity observed in a session.

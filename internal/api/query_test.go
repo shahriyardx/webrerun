@@ -15,7 +15,7 @@ import (
 func TestQueryFieldsPinned(t *testing.T) {
 	// Must match ui/lib/query.ts; update both sides together.
 	want := map[string][]string{
-		"browser": {"is", "is_not"}, "console_error": {"contains", "not_contains"}, "console_text": {"contains", "not_contains"},
+		"browser": {"is", "is_not"}, "clicked_element": {"contains", "not_contains", "is"}, "console_error": {"contains", "not_contains"}, "console_text": {"contains", "not_contains"},
 		"dead_click": {"did", "did_not", "on_page"}, "device": {"is", "is_not"}, "email": {"is", "is_not", "contains", "ends_with"},
 		"error_count": {"gt", "lt"}, "event": {"did", "did_not"}, "event_property": {"is", "contains"},
 		"has_errors": {"did", "did_not"}, "has_failed": {"did", "did_not"}, "length": {"gt", "lt"}, "os": {"is", "is_not"},
@@ -184,6 +184,9 @@ func TestQueryClickHouse(t *testing.T) {
 		"signals": {
 			ch.Signal{Key: key(a), Start: start, TS: at, Kind: "custom_event", Name: "checkout_started", Properties: `{"plan":"pro","items":3}`},
 			ch.Signal{Key: key(a), Start: start, TS: at, Kind: "rage_click", Value: 4, URL: "https://shop.test/cart"},
+			ch.Signal{Key: key(a), Start: start, TS: at, Kind: "click", Name: "Add to cart", Selector: "form.buy > button#add", Tag: "button", URL: "https://shop.test/cart", X: 0.2, Y: 0.3},
+			ch.Signal{Key: key(b), Start: start, TS: at, Kind: "click", Name: "", Selector: "input#promo", Tag: "input", URL: "https://shop.test/cart", X: 0.4, Y: 0.3},
+			ch.Signal{Key: key(c3), Start: start, TS: at, Kind: "custom_event", Name: "Add to cart"},
 		},
 	}
 	for table, list := range rows {
@@ -207,6 +210,10 @@ func TestQueryClickHouse(t *testing.T) {
 		{`{"m":"all","c":[{"f":"console_text","o":"contains","v":"C:\\temp\\new"}]}`, []string{b}},
 		{`{"m":"all","c":[{"f":"console_text","o":"contains","v":"trailing\\"}]}`, []string{b}},
 		{`{"m":"all","c":[{"f":"console_error","o":"contains","v":"Ошибка"}]}`, []string{c3}},
+		{`{"m":"all","c":[{"f":"clicked_element","o":"contains","v":"add to CART"}]}`, []string{a}},
+		{`{"m":"all","c":[{"f":"clicked_element","o":"is","v":"input#promo"}]}`, []string{b}},
+		{`{"m":"all","c":[{"f":"clicked_element","o":"contains","v":"button#add"}]}`, []string{a}},
+		{`{"m":"all","c":[{"f":"clicked_element","o":"not_contains","v":"cart"}]}`, []string{b, c3}},
 	} {
 		sql, p, err := sessionSearch(url.Values{"project": {project}, "q": {check.query}}, now)
 		if err != nil {

@@ -156,7 +156,10 @@ var queryFields = map[string]queryField{
 		sql: func(op string, a queryArgs) string { return inEvents("network", op, "method = "+a.value) }},
 	"rage_click": {ops: []string{"did", "did_not", "on_page"}, bare: happened, sql: click("rage_click")},
 	"dead_click": {ops: []string{"did", "did_not", "on_page"}, bare: happened, sql: click("dead_click")},
-	"slow_page":  {ops: happened, bare: happened, sql: func(op string, _ queryArgs) string { return inSignals(op, slowSignals) }},
+	"clicked_element": {ops: []string{"contains", "not_contains", "is"}, sql: func(op string, a queryArgs) string {
+		return inSignals(op, "kind = 'click' AND ("+textMatch("name", op, a.value)+" OR "+textMatch("selector", op, a.value)+")")
+	}},
+	"slow_page": {ops: happened, bare: happened, sql: func(op string, _ queryArgs) string { return inSignals(op, slowSignals) }},
 	"event": {ops: happened, check: model.EventName.MatchString, sql: func(op string, a queryArgs) string {
 		return inSignals(op, "kind = 'custom_event' AND name = "+a.value)
 	}},

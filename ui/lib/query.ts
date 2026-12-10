@@ -37,6 +37,7 @@ export const fields: Field[] = [
   { id: "email", label: "User email", category: "User", ops: ["is", "is_not", "contains", "ends_with"], kind: "text", placeholder: "@acme.io" },
   { id: "url", label: "Visited URL", category: "Page & navigation", ops: ["contains", "not_contains", "is", "starts_with"], kind: "text", mono: true, placeholder: "/checkout" },
   { id: "slow_page", label: "Slow page", category: "Page & navigation", ops: happened, bare: happened, kind: "text" },
+  { id: "clicked_element", label: "Clicked element", category: "Interaction", ops: ["contains", "not_contains", "is"], kind: "text", mono: true, placeholder: "Add to cart" },
   { id: "rage_click", label: "Rage click", category: "Interaction", ops: [...happened, "on_page"], bare: happened, kind: "text", mono: true, placeholder: "/cart" },
   { id: "dead_click", label: "Dead click", category: "Interaction", ops: [...happened, "on_page"], bare: happened, kind: "text", mono: true, placeholder: "/cart" },
   { id: "has_errors", label: "Had console errors", category: "Console & errors", ops: happened, bare: happened, kind: "text" },

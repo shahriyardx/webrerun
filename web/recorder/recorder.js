@@ -21,7 +21,8 @@
   const clickWindow = 1000;
   const rollingWindow = 60_000;
   const sessionHeader = "X-WebRerun-Session-ID";
-  const privateTarget = ".wr-block, .wr-mask, input, textarea, select, [contenteditable]:not([contenteditable=false])";
+  const maskedTarget = ".wr-block, .wr-mask";
+  const fieldTarget = "input, textarea, select, [contenteditable]:not([contenteditable=false])";
   const clickControl = "a[href], button, summary, label, [role=button], [role=link], [role=tab], [role=checkbox], [role=switch]";
   let user = shortUser(window.webrerunUser);
   let consent = window.webrerunConsent === true;
@@ -496,16 +497,63 @@
     cancelDeadClick();
   }
 
+  function escapeCSS(value) {
+    return window.CSS?.escape ? window.CSS.escape(value) : value.replace(/[^\w-]/g, "\\$&");
+  }
+
+  /** Up to three levels from the element up, such as "form#buy > div.row > button.primary". */
+  function selectorOf(element) {
+    const parts = [];
+    for (let node = element; node?.nodeType === 1 && parts.length < 3; node = node.parentElement) {
+      const tag = node.tagName.toLowerCase();
+      if (node.id) {
+        parts.unshift(tag + "#" + escapeCSS(node.id));
+        break;
+      }
+      parts.unshift(tag + [...node.classList].slice(0, 2).map((name) => "." + escapeCSS(name)).join(""));
+    }
+    return parts.join(" > ").slice(0, 200);
+  }
+
+  function visibleText(element) {
+    // Large containers (a click on empty page space) have no useful label, and reading them forces layout.
+    const own = (element.textContent || "").length <= 1000 ? element.innerText || "" : "";
+    const label = own.replace(/\s+/g, " ").trim() || element.getAttribute("aria-label") || element.getAttribute("title") || "";
+    return text(label.replace(/\s+/g, " ").trim(), 100);
+  }
+
+  /** What a click hit. Text is left out on form fields, editable areas and elements that hold masked parts. */
+  function clickDetails(event, element, field) {
+    const page = document.documentElement;
+    const at = (offset, size) => Math.min(1, Math.max(0, Math.round(offset / Math.max(1, size) * 10_000) / 10_000));
+    return {
+      url: currentView?.url || safeURL(location.href),
+      x: at(event.clientX + (window.scrollX || 0), page.scrollWidth),
+      y: at(event.clientY + (window.scrollY || 0), page.scrollHeight),
+      name: field || element.querySelector(maskedTarget) ? "" : visibleText(element),
+      selector: selectorOf(element),
+      tag: element.tagName.toLowerCase(),
+    };
+  }
+
   function captureClick(event) {
     if (!event.isTrusted || event.button !== 0 || event.detail === 0 || !recording()) return;
     const elements = event.composedPath().filter((node) => node.nodeType === 1);
     const target = elements[0];
-    if (!target || elements.some((node) => node.isContentEditable || node.matches(privateTarget))) {
+    // Nothing at all is kept for clicks in masked or blocked parts, not even the position.
+    if (!target || elements.some((node) => node.matches(maskedTarget))) {
       resetClicks();
       return;
     }
     const control = elements.find((node) => node.matches(clickControl));
     const ts = Date.now();
+    const field = elements.some((node) => node.isContentEditable || node.matches(fieldTarget));
+    const details = clickDetails(event, control || target, field);
+    if (captured.signals.length < 2000) captured.signals.push({ kind: "click", ts, ...details });
+    if (field) {
+      resetClicks();
+      return;
+    }
     const { clientX: x, clientY: y } = event;
     const sameSpot = clickBurst && (!control || !clickBurst.control || control === clickBurst.control) &&
       Math.hypot(clickBurst.x - x, clickBurst.y - y) <= 25;
@@ -519,7 +567,7 @@
     clickBurst.last = ts;
     if (++clickBurst.count >= 3) {
       clickBurst.reported = true;
-      captured.signals.push({ kind: "rage_click", ts });
+      captured.signals.push({ kind: "rage_click", ts, ...details });
       return;
     }
 
@@ -536,7 +584,7 @@
     const timer = setTimeout(() => {
       cancelDeadClick();
       if (currentView === view && view.href === location.href && target.isConnected && recording()) {
-        captured.signals.push({ kind: "dead_click", ts });
+        captured.signals.push({ kind: "dead_click", ts, ...details });
       }
     }, clickWindow);
     deadClick = { observer, timer };

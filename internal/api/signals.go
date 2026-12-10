@@ -58,7 +58,7 @@ func (d *Data) signals(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := d.index.Query(r.Context(), `SELECT toUnixTimestamp64Milli(ts) AS ts, kind, name,
 		properties AS encoded_properties, value, page_ts, url
-		FROM signals WHERE `+sessionKey+` ORDER BY ts LIMIT 25000`, p, &rows); err != nil {
+		FROM signals WHERE `+sessionKey+` AND kind != 'click' ORDER BY ts LIMIT 25000`, p, &rows); err != nil {
 		reply(w, err)
 		return
 	}

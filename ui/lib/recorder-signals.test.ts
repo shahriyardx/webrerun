@@ -6,7 +6,8 @@ import { expect, test } from "vitest";
 const script = readFileSync(new URL("../../web/recorder/recorder.js", import.meta.url), "utf8");
 const origin = "https://example.test";
 
-type Signal = { kind: string; ts: number; page_ts?: number; url?: string; name?: string; value?: number; properties?: Record<string, unknown> };
+type Signal = { kind: string; ts: number; page_ts?: number; url?: string; name?: string; value?: number; properties?: Record<string, unknown>;
+  x?: number; y?: number; selector?: string; tag?: string };
 type Metadata = { pages: { ts: number; url: string }[]; signals?: Signal[]; consent?: boolean; capture_trigger?: boolean };
 type Metric = { name: "LCP" | "CLS" | "INP"; value: number; navigationType: string; navigationURL?: string; navigationStartTime?: number };
 
@@ -22,7 +23,8 @@ function fixture(sampleRate = 100, rules = {}) {
   let now = start;
   let timerID = 0;
   const address = new URL(origin + "/?token=private");
-  const document = { currentScript: { src: origin + "/r.js", dataset: { key: "k" } }, body: {}, title: "Fixture", visibilityState: "visible" };
+  const document = { currentScript: { src: origin + "/r.js", dataset: { key: "k" } }, body: {}, title: "Fixture", visibilityState: "visible",
+    documentElement: { scrollWidth: 1000, scrollHeight: 2000 } };
   const store = new Map<string, string>();
   const storage = {
     getItem: (key: string) => store.get(key) ?? null,
@@ -52,7 +54,7 @@ function fixture(sampleRate = 100, rules = {}) {
     Date: class extends Date { static now() { return now; } },
     performance: { now: () => now - start },
     console: { error: (...args: unknown[]) => void args }, navigator: {}, localStorage: storage, sessionStorage: storage,
-    screen: { width: 1440, height: 900 }, document, location: address,
+    screen: { width: 1440, height: 900 }, document, location: address, scrollX: 0, scrollY: 380,
     history: { pushState(_data: unknown, _title: string, url: string) { address.href = new URL(url, address).href; }, replaceState() {} },
     XMLHttpRequest: class {}, rrwebRecord: { record: () => () => {} },
     webVitals: { onLCP: register("LCP"), onCLS: register("CLS"), onINP: register("INP") },
@@ -78,6 +80,7 @@ function fixture(sampleRate = 100, rules = {}) {
     track: (name: string, properties?: object) => context.webrerun?.track?.(name, properties),
     flush: () => ticks.get(10_000)!(),
     signalRows: () => sent.flatMap((batch) => batch.signals ?? []),
+    frustration: () => sent.flatMap((batch) => batch.signals ?? []).filter((signal) => signal.kind !== "click"),
     click: (target: object, options = {}) => listeners.get("click")?.({ target, composedPath: () => [target], isTrusted: true, detail: 1, button: 0, clientX: 10, clientY: 20, ...options }),
     mutate: () => Array.from(mutations).forEach((notify) => notify()),
     advance(ms: number) {
@@ -90,8 +93,21 @@ function fixture(sampleRate = 100, rules = {}) {
   };
 }
 
-function element(selector = "button") {
-  return { nodeType: 1, isConnected: true, matches: (list: string) => list.split(/,\s*/).includes(selector), closest: () => null };
+type Fake = { nodeType: 1; isConnected: true; tagName: string; id: string; classList: string[]; innerText: string; textContent: string;
+  parentElement: Fake | null; isContentEditable: boolean; matches(list: string): boolean; getAttribute(name: string): string | null;
+  querySelector(list: string): object | null };
+
+/** A fake element; selector is the one rule from the recorder's lists it matches, such as "button" or ".wr-mask". */
+function element(selector = "button", props: Partial<Fake> & { attributes?: Record<string, string>; hidden?: string } = {}): Fake {
+  const { attributes = {}, hidden, ...rest } = props;
+  const tag = /^[a-z]+$/.test(selector) ? selector : "div";
+  return {
+    nodeType: 1, isConnected: true, tagName: tag.toUpperCase(), id: "", classList: [], innerText: "", textContent: rest.innerText ?? "",
+    parentElement: null, isContentEditable: false, ...rest,
+    matches: (list: string) => list.split(/,\s*/).includes(selector),
+    getAttribute: (name: string) => attributes[name] ?? null,
+    querySelector: (list: string) => (hidden && list.split(/,\s*/).includes(hidden) ? {} : null),
+  };
 }
 
 test("tracks primitive custom events before config and sends a later signal-only batch", async () => {
@@ -121,7 +137,7 @@ test("ignores queued signals in an unsampled session", async () => {
   expect(tab.sent).toEqual([]);
 });
 
-test("classifies a repeated click burst once and keeps its target and coordinates private", async () => {
+test("classifies a repeated click burst once and gives it the clicked element", async () => {
   const tab = fixture();
   await tab.start();
   const target = element();
@@ -132,7 +148,9 @@ test("classifies a repeated click burst once and keeps its target and coordinate
   tab.advance(1_500);
   tab.flush();
   await expect.poll(() => tab.sent.length).toBe(1);
-  expect(tab.signalRows()).toEqual([{ kind: "rage_click", ts: expect.any(Number) }]);
+  expect(tab.frustration()).toEqual([{ kind: "rage_click", ts: expect.any(Number), url: origin + "/?token=REDACTED", x: 0.01, y: 0.2,
+    name: "", selector: "button", tag: "button" }]);
+  expect(tab.signalRows().filter((signal) => signal.kind === "click")).toHaveLength(4);
 });
 
 test("collects a dead click only after observing no page response", async () => {
@@ -160,7 +178,35 @@ test("collects a dead click only after observing no page response", async () => 
   tab.advance(1_500);
   tab.flush();
   await expect.poll(() => tab.sent.length).toBe(1);
-  expect(tab.signalRows()).toEqual([{ kind: "dead_click", ts: expect.any(Number) }]);
+  expect(tab.frustration()).toEqual([expect.objectContaining({ kind: "dead_click", selector: "button", tag: "button" })]);
+});
+
+test("records what each click hit, without text from fields or masked parts", async () => {
+  const tab = fixture();
+  await tab.start();
+  const form = element("form", { id: "checkout form" });
+  const row = element("div", { classList: ["row", "wide", "third"], parentElement: form });
+  const buy = element("button", { innerText: "  Add\n   to   cart  ", classList: ["btn", "primary"], parentElement: row });
+  const icon = element("span", { parentElement: buy });
+  tab.click(icon, { composedPath: () => [icon, buy, row, form], clientX: 250, clientY: 20 });
+  tab.click(element("button", { innerText: "x".repeat(300) }));
+  tab.click(element("button", { attributes: { "aria-label": "Close dialog" } }));
+  tab.click(element("button", { innerText: "Hi Maya Lee", hidden: ".wr-mask" }));
+  tab.click(element("input", { innerText: "typed secret" }));
+  tab.click(element("div", { innerText: "draft text", isContentEditable: true }));
+  const masked = element(".wr-mask");
+  const inside = element("button", { innerText: "Maya Lee", parentElement: masked });
+  tab.click(inside, { composedPath: () => [inside, masked] });
+  tab.click(element(".wr-block"));
+  tab.advance(1_500);
+  tab.flush();
+  await expect.poll(() => tab.sent.length).toBe(1);
+  const clicks = tab.signalRows().filter((signal) => signal.kind === "click");
+  expect(clicks[0]).toEqual({ kind: "click", ts: expect.any(Number), url: origin + "/?token=REDACTED", x: 0.25, y: 0.2,
+    name: "Add to cart", selector: "form#checkout\\ form > div.row.wide > button.btn.primary", tag: "button" });
+  expect(clicks.slice(1).map((click) => [click.name, click.tag])).toEqual([
+    ["x".repeat(100), "button"], ["Close dialog", "button"], ["", "button"], ["", "input"], ["", "div"],
+  ]);
 });
 
 test("joins late native metrics to the right page visit and sends the latest value per metric", async () => {

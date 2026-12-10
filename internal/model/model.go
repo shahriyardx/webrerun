@@ -72,6 +72,12 @@ type Signal struct {
 	Value      float64         `json:"value"`
 	PageTS     int64           `json:"page_ts"`
 	URL        string          `json:"url"`
+	// Click details, sent with click, rage_click and dead_click. X and Y are
+	// fractions of the page width and height.
+	X        *float64 `json:"x,omitempty"`
+	Y        *float64 `json:"y,omitempty"`
+	Selector string   `json:"selector,omitempty"`
+	Tag      string   `json:"tag,omitempty"`
 }
 
 type Log struct {

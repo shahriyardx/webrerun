@@ -63,6 +63,10 @@ type Signal struct {
 	Value      float64 `json:"value"`
 	PageTS     int64   `json:"page_ts"`
 	URL        string  `json:"url"`
+	X          float64 `json:"x"`
+	Y          float64 `json:"y"`
+	Selector   string  `json:"selector"`
+	Tag        string  `json:"tag"`
 }
 
 func (k Key) RecordingKey() Key { return k }

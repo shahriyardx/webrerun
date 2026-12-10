@@ -8,6 +8,11 @@ export interface Project {
   sample_rate: number;
   mask_inputs: boolean;
   network_bodies: boolean;
+  recording_mode?: "all" | "on_error";
+  require_identity?: boolean;
+  require_consent?: boolean;
+  path_prefixes?: string[];
+  backend_session_header?: boolean;
 }
 
 export interface Session {
@@ -40,6 +45,7 @@ export interface Log {
   ts: number;
   level: string;
   message: string;
+  mapped_message?: string;
 }
 
 export interface NetworkRequest {
@@ -60,6 +66,15 @@ export interface PageView {
   title: string;
 }
 
+export type Signal = {
+  ts: number;
+  name: string;
+  properties: Record<string, string | number | boolean | null>;
+  value: number;
+  page_ts: number;
+  url: string;
+} & ({ kind: "rage_click" | "dead_click" | "custom_event" } | { kind: "lcp" | "cls" | "inp" });
+
 export interface Settings {
   idle_minutes: number;
   retention_days: number;
@@ -68,10 +83,17 @@ export interface Settings {
   session_mb: number;
 }
 
-export interface Admin {
+export const roleLabels = { owner: "Owner", admin: "Admin", viewer: "Viewer" } as const;
+export type Role = keyof typeof roleLabels;
+
+export interface Member {
   id: string;
   traits: { email: string };
+  role: Role | "";
+  project_ids: string[];
 }
+
+export type CurrentUser = Member & { role: Role };
 
 // notFound() makes pages, route handlers and server actions answer 404 for ids the API could never issue.
 export function sessionPath(project: string, session: string) {

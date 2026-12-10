@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { api, ApiError } from "@/lib/api";
-import { formText, readSettings } from "./form-data";
+import { formText, readMemberAccess, readSettings } from "./form-data";
 
 export interface FormState {
   error?: string;
@@ -13,7 +13,7 @@ export interface FormState {
 async function mutate(path: string, method: string, body: unknown, message: string): Promise<FormState> {
   try {
     await api(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
-    revalidatePath("/admin");
+    revalidatePath("/(workspace)", "layout");
     return { message };
   } catch (error) {
     if (error instanceof ApiError) return { error: error.message };
@@ -40,6 +40,11 @@ export async function saveProject(id: string, _state: FormState, form: FormData)
     sample_rate: rate,
     mask_inputs: form.has("mask_inputs"),
     network_bodies: form.has("network_bodies"),
+    recording_mode: formText(form, "recording_mode") || "all",
+    require_identity: form.has("require_identity"),
+    require_consent: form.has("require_consent"),
+    path_prefixes: formText(form, "path_prefixes").split(/\r?\n/).map((path) => path.trim()).filter(Boolean),
+    backend_session_header: form.has("backend_session_header"),
   }, id ? "Project saved." : "Project created.");
 }
 
@@ -47,12 +52,32 @@ export async function deleteProject(id: string): Promise<FormState> {
   return mutate("/api/projects/" + encodeURIComponent(id), "DELETE", undefined, "Project deleted.");
 }
 
-export async function addAdmin(_state: FormState, form: FormData): Promise<FormState> {
-  return mutate("/api/admins", "POST", { email: formText(form, "email"), password: formText(form, "password") }, "Administrator added.");
+export async function addMember(_state: FormState, form: FormData): Promise<FormState> {
+  let access;
+  try {
+    access = readMemberAccess(form);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Invalid member access." };
+  }
+  return mutate("/api/admins", "POST", {
+    email: formText(form, "email").trim(),
+    password: formText(form, "password"),
+    ...access,
+  }, "Member added.");
 }
 
-export async function removeAdmin(id: string): Promise<FormState> {
-  return mutate("/api/admins/" + encodeURIComponent(id), "DELETE", undefined, "Administrator removed.");
+export async function saveMemberAccess(id: string, _state: FormState, form: FormData): Promise<FormState> {
+  let access;
+  try {
+    access = readMemberAccess(form);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Invalid member access." };
+  }
+  return mutate("/api/admins/" + encodeURIComponent(id), "PUT", access, "Member access saved.");
+}
+
+export async function removeMember(id: string): Promise<FormState> {
+  return mutate("/api/admins/" + encodeURIComponent(id), "DELETE", undefined, "Member removed.");
 }
 
 export async function deleteUser(_state: FormState, form: FormData): Promise<FormState> {

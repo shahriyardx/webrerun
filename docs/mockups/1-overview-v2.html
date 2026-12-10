@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Overview v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --canvas: #f6f7f9;
+    --panel: #ffffff;
+    --line: #e7e9ee;
+    --line-soft: #f0f2f5;
+    --ink: #0c111d;
+    --ink-2: #475467;
+    --ink-3: #8b95a7;
+    --side: #0b1020;
+    --side-2: #141b2e;
+    --side-ink: #c7cfdd;
+    --side-mute: #6c7790;
+    --acc: #3e63ff;
+    --acc-2: #6f8bff;
+    --acc-soft: #eef1ff;
+    --hot: #ff6a3d;
+    --hot-soft: #fff0ea;
+    --ok: #12a26f;
+    --ok-soft: #e7f7f0;
+    --warn: #e08a00;
+    --warn-soft: #fdf3e1;
+    --bad: #e5354b;
+    --bad-soft: #fdecef;
+    --r: 16px;
+    --sh: 0 1px 2px rgba(12,17,29,.04), 0 2px 6px -2px rgba(12,17,29,.06);
+    --sh-pop: 0 24px 48px -12px rgba(12,17,29,.22), 0 0 0 1px rgba(12,17,29,.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Geist", system-ui, sans-serif; background: var(--canvas); color: var(--ink); font-size: 13.5px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  .display { font-family: "Bricolage Grotesque", "Geist", sans-serif; }
+  .mono { font-family: "Geist Mono", monospace; }
+  button { font: inherit; color: inherit; }
+  .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+
+  /* ---------- Sidebar ---------- */
+  aside { background: var(--side); color: var(--side-ink); padding: 18px 14px; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 0; height: 100vh;
+    background-image: radial-gradient(400px 260px at 0% 0%, rgba(62,99,255,.22), transparent 70%), radial-gradient(300px 200px at 100% 100%, rgba(255,106,61,.10), transparent 70%); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, var(--acc), var(--hot)); display: grid; place-items: center; box-shadow: 0 6px 16px -6px rgba(62,99,255,.7); }
+  .brand b { font-family: "Bricolage Grotesque", "Geist", system-ui, sans-serif; font-size: 17px; color: #fff; letter-spacing: -.01em; font-weight: 700; }
+  .ws { background: var(--side-2); border: 1px solid #1f2840; border-radius: 12px; padding: 10px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .ws .ico { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg,#ffb23d,#ff6a3d); color: #fff; font-weight: 700; font-size: 11px; display: grid; place-items: center; }
+  .ws b { color: #fff; font-weight: 600; display: block; }
+  .ws small { color: var(--side-mute); font-size: 11.5px; }
+  .ws svg { margin-left: auto; }
+  .nav h6 { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--side-mute); font-weight: 600; padding: 0 10px 8px; }
+  .nav a { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 9px; color: var(--side-ink); text-decoration: none; font-weight: 500; position: relative; }
+  .nav a:hover { background: rgba(255,255,255,.05); color: #fff; }
+  .nav a.on { background: rgba(62,99,255,.16); color: #fff; }
+  .nav a.on::before { content: ""; position: absolute; left: -14px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--acc-2); }
+  .nav svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; flex: none; }
+  .nav .badge { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--side-mute); }
+  .nav .badge.live { color: #5ef0b1; display: inline-flex; align-items: center; gap: 6px; }
+  .nav .badge.live i { width: 6px; height: 6px; border-radius: 50%; background: #5ef0b1; box-shadow: 0 0 8px #5ef0b1; }
+  .nav .badge.hot { background: rgba(255,106,61,.16); color: #ff9a76; padding: 1px 7px; border-radius: 99px; }
+  .side-foot { margin-top: auto; display: grid; gap: 12px; }
+  .plan { border-radius: 12px; padding: 12px; background: linear-gradient(160deg, #18213a, #10162a); border: 1px solid #222c47; }
+  .plan b { color: #fff; font-weight: 600; font-size: 12.5px; }
+  .plan p { color: var(--side-mute); font-size: 11.5px; margin: 3px 0 9px; }
+  .usage { height: 6px; background: #222c47; border-radius: 99px; overflow: hidden; }
+  .usage span { display: block; height: 100%; width: 64%; border-radius: 99px; background: linear-gradient(90deg, var(--acc), var(--acc-2)); }
+  .me { display: flex; align-items: center; gap: 10px; padding: 8px 6px 0; border-top: 1px solid #1c2439; padding-top: 12px; }
+  .me .av { width: 30px; height: 30px; border-radius: 50%; background: #2b3552; color: #fff; font-weight: 600; font-size: 11px; display: grid; place-items: center; }
+  .me b { color: #fff; font-weight: 600; display: block; font-size: 12.5px; }
+  .me small { color: var(--side-mute); font-size: 11.5px; }
+
+  /* ---------- Main ---------- */
+  main { padding: 0 32px 48px; min-width: 0; }
+  .top { height: 64px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 10; background: rgba(246,247,249,.85); backdrop-filter: blur(12px); }
+  .cmd { display: flex; align-items: center; gap: 9px; width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 8px 12px; color: var(--ink-3); box-shadow: var(--sh); }
+  .cmd kbd { margin-left: auto; font-family: "Geist Mono"; font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; color: var(--ink-2); }
+  .top .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; box-shadow: var(--sh); cursor: pointer; position: relative; }
+  .icon-btn .dot { position: absolute; top: 7px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--hot); border: 2px solid #fff; }
+
+  .page-h { display: flex; align-items: flex-end; gap: 16px; margin: 12px 0 22px; }
+  .page-h h1 { font-family: "Bricolage Grotesque", "Geist", system-ui, sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -.025em; line-height: 1.1; }
+  .page-h p { color: var(--ink-2); margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+  .live-pill { display: inline-flex; align-items: center; gap: 7px; background: var(--ok-soft); color: var(--ok); font-weight: 600; font-size: 12px; padding: 3px 10px; border-radius: 99px; }
+  .live-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); animation: ping 1.8s infinite; }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(18,162,111,.45); } 70%,100% { box-shadow: 0 0 0 7px rgba(18,162,111,0); } }
+  .page-h .r { margin-left: auto; display: flex; gap: 8px; }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; box-shadow: var(--sh); cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: #d5d9e2; }
+  .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: 0 6px 16px -8px rgba(12,17,29,.6); }
+  .btn.primary .spark { color: #ffb08f; }
+  .btn .caret { color: var(--ink-3); }
+  .date-btn .mono { color: var(--ink-3); font-weight: 400; font-size: 12px; }
+  .compare { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-weight: 500; padding: 0 6px; }
+  .sw { width: 30px; height: 18px; border-radius: 99px; background: var(--acc); position: relative; }
+  .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sh); animation: rise .55s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  .card-h { display: flex; align-items: center; gap: 10px; padding: 18px 20px 0; }
+  .card-h h3 { font-size: 14.5px; font-weight: 600; letter-spacing: -.005em; }
+  .card-h .sub { color: var(--ink-3); font-size: 12.5px; }
+  .card-h .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .link { color: var(--acc); font-weight: 600; text-decoration: none; font-size: 12.5px; }
+
+  /* KPI band */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); overflow: hidden; margin-bottom: 16px; }
+  .kpi { padding: 20px 22px 0; border-right: 1px solid var(--line-soft); position: relative; }
+  .kpi:last-child { border-right: 0; }
+  .kpi.sel { background: linear-gradient(180deg, var(--acc-soft), #fff 70%); }
+  .kpi.sel::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--acc), var(--hot)); }
+  .kpi label { display: flex; align-items: center; gap: 7px; color: var(--ink-2); font-weight: 500; }
+  .kpi label .i { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; }
+  .kpi .v { font-family: "Bricolage Grotesque", "Geist", system-ui, sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -.03em; margin: 10px 0 4px; font-variant-numeric: tabular-nums; line-height: 1; }
+  .kpi .v small { font-size: 18px; color: var(--ink-3); font-weight: 500; margin-left: 2px; }
+  .delta { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; font-size: 12px; padding: 1px 7px; border-radius: 6px; }
+  .delta.up { color: var(--ok); background: var(--ok-soft); }
+  .delta.bad { color: var(--bad); background: var(--bad-soft); }
+  .kpi .cmp { color: var(--ink-3); font-size: 12px; margin-left: 6px; }
+  .kpi svg { display: block; width: 100%; height: 46px; margin-top: 12px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 360px; gap: 16px; margin-bottom: 16px; }
+
+  /* Chart */
+  .tabs { display: flex; gap: 4px; background: var(--canvas); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .tabs button { border: 0; background: none; padding: 5px 10px; border-radius: 7px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+  .tabs button.on { background: var(--panel); color: var(--ink); box-shadow: var(--sh); font-weight: 600; }
+  .chart { padding: 8px 14px 14px; }
+  .axis text { fill: var(--ink-3); font-size: 10.5px; font-family: "Geist Mono"; }
+  .legend { display: flex; gap: 16px; padding: 0 20px; color: var(--ink-2); font-size: 12px; margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+  /* Attention */
+  .att { padding: 6px 12px 12px; display: grid; gap: 8px; }
+  .ai { border: 1px solid var(--line-soft); border-radius: 12px; padding: 12px; display: grid; grid-template-columns: 34px 1fr; gap: 4px 12px; transition: border-color .2s, box-shadow .2s; cursor: pointer; }
+  .ai:hover { border-color: var(--line); box-shadow: var(--sh); }
+  .ai .ic { grid-row: span 3; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; }
+  .ai b { font-weight: 600; font-size: 13px; }
+  .ai p { color: var(--ink-2); font-size: 12.5px; }
+  .ai .act { display: flex; gap: 10px; align-items: center; margin-top: 6px; font-size: 12px; }
+  .ai .act a { color: var(--acc); font-weight: 600; text-decoration: none; }
+  .ai .act span { color: var(--ink-3); }
+  .att-h { display: flex; align-items: center; gap: 8px; }
+  .att-h .n { background: var(--hot); color: #fff; font-size: 11px; font-weight: 700; border-radius: 99px; padding: 0 7px; }
+
+  /* Sessions section */
+  .sess { overflow: visible; }
+  .views { display: flex; align-items: center; gap: 2px; padding: 0 20px; border-bottom: 1px solid var(--line); margin-top: 14px; }
+  .views a { padding: 10px 12px; color: var(--ink-2); text-decoration: none; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 7px; align-items: center; }
+  .views a.on { color: var(--ink); border-color: var(--ink); font-weight: 600; }
+  .views a .c { font-family: "Geist Mono"; font-size: 11px; color: var(--ink-3); background: var(--canvas); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
+  .views a .c.hot { color: var(--hot); background: var(--hot-soft); border-color: #ffd9cb; }
+  .views .add { color: var(--ink-3); }
+  .views .r { margin-left: auto; display: flex; gap: 6px; }
+
+  .fbar { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; position: relative; }
+  .token { display: inline-flex; align-items: stretch; height: 30px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); overflow: hidden; box-shadow: 0 1px 1px rgba(12,17,29,.03); }
+  .token > span { display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border-right: 1px solid var(--line-soft); white-space: nowrap; }
+  .token .f { color: var(--ink-2); font-weight: 500; }
+  .token .f svg { color: var(--ink-3); }
+  .token .op { color: var(--ink-3); background: #fafbfc; }
+  .token .val { font-weight: 600; color: var(--ink); }
+  .token .x { color: var(--ink-3); border-right: 0; cursor: pointer; padding: 0 8px; }
+  .token .x:hover { color: var(--ink); background: var(--canvas); }
+  .addf { height: 30px; border: 1px dashed #c9ced8; background: transparent; border-radius: 9px; padding: 0 11px; color: var(--ink-2); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .addf.open { border-style: solid; border-color: var(--acc); color: var(--acc); background: var(--acc-soft); }
+  .fbar .clear { color: var(--ink-3); font-weight: 500; margin-left: 4px; }
+  .fbar .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .fbar .res { color: var(--ink-2); }
+  .fbar .res b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* Filter popover */
+  .pop { position: absolute; top: 50px; left: 366px; width: 520px; background: var(--panel); border-radius: 14px; box-shadow: var(--sh-pop); z-index: 20; overflow: hidden; display: grid; grid-template-columns: 190px 1fr; animation: pop .25s cubic-bezier(.2,.8,.2,1) both; animation-delay: .5s; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  .pop-search { grid-column: 1/-1; display: flex; gap: 9px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--line); color: var(--ink-3); }
+  .pop-search .caret-blink { width: 1.5px; height: 16px; background: var(--acc); animation: blink 1s steps(2) infinite; margin-left: -4px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .pop-cats { border-right: 1px solid var(--line); padding: 8px; display: grid; gap: 2px; align-content: start; background: #fbfbfd; }
+  .pop-cats a { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 8px; color: var(--ink-2); text-decoration: none; font-weight: 500; }
+  .pop-cats a.on { background: var(--panel); color: var(--ink); box-shadow: var(--sh); font-weight: 600; }
+  .pop-cats svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .pop-list { padding: 8px; display: grid; gap: 2px; align-content: start; }
+  .pop-list h6 { font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; padding: 6px 9px 4px; }
+  .opt { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 7px 9px; border-radius: 9px; cursor: pointer; }
+  .opt:hover, .opt.hl { background: var(--acc-soft); }
+  .opt .oi { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--canvas); border: 1px solid var(--line); }
+  .opt b { font-weight: 600; font-size: 13px; display: block; }
+  .opt small { color: var(--ink-3); font-size: 11.5px; }
+  .opt .new { font-size: 10px; font-weight: 700; color: var(--hot); background: var(--hot-soft); padding: 1px 6px; border-radius: 99px; }
+  .opt .k { font-family: "Geist Mono"; font-size: 11px; color: var(--ink-3); }
+  .pop-foot { grid-column: 1/-1; display: flex; gap: 14px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 11.5px; background: #fbfbfd; }
+  .pop-foot kbd { font-family: "Geist Mono"; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; background: #fff; color: var(--ink-2); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th.sort { color: var(--ink); font-weight: 600; }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  tbody tr { transition: background .15s; }
+  tbody tr:hover { background: #fafbff; }
+  tbody tr:hover .rowact { opacity: 1; }
+  .cb { width: 16px; height: 16px; border: 1.5px solid #cbd0da; border-radius: 5px; }
+  .who { display: flex; align-items: center; gap: 11px; }
+  .who .av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 11.5px; flex: none; position: relative; }
+  .who .av.live::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); border: 2px solid #fff; }
+  .who b { font-weight: 600; display: block; }
+  .who small { color: var(--ink-3); font-size: 12px; }
+  .when b { display: block; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .when small { color: var(--ink-3); font-size: 12px; }
+  .dur { display: grid; gap: 5px; min-width: 110px; }
+  .dur b { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .dur .bar { height: 4px; background: var(--line-soft); border-radius: 99px; overflow: hidden; }
+  .dur .bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--acc), var(--acc-2)); }
+  .journey { display: flex; align-items: center; gap: 0; }
+  .journey i { width: 8px; height: 8px; border-radius: 50%; background: #cdd3ff; }
+  .journey i.e { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+  .journey s { width: 10px; height: 1.5px; background: #dfe3ec; }
+  .journey em { font-style: normal; color: var(--ink-3); font-size: 12px; margin-left: 8px; }
+  .sig { display: flex; gap: 6px; flex-wrap: wrap; }
+  .s { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 7px; }
+  .s.err { color: var(--bad); background: var(--bad-soft); }
+  .s.net { color: var(--warn); background: var(--warn-soft); }
+  .s.rage { color: var(--hot); background: var(--hot-soft); }
+  .s.none { color: var(--ink-3); background: transparent; padding-left: 0; }
+  .dev { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+  .dev svg { color: var(--ink-3); }
+  .rowact { opacity: 0; display: flex; gap: 6px; transition: opacity .15s; justify-content: flex-end; }
+  .watch { height: 30px; padding: 0 11px; border-radius: 8px; background: var(--ink); color: #fff; border: 0; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .more { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; }
+  tr.always .rowact { opacity: 1; }
+  .tfoot { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; color: var(--ink-3); }
+  .pager { display: flex; gap: 4px; }
+  .pager button { min-width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+  .pager button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ================= Sidebar ================= -->
+  <aside>
+    <div class="brand">
+      <div class="brand-mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l12.5-7.5z"/></svg></div>
+      <b>WebRerun</b>
+    </div>
+    <div class="ws">
+      <div class="ico">AS</div>
+      <div><b>Acme Store</b><small>app.acme.com · production</small></div>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6c7790" stroke-width="2"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>
+    </div>
+    <div class="nav">
+      <h6>Insights</h6>
+      <a class="on" href="#"><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Overview</a>
+      <a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5l4 2.5-4 2.5z"/></svg>Sessions<span class="badge">48.2k</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/></svg>Live<span class="badge live"><i></i>312</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>Issues<span class="badge hot">3 new</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Network</a>
+      <a href="#"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M21.5 20a6.5 6.5 0 00-3.5-5.8"/></svg>Users</a>
+    </div>
+    <div class="nav">
+      <h6>Workspace</h6>
+      <a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Projects</a>
+      <a href="#"><svg viewBox="0 0 24 24"><path d="M12 3l7.5 3.5v5.5c0 4.6-3.2 7.8-7.5 9-4.3-1.2-7.5-4.4-7.5-9V6.5z"/></svg>Team &amp; access</a>
+      <a href="#"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</a>
+    </div>
+    <div class="side-foot">
+      <div class="plan">
+        <b>Storage · 38.6 GB</b>
+        <p>Recordings kept 30 days, then deleted automatically.</p>
+        <div class="usage"><span></span></div>
+      </div>
+      <div class="me">
+        <div class="av">SR</div>
+        <div><b>Shahriyar</b><small>Owner · 2FA on</small></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= Main ================= -->
+  <main>
+    <div class="top">
+      <div class="cmd">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        Search users, pages, errors, or jump to…
+        <kbd>⌘ K</kbd>
+      </div>
+      <div class="r">
+        <button class="icon-btn" title="Notifications"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="1.8"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/></svg><span class="dot"></span></button>
+        <button class="icon-btn" title="Help"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17v.01"/></svg></button>
+      </div>
+    </div>
+
+    <div class="page-h">
+      <div>
+        <h1>Overview</h1>
+        <p><span class="live-pill"><i></i>312 people on your site now</span> Everything recorded on app.acme.com</p>
+      </div>
+      <div class="r">
+        <button class="btn date-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Last 7 days <span class="mono">Dec 3 – 10</span><span class="caret">▾</span></button>
+        <span class="compare"><span class="sw"></span>Compare</span>
+        <button class="btn">Share</button>
+        <button class="btn primary"><span class="spark">✦</span>Install recorder</button>
+      </div>
+    </div>
+
+    <!-- KPI band -->
+    <section class="card kpis">
+      <div class="kpi sel">
+        <label><span class="i" style="background:#e3e9ff"><svg width="12" height="12" viewBox="0 0 24 24" fill="#3e63ff"><path d="M7 4v16l13-8z"/></svg></span>Sessions</label>
+        <div class="v">48,210</div>
+        <div><span class="delta up">↑ 12.4%</span><span class="cmp">vs 42,891</span></div>
+        <svg viewBox="0 0 200 46" preserveAspectRatio="none"><defs><linearGradient id="k1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3e63ff" stop-opacity=".25"/><stop offset="1" stop-color="#3e63ff" stop-opacity="0"/></linearGradient></defs><path d="M0 38 C20 34 30 30 45 31 S70 22 90 24 S120 14 140 16 S170 8 200 5 L200 46 L0 46Z" fill="url(#k1)"/><path d="M0 38 C20 34 30 30 45 31 S70 22 90 24 S120 14 140 16 S170 8 200 5" fill="none" stroke="#3e63ff" stroke-width="2"/></svg>
+      </div>
+      <div class="kpi">
+        <label><span class="i" style="background:#e7f7f0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#12a26f" stroke-width="2.4"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg></span>Identified users</label>
+        <div class="v">12,302</div>
+        <div><span class="delta up">↑ 8.1%</span><span class="cmp">62% of visitors</span></div>
+        <svg viewBox="0 0 200 46" preserveAspectRatio="none"><path d="M0 34 C25 33 40 30 60 29 S100 24 120 22 S160 18 200 14" fill="none" stroke="#12a26f" stroke-width="2"/></svg>
+      </div>
+      <div class="kpi">
+        <label><span class="i" style="background:#fdecef"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e5354b" stroke-width="2.6"><path d="M12 7v6M12 17v.5"/></svg></span>Sessions with errors</label>
+        <div class="v">2.1<small>%</small></div>
+        <div><span class="delta bad">↑ 0.4 pt</span><span class="cmp">1,012 sessions</span></div>
+        <svg viewBox="0 0 200 46" preserveAspectRatio="none"><path d="M0 34 C20 35 40 31 60 33 S95 30 115 31 S140 12 150 10 S175 26 200 22" fill="none" stroke="#e5354b" stroke-width="2"/><circle cx="150" cy="10" r="3.5" fill="#fff" stroke="#e5354b" stroke-width="2"/></svg>
+      </div>
+      <div class="kpi">
+        <label><span class="i" style="background:#fff0ea"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ff6a3d" stroke-width="2.4"><path d="M9 3l1 6M4 8l5 3M15 3l-1 6"/><circle cx="12" cy="16" r="4"/></svg></span>Rage clicks</label>
+        <div class="v">386</div>
+        <div><span class="delta up">↓ 18%</span><span class="cmp">in 214 sessions</span></div>
+        <svg viewBox="0 0 200 46" preserveAspectRatio="none"><path d="M0 12 C25 14 45 18 70 20 S110 24 130 28 S170 30 200 33" fill="none" stroke="#ff6a3d" stroke-width="2"/></svg>
+      </div>
+    </section>
+
+    <!-- Chart + attention -->
+    <section class="grid-2">
+      <div class="card" style="animation-delay:.08s">
+        <div class="card-h">
+          <h3>Traffic and health</h3>
+          <div class="r">
+            <div class="tabs"><button class="on">Sessions</button><button>Errors</button><button>Failed requests</button><button>Duration</button></div>
+          </div>
+        </div>
+        <div class="legend"><span><i style="background:#3e63ff"></i>This week</span><span><i style="background:#c3cad8"></i>Last week</span><span><i style="background:#ff6a3d;height:10px;width:2px"></i>Deploys</span></div>
+        <div class="chart">
+          <svg viewBox="0 0 780 270" width="100%" height="270">
+            <defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3e63ff" stop-opacity=".2"/><stop offset="1" stop-color="#3e63ff" stop-opacity="0"/></linearGradient></defs>
+            <g stroke="#f0f2f5"><line x1="44" x2="770" y1="30" y2="30"/><line x1="44" x2="770" y1="85" y2="85"/><line x1="44" x2="770" y1="140" y2="140"/><line x1="44" x2="770" y1="195" y2="195"/></g>
+            <line x1="44" x2="770" y1="240" y2="240" stroke="#e7e9ee"/>
+            <g class="axis"><text x="6" y="34">10k</text><text x="10" y="89">7.5k</text><text x="14" y="144">5k</text><text x="10" y="199">2.5k</text>
+              <text x="70" y="262">Wed 3</text><text x="172" y="262">Thu 4</text><text x="274" y="262">Fri 5</text><text x="376" y="262">Sat 6</text><text x="478" y="262">Sun 7</text><text x="580" y="262">Mon 8</text><text x="682" y="262">Tue 9</text></g>
+            <path d="M44 175 C80 170 110 150 145 152 S200 178 240 170 S290 130 330 135 S380 165 420 168 S470 150 510 140 S560 90 600 88 S650 120 690 110 S740 70 770 62" fill="none" stroke="#c3cad8" stroke-width="1.6" stroke-dasharray="4 5"/>
+            <path d="M44 160 C80 150 110 120 145 124 S200 165 240 150 S290 98 330 102 S380 148 420 150 S470 120 510 108 S560 60 600 56 S650 104 690 92 S740 44 770 38 L770 240 L44 240Z" fill="url(#ga)"/>
+            <path d="M44 160 C80 150 110 120 145 124 S200 165 240 150 S290 98 330 102 S380 148 420 150 S470 120 510 108 S560 60 600 56 S650 104 690 92 S740 44 770 38" fill="none" stroke="#3e63ff" stroke-width="2.4" stroke-linecap="round"/>
+            <!-- deploy markers -->
+            <g><line x1="330" x2="330" y1="24" y2="240" stroke="#ff6a3d" stroke-width="1.2" stroke-dasharray="2 4"/><rect x="306" y="10" width="48" height="18" rx="9" fill="#fff0ea"/><text x="315" y="23" font-size="10.5" font-weight="600" fill="#ff6a3d" font-family="Geist Mono">v2.13</text></g>
+            <g><line x1="590" x2="590" y1="24" y2="240" stroke="#ff6a3d" stroke-width="1.2" stroke-dasharray="2 4"/><rect x="566" y="10" width="48" height="18" rx="9" fill="#fff0ea"/><text x="575" y="23" font-size="10.5" font-weight="600" fill="#ff6a3d" font-family="Geist Mono">v2.14</text></g>
+            <!-- hover -->
+            <line x1="600" x2="600" y1="56" y2="240" stroke="#0c111d" stroke-opacity=".12" stroke-width="18"/>
+            <circle cx="600" cy="56" r="5" fill="#fff" stroke="#3e63ff" stroke-width="2.4"/>
+            <g transform="translate(616 66)">
+              <rect width="160" height="86" rx="12" fill="#0c111d"/>
+              <text x="14" y="22" fill="#8b95a7" font-size="10.5" font-family="Geist Mono">MON 8 · 14:00</text>
+              <text x="14" y="46" fill="#fff" font-size="19" font-weight="600" font-family="Bricolage Grotesque">8,912</text>
+              <text x="76" y="46" fill="#5ef0b1" font-size="11.5" font-weight="600" font-family="Geist">↑ 21%</text>
+              <text x="14" y="68" fill="#ff9a76" font-size="11.5" font-family="Geist">4.9% hit an error</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="card" style="animation-delay:.14s">
+        <div class="card-h"><div class="att-h"><h3>Needs attention</h3><span class="n">3</span></div><div class="r"><a class="link" href="#">All issues</a></div></div>
+        <div class="att">
+          <div class="ai">
+            <div class="ic" style="background:var(--bad-soft)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e5354b" stroke-width="2.2"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg></div>
+            <b>New error after v2.14</b>
+            <p class="mono" style="font-size:11.5px">TypeError: reading 'price' · CartSummary.tsx:88</p>
+            <div class="act"><a href="#">Watch 412 sessions →</a><span>first seen 2h ago</span></div>
+          </div>
+          <div class="ai">
+            <div class="ic" style="background:var(--warn-soft)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e08a00" stroke-width="2.2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>
+            <b>Payments API failing</b>
+            <p><span class="mono" style="font-size:11.5px">POST /api/payments/intent</span> returns 502 for 4% of checkouts</p>
+            <div class="act"><a href="#">Watch 238 sessions →</a><span>since 13:40</span></div>
+          </div>
+          <div class="ai">
+            <div class="ic" style="background:var(--hot-soft)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff6a3d" stroke-width="2.2"><path d="M9 3l1 6M4 8l5 3M15 3l-1 6"/><circle cx="12" cy="16" r="4"/></svg></div>
+            <b>Rage clicks on “Pay now”</b>
+            <p>Users click 4+ times when nothing happens on /checkout/pay</p>
+            <div class="act"><a href="#">Watch 86 sessions →</a><span>today</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sessions -->
+    <section class="card sess" style="animation-delay:.2s">
+      <div class="card-h"><h3>Sessions</h3><span class="sub">Every visit, searchable. Click a row to watch it.</span>
+        <div class="r"><button class="btn">Columns</button><button class="btn">Export CSV</button></div>
+      </div>
+
+      <div class="views">
+        <a class="on" href="#">All sessions <span class="c">48,210</span></a>
+        <a href="#">Checkout problems <span class="c hot">1,012</span></a>
+        <a href="#">Rage clicks <span class="c">214</span></a>
+        <a href="#">Signed-in users <span class="c">29,118</span></a>
+        <a class="add" href="#">+ Save view</a>
+      </div>
+
+      <div class="fbar">
+        <span class="token">
+          <span class="f"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Page visited</span>
+          <span class="op">contains</span>
+          <span class="val mono" style="font-weight:500">/checkout</span>
+          <span class="x">✕</span>
+        </span>
+        <span class="token">
+          <span class="f"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg>Errors</span>
+          <span class="op">at least</span>
+          <span class="val">1</span>
+          <span class="x">✕</span>
+        </span>
+        <span class="token">
+          <span class="f"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg>Browser</span>
+          <span class="op">is any of</span>
+          <span class="val">Chrome, Safari</span>
+          <span class="x">✕</span>
+        </span>
+        <button class="addf open">+ Add filter</button>
+        <a class="clear" href="#">Clear all</a>
+        <div class="r"><span class="res"><b>1,012</b> sessions match</span></div>
+
+        <!-- Filter picker popover -->
+        <div class="pop">
+          <div class="pop-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span style="color:var(--ink)">dur</span><span class="caret-blink"></span>
+          </div>
+          <div class="pop-cats">
+            <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>User</a>
+            <a class="on" href="#"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5l4 2.5-4 2.5z"/></svg>Session</a>
+            <a href="#"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Pages</a>
+            <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg>Errors &amp; logs</a>
+            <a href="#"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Network</a>
+            <a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg>Device</a>
+            <a href="#"><svg viewBox="0 0 24 24"><path d="M9 3l1 6M4 8l5 3M15 3l-1 6"/><circle cx="12" cy="16" r="4"/></svg>Behavior</a>
+          </div>
+          <div class="pop-list">
+            <h6>Session</h6>
+            <div class="opt hl"><span class="oi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3e63ff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><b>Duration</b><small>Longer or shorter than a time</small></div><span class="k">↵</span></div>
+            <div class="opt"><span class="oi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="2"><path d="M12 3v18M5 10l7-7 7 7"/></svg></span><div><b>Active time</b><small>Time spent interacting</small></div></div>
+            <div class="opt"><span class="oi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></svg></span><div><b>Status</b><small>Live or ended</small></div></div>
+            <h6>Behavior</h6>
+            <div class="opt"><span class="oi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff6a3d" stroke-width="2"><path d="M9 3l1 6M4 8l5 3M15 3l-1 6"/><circle cx="12" cy="16" r="4"/></svg></span><div><b>Rage clicks</b><small>Repeated clicks on one spot</small></div><span class="new">NEW</span></div>
+            <div class="opt"><span class="oi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="2"><path d="M5 12h14M12 5v14"/></svg></span><div><b>Custom event</b><small>Sent with webrerun.track()</small></div><span class="new">NEW</span></div>
+          </div>
+          <div class="pop-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to add</span><span><kbd>esc</kbd> to close</span></div>
+        </div>
+      </div>
+
+      <table>
+        <thead><tr>
+          <th style="width:36px"><div class="cb"></div></th>
+          <th>User</th><th class="sort">Started ↓</th><th>Duration</th><th>Journey</th><th>Signals</th><th>Device</th><th style="text-align:right"></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="tfoot">
+        <span>Showing 1–6 of 1,012</span>
+        <div class="pager"><button>‹</button><button class="on">1</button><button>2</button><button>3</button><button>…</button><button>169</button><button>›</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const icons = {
+    desktop: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+    mobile: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg>',
+  };
+  const rows = [
+    { n: "Maya Chen", e: "maya@northwind.io", c: "#5b6cff", live: true, t: "14:25", ago: "Live now", d: "6m 41s", pct: 62, pages: 5, errAt: 4, sig: [["err", "3 errors"], ["rage", "Rage ×4"]], dev: ["desktop", "Chrome · macOS"], hover: true },
+    { n: "Omar Haddad", e: "omar.h@contoso.com", c: "#12a26f", live: true, t: "14:18", ago: "Live now", d: "12m 05s", pct: 100, pages: 7, errAt: 5, sig: [["err", "1 error"]], dev: ["mobile", "Safari · iOS 18"] },
+    { n: "Guest visitor", e: "7f3a…c21 · not identified", c: "#98a2b3", t: "13:57", ago: "28 min ago", d: "2m 10s", pct: 20, pages: 3, errAt: 2, sig: [["err", "2 errors"], ["net", "2 failed"]], dev: ["mobile", "Chrome · Android"] },
+    { n: "Lena Fischer", e: "lena@fabrikam.de", c: "#ff8a3d", t: "13:40", ago: "45 min ago", d: "8m 52s", pct: 78, pages: 6, errAt: 3, sig: [["err", "1 error"]], dev: ["desktop", "Firefox · Windows"] },
+    { n: "Ravi Patel", e: "ravi.p@tailspin.com", c: "#e5354b", t: "13:22", ago: "1 h ago", d: "4m 03s", pct: 38, pages: 4, errAt: 4, sig: [["err", "4 errors"], ["net", "3 failed"]], dev: ["desktop", "Edge · Windows"] },
+    { n: "Sofia Rossi", e: "sofia@adatum.it", c: "#0ea5b7", t: "12:59", ago: "1 h ago", d: "1m 47s", pct: 16, pages: 2, errAt: 2, sig: [["err", "1 error"], ["net", "1 failed"]], dev: ["desktop", "Safari · macOS"] },
+  ];
+  const tb = document.getElementById("rows");
+  for (const r of rows) {
+    const ini = r.n.split(" ").map(x => x[0]).join("").slice(0, 2);
+    let j = "";
+    for (let i = 1; i <= Math.min(r.pages, 6); i++) j += (i > 1 ? "<s></s>" : "") + `<i class="${i === r.errAt ? "e" : ""}"></i>`;
+    const tr = document.createElement("tr");
+    if (r.hover) tr.className = "always";
+    if (r.hover) tr.style.background = "#fafbff";
+    tr.innerHTML = `
+      <td><div class="cb"></div></td>
+      <td><div class="who"><div class="av${r.live ? " live" : ""}" style="background:${r.c}">${ini}</div><div><b>${r.n}</b><small>${r.e}</small></div></div></td>
+      <td><div class="when"><b>Today, ${r.t}</b><small style="${r.live ? "color:var(--ok);font-weight:600" : ""}">${r.ago}</small></div></td>
+      <td><div class="dur"><b>${r.d}</b><div class="bar"><span style="width:${r.pct}%"></span></div></div></td>
+      <td><div class="journey">${j}<em>${r.pages} pages</em></div></td>
+      <td><div class="sig">${r.sig.map(([k, v]) => `<span class="s ${k}">${v}</span>`).join("")}</div></td>
+      <td><div class="dev">${icons[r.dev[0]]}${r.dev[1]}</div></td>
+      <td><div class="rowact"><button class="watch"><svg width="10" height="10" viewBox="0 0 24 24" fill="#fff"><path d="M7 4v16l13-8z"/></svg>Watch</button><button class="more">⋯</button></div></td>`;
+    tb.appendChild(tr);
+  }
+</script>
+</body>
+</html>

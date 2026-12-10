@@ -1,4 +1,4 @@
-import type { OryClientConfiguration } from "@ory/elements-react";
+import { cookies, headers } from "next/headers";
 
 export const sessionCookie = "ory_kratos_session";
 
@@ -6,25 +6,35 @@ export function appOrigin() {
   return new URL(process.env.WR_UI_ORIGIN ?? "http://localhost:3000").origin;
 }
 
-export function oryConfig(): OryClientConfiguration {
+// The pages @ory/nextjs sends the browser to when it starts or restarts a flow.
+export function oryConfig() {
   return {
-    sdk: { url: appOrigin() + "/.ory" },
     project: {
-      name: "WebRerun",
-      default_redirect_url: "/sessions",
       login_ui_url: "/login",
       registration_ui_url: "/login",
-      registration_enabled: false,
       settings_ui_url: "/settings",
       recovery_ui_url: "/recovery",
-      recovery_enabled: true,
       verification_ui_url: "/verification",
-      verification_enabled: true,
       error_ui_url: "/error",
     },
   };
 }
 
-export function browserFlow<T extends object>(flow: T) {
-  return { ...flow, ory_base_url: appOrigin() + "/.ory" };
+/** The CSP nonce proxy.ts made for this request, for Kratos's webauthn.js. */
+export async function scriptNonce() {
+  return (await headers()).get("x-nonce") ?? undefined;
+}
+
+// Kratos sends the browser to /login?flow=<id>. proxy.ts moves the id into this cookie, scoped
+// to the page's path, so the address bar stays /login. Each page reads it back here.
+export const flowCookie = "wr_flow";
+export const flowPages = new Set(["/login", "/recovery", "/verification", "/settings"]);
+export const flowId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The page's query, with the flow id from the cookie when the link has none. */
+export async function withFlow<T extends Record<string, string | string[] | undefined>>(params: T | Promise<T>) {
+  const query = await params;
+  if (query.flow) return query;
+  const flow = (await cookies()).get(flowCookie)?.value;
+  return flow && flowId.test(flow) ? { ...query, flow } : query;
 }

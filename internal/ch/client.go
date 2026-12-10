@@ -136,7 +136,7 @@ func (c *Client) Query(ctx context.Context, sql string, params Params, out any) 
 
 func (c *Client) Insert(ctx context.Context, table string, rows []any) error {
 	switch table {
-	case "sessions", "logs", "network", "pageviews":
+	case "sessions", "logs", "network", "pageviews", "signals":
 	default:
 		return fmt.Errorf("unknown ClickHouse table")
 	}
@@ -195,6 +195,8 @@ func (c *Client) IndexReceipts(ctx context.Context, table, day, token string) (m
 		source = "SELECT arrayJoin(index_receipts) AS receipt FROM sessions WHERE toDate(started_at) = {day:Date}"
 	case "logs", "network", "pageviews":
 		source = "SELECT index_receipt AS receipt FROM " + table + " WHERE toDate(ts) = {day:Date}"
+	case "signals":
+		source = "SELECT index_receipt AS receipt FROM signals WHERE toDate(started_at) = {day:Date}"
 	default:
 		return nil, fmt.Errorf("unknown ClickHouse table")
 	}

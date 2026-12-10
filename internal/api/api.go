@@ -25,24 +25,28 @@ func New(store *kv.Store, auth *Kratos, retention retention, data *Data) *API {
 	return &API{store: store, auth: auth, retention: retention, data: data}
 }
 
-type identityKey struct{}
-
 func (a *API) Handler() http.Handler {
 	protected := http.NewServeMux()
 	protected.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
 		httpx.JSON(w, 200, r.Context().Value(identityKey{}))
 	})
-	protected.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) { httpx.JSON(w, 200, a.store.Settings()) })
-	protected.HandleFunc("PUT /api/settings", a.putSettings)
-	protected.HandleFunc("GET /api/projects", func(w http.ResponseWriter, r *http.Request) { httpx.JSON(w, 200, a.store.Projects()) })
-	protected.HandleFunc("POST /api/projects", a.putProject)
-	protected.HandleFunc("PUT /api/projects/{id}", a.putProject)
-	protected.HandleFunc("DELETE /api/projects/{id}", a.deleteProject)
-	protected.HandleFunc("GET /api/admins", a.listAdmins)
-	protected.HandleFunc("POST /api/admins", a.createAdmin)
-	protected.HandleFunc("DELETE /api/admins/{id}", a.removeAdmin)
+	protected.HandleFunc("GET /api/settings", ownerOnly(func(w http.ResponseWriter, r *http.Request) { httpx.JSON(w, 200, a.store.Settings()) }))
+	protected.HandleFunc("PUT /api/settings", ownerOnly(a.putSettings))
+	protected.HandleFunc("GET /api/projects", a.listProjects)
+	protected.HandleFunc("POST /api/projects", ownerOnly(a.putProject))
+	protected.HandleFunc("PUT /api/projects/{id}", projectOnly("id", true, a.putProject))
+	protected.HandleFunc("DELETE /api/projects/{id}", ownerOnly(a.deleteProject))
+	protected.HandleFunc("GET /api/admins", ownerOnly(a.listAdmins))
+	protected.HandleFunc("POST /api/admins", ownerOnly(a.createAdmin))
+	protected.HandleFunc("PUT /api/admins/{id}", ownerOnly(a.updateMember))
+	protected.HandleFunc("DELETE /api/admins/{id}", ownerOnly(a.removeAdmin))
+	protected.HandleFunc("GET /api/saved-searches/{project}", projectOnly("project", false, a.savedSearches))
+	protected.HandleFunc("POST /api/saved-searches/{project}", projectOnly("project", false, a.savedSearches))
+	protected.HandleFunc("DELETE /api/saved-searches/{project}/{id}", projectOnly("project", false, a.savedSearches))
 	if a.data != nil {
 		a.data.routes(protected)
+		protected.HandleFunc("GET /api/issues/{project}", projectOnly("project", false, a.listIssues))
+		protected.HandleFunc("PUT /api/issues/{project}/{id}", projectOnly("project", true, a.setIssueStatus))
 	}
 
 	public := http.NewServeMux()
@@ -59,7 +63,12 @@ func (a *API) Handler() http.Handler {
 			reply(w, err)
 			return
 		}
-		protected.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, id)))
+		access, err := a.readAccess(r.Context(), id.ID)
+		if err != nil {
+			reply(w, err)
+			return
+		}
+		protected.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, member{id, access})))
 	}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

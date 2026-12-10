@@ -39,15 +39,24 @@ func NewData(store *kv.Store, blobs blob.Store, index Index, internalKey string,
 }
 
 func (d *Data) routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/sessions", d.search)
-	mux.HandleFunc("GET /api/sessions/{project}/{sid}", d.summary)
-	mux.HandleFunc("DELETE /api/sessions/{project}/{sid}", d.removeSession)
-	mux.HandleFunc("GET /api/sessions/{project}/{sid}/events", d.events)
-	mux.HandleFunc("GET /api/sessions/{project}/{sid}/logs", d.details("logs", "level, msg AS message", func() any { return new([]model.Log) }))
-	mux.HandleFunc("GET /api/sessions/{project}/{sid}/network", d.details("network", "method, url, status, duration, size, error, request_body, response_body", func() any { return new([]model.Request) }))
-	mux.HandleFunc("GET /api/sessions/{project}/{sid}/pages", d.details("pageviews", "url, title", func() any { return new([]model.Page) }))
+	mux.HandleFunc("GET /api/sessions", projectOnly("", false, d.search))
+	mux.HandleFunc("GET /api/sessions/{project}/{sid}", projectOnly("project", false, d.summary))
+	mux.HandleFunc("DELETE /api/sessions/{project}/{sid}", projectOnly("project", true, d.removeSession))
+	mux.HandleFunc("GET /api/sessions/{project}/{sid}/events", projectOnly("project", false, d.events))
+	mux.HandleFunc("GET /api/sessions/{project}/{sid}/logs", projectOnly("project", false, d.details("logs", "level, msg AS message", func() any { return new([]model.Log) })))
+	mux.HandleFunc("GET /api/sessions/{project}/{sid}/network", projectOnly("project", false, d.details("network", "method, url, status, duration, size, error, request_body, response_body", func() any { return new([]model.Request) })))
+	mux.HandleFunc("GET /api/sessions/{project}/{sid}/pages", projectOnly("project", false, d.details("pageviews", "url, title", func() any { return new([]model.Page) })))
+	mux.HandleFunc("GET /api/sessions/{project}/{sid}/signals", projectOnly("project", false, d.signals))
+	mux.HandleFunc("GET /api/sessions/{project}/{sid}/notes", projectOnly("project", false, d.notes))
+	mux.HandleFunc("POST /api/sessions/{project}/{sid}/notes", projectOnly("project", true, d.notes))
+	mux.HandleFunc("DELETE /api/sessions/{project}/{sid}/notes/{id}", projectOnly("project", true, d.notes))
+	mux.HandleFunc("PUT /api/projects/{project}/source-maps", projectOnly("project", true, d.sourceMap))
+	mux.HandleFunc("DELETE /api/projects/{project}/source-maps", projectOnly("project", true, d.sourceMap))
 	mux.HandleFunc("POST /api/users/delete", d.removeUser)
-	mux.HandleFunc("GET /api/stats", d.stats)
+	mux.HandleFunc("GET /api/stats", ownerOnly(d.stats))
+	mux.HandleFunc("GET /api/overview", projectOnly("", false, d.overview))
+	mux.HandleFunc("GET /api/analytics/funnel", projectOnly("", false, d.funnel))
+	mux.HandleFunc("GET /api/analytics/click-map", projectOnly("", false, d.clickMap))
 }
 
 type Session struct {
@@ -145,6 +154,11 @@ func sessionSearch(q url.Values, now time.Time) (string, ch.Params, error) {
 		return "", nil, err
 	}
 	where += paging
+	signals, err := signalFilters(q, p)
+	if err != nil {
+		return "", nil, err
+	}
+	where += signals
 	filters := []string{}
 	for _, filter := range []struct{ name, sql string }{
 		{"user", `(positionCaseInsensitiveUTF8(user_id,{user:String}) > 0 OR positionCaseInsensitiveUTF8(name,{user:String}) > 0 OR positionCaseInsensitiveUTF8(email,{user:String}) > 0 OR arrayExists(identity -> positionCaseInsensitiveUTF8(identity,{user:String}) > 0, arrayConcat(user_ids,user_emails)))`},
@@ -269,6 +283,9 @@ func (d *Data) details(table, columns string, out func() any) http.HandlerFunc {
 			reply(w, err)
 			return
 		}
+		if logs, ok := rows.(*[]model.Log); ok {
+			d.applySourceMaps(r.Context(), r.PathValue("project"), *logs)
+		}
 		httpx.JSON(w, 200, rows)
 	}
 }
@@ -300,7 +317,7 @@ func (d *Data) deleteSession(ctx context.Context, s Session) error {
 		if err := d.blobs.DeletePrefix(ctx, model.BlobPrefix(time.UnixMilli(s.StartedAt), s.Project, s.SID)); err != nil {
 			return err
 		}
-		for _, table := range []string{"logs", "network", "pageviews", "sessions"} {
+		for _, table := range []string{"logs", "network", "pageviews", "signals", "sessions"} {
 			if err := d.index.Exec(ctx, "ALTER TABLE "+table+" DELETE WHERE "+sessionKey+" SETTINGS mutations_sync=1", p); err != nil {
 				return err
 			}
@@ -377,6 +394,10 @@ func (d *Data) removeUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := httpx.ReadJSON(w, r, &in); err != nil {
 		reply(w, fault{400, err.Error()})
+		return
+	}
+	if err := checkProject(r, in.Project, true); err != nil {
+		reply(w, err)
 		return
 	}
 	result, err := d.deleteUser(r.Context(), in.Project, strings.TrimSpace(in.UserID), strings.TrimSpace(in.Email))

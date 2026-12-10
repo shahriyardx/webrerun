@@ -28,6 +28,9 @@
       <button id="error">Log an error</button>
       <button id="request">Make a failing request</button>
       <button id="navigate">Change page</button>
+      <button id="checkout">Track checkout</button>
+      <button type="button">Unresponsive action</button>
+      <button type="button">Unresponsive retry</button>
     </div>
     <output id="status" aria-live="polite">Waiting for recorder</output>
     <p class="wr-mask">This text is masked.</p>
@@ -50,7 +53,7 @@
       status.value = "Visitor identified";
     };
     document.getElementById("error").onclick = () => {
-      console.error('Synthetic demo error <strong>as text</strong>');
+      console.error("Synthetic demo error <strong>as text</strong>\n    at demo (" + location.origin + "/assets/demo.js:1:1)");
       status.value = "Error logged";
     };
     document.getElementById("request").onclick = async () => {
@@ -60,6 +63,10 @@
     document.getElementById("navigate").onclick = () => {
       history.pushState({}, "", location.pathname + location.search + "#details");
       status.value = "Changed page";
+    };
+    document.getElementById("checkout").onclick = () => {
+      window.webrerun?.track("checkout_started", { plan: "pro" });
+      status.value = "Checkout event recorded";
     };
   </script>
 </body>

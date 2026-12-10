@@ -36,3 +36,20 @@ test("without a trusted proxy the login limit applies per flow, so one flow cann
   }
   expect((await login("admin")).status).toBe(200);
 });
+
+test("a flow id in the link moves into a cookie scoped to that page, and the link drops it", async () => {
+  const id = "9bf90bab-1fdd-4d57-9b38-149d3b8dba2b";
+  const response = await proxy(new NextRequest("http://localhost:3000/login?flow=" + id + "&return_to=%2Foverview"));
+  expect(response.status).toBe(303);
+  expect(response.headers.get("location")).toBe("http://localhost:3000/login?return_to=%2Foverview");
+  const cookie = response.headers.get("set-cookie") ?? "";
+  expect(cookie).toContain("wr_flow=" + id);
+  expect(cookie).toMatch(/Path=\/login/);
+  expect(cookie).toMatch(/HttpOnly/i);
+});
+
+test("a malformed flow id is dropped instead of stored", async () => {
+  const response = await proxy(new NextRequest("http://localhost:3000/recovery?flow=%3Cscript%3E"));
+  expect(response.headers.get("location")).toBe("http://localhost:3000/recovery");
+  expect(response.headers.get("set-cookie")).toBeNull();
+});

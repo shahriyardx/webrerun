@@ -24,7 +24,7 @@ var (
 	readyIndex    = []byte("ready")
 )
 
-var indexTables = []string{"logs", "network", "pageviews", "sessions"}
+var indexTables = []string{"logs", "network", "pageviews", "signals", "sessions"}
 
 type indexRow struct {
 	Key   string
@@ -128,6 +128,8 @@ func rowDay(row any) string {
 		return r.TS[:10]
 	case ch.Page:
 		return r.TS[:10]
+	case ch.Signal:
+		return r.Start[:10]
 	default:
 		panic("unsupported index row")
 	}

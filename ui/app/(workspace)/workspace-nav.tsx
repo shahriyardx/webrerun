@@ -1,0 +1,180 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Activity, Bug, ChevronRight, ChevronsUpDown, CircleUserRound, FolderOpen, House, LogOut, Network,
+  PanelLeft, Search, Settings2, TriangleAlert, Video,
+} from "lucide-react";
+
+import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Kbd } from "@/components/ui/kbd";
+import { roleLabels, type Role } from "@/lib/models";
+import type { Theme } from "@/lib/theme";
+
+export type WorkspaceProject = { id: string; name: string };
+
+export function WorkspaceNav({
+  projects, email, role, retentionDays, theme,
+}: { projects: WorkspaceProject[]; email: string; role: Role; retentionDays?: number; theme: Theme }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const query = useSearchParams();
+  const search = useRef<HTMLInputElement>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const overview = pathname === "/overview";
+  const sessions = pathname.startsWith("/sessions");
+  const issues = pathname === "/issues";
+  const analytics = pathname === "/analytics";
+  const replay = sessions && pathname !== "/sessions";
+  const admin = pathname === "/admin";
+  const owner = role === "owner";
+  const managesProjects = owner || role === "admin";
+  const account = pathname === "/settings";
+  const errors = pathname === "/sessions" && query.get("errors") === "true";
+  const failed = pathname === "/sessions" && query.get("failed") === "true";
+  const section = overview ? "Overview" : admin ? (owner ? "Administration" : "Projects") :
+    account ? "Account" : replay ? "Replay" : issues ? "Issues" : analytics ? "Analytics" : "Sessions";
+  const selected = query.get("project") ?? (replay ? pathname.split("/")[2] : null);
+  const project = projects.find(({ id }) => id === selected) ?? projects[0];
+  const sessionQuery = new URLSearchParams(project && { project: project.id });
+  const overviewQuery = new URLSearchParams(sessionQuery);
+  const days = query.get("days");
+  if (days && overview) overviewQuery.set("days", days);
+  const errorQuery = new URLSearchParams(sessionQuery);
+  errorQuery.set("errors", "true");
+  const failedQuery = new URLSearchParams(sessionQuery);
+  failedQuery.set("failed", "true");
+  const toOverview = "/overview" + (overviewQuery.size ? "?" + overviewQuery : "");
+  const withProject = (path: string) => path + (sessionQuery.size ? "?" + sessionQuery : "");
+  const name = email.split("@")[0];
+
+  // ⌘K / Ctrl+K jumps to the quick search, like the rest of the Board UI family.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCollapsed(false);
+        requestAnimationFrame(() => search.current?.focus());
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function switchProject(id: string) {
+    const destination = analytics ? "/analytics" : issues ? "/issues" : overview || (!sessions && !admin && !account) ? "/overview" : "/sessions";
+    const params = overview ? new URLSearchParams(overviewQuery) :
+      pathname === "/sessions" ? new URLSearchParams(query) : new URLSearchParams();
+    params.set("project", id);
+    router.push(destination + "?" + params);
+  }
+
+  const item = (href: string, current: boolean, Icon: typeof House, label: string) => (
+    <Link className="nav-link" href={href} aria-current={current ? "page" : undefined} title={collapsed ? label : undefined}>
+      <Icon aria-hidden /><span className="nav-label">{label}</span>
+    </Link>
+  );
+
+  return (
+    <>
+      <a href="#workspace-content" className="workspace-skip">Skip to content</a>
+      <aside className="workspace-sidebar" aria-label="Workspace" data-collapsed={collapsed || undefined}>
+        <div className="sidebar-top">
+          <details className="sidebar-account">
+            <summary title={email}>
+              <span className="sidebar-avatar" aria-hidden>{name.slice(0, 1).toUpperCase()}</span>
+              <span className="nav-label truncate font-semibold">{name}</span>
+              <ChevronsUpDown className="nav-label size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </summary>
+            <div className="sidebar-menu" role="menu">
+              <p className="px-2.5 pt-1.5 pb-2 text-xs text-muted-foreground">
+                <span className="block truncate font-medium text-foreground">{email}</span>{roleLabels[role]}
+              </p>
+              <Link role="menuitem" href="/settings"><CircleUserRound aria-hidden /> Account</Link>
+              <a role="menuitem" href="/logout"><LogOut aria-hidden /> Sign out</a>
+            </div>
+          </details>
+          <button type="button" className="sidebar-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-pressed={collapsed} onClick={() => setCollapsed(!collapsed)}>
+            <PanelLeft className="size-[18px]" aria-hidden />
+          </button>
+        </div>
+
+        <form action="/sessions" className="sidebar-search" role="search">
+          <Search className="size-[18px] shrink-0" aria-hidden />
+          {project && <input type="hidden" name="project" value={project.id} />}
+          <input ref={search} name="user" type="search" placeholder="Quick Search" aria-label="Search sessions by user"
+            maxLength={512} className="nav-label" />
+          <Kbd className="nav-label">⌘K</Kbd>
+        </form>
+
+        <nav className="workspace-nav-group" aria-label="Analyze">
+          {item(toOverview, overview, House, "Overview")}
+          {item(withProject("/sessions"), sessions && !errors && !failed, Video, "Sessions")}
+          {item("/sessions?" + errorQuery, errors && !failed, TriangleAlert, "Errors")}
+          {item(withProject("/issues"), issues, Bug, "Issues")}
+          {item(withProject("/analytics"), analytics, Activity, "Analytics")}
+          {item("/sessions?" + failedQuery, failed, Network, "Network")}
+          {managesProjects && item("/admin#projects", admin && !owner, FolderOpen, "Projects")}
+        </nav>
+
+        <div className="workspace-sidebar-foot">
+          <nav className="workspace-nav-group" aria-label="Manage workspace">
+            {owner && item("/admin", admin, Settings2, "Administration")}
+            {item("/settings", account, CircleUserRound, "Account")}
+          </nav>
+          {project ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger className="sidebar-workspace w-full cursor-pointer text-left outline-none" aria-label="Workspace project">
+                <IconTile tone="primary" size="md"><span className="text-sm font-bold">{project.name.trim().slice(0, 1).toUpperCase()}</span></IconTile>
+                <span className="nav-label grid min-w-0 leading-tight">
+                  <span className="truncate font-semibold">{project.name}</span>
+                  <span className="truncate text-[13px] text-muted-foreground">
+                    {retentionDays !== undefined ? `Kept ${retentionDays} ${retentionDays === 1 ? "day" : "days"}` : `${projects.length} ${projects.length === 1 ? "project" : "projects"}`}
+                  </span>
+                </span>
+                <ChevronsUpDown className="nav-label ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
+                <DropdownMenuLabel>Projects</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={project.id} onValueChange={switchProject}>
+                  {projects.map((p) => (
+                    <DropdownMenuRadioItem key={p.id} value={p.id}>
+                      <IconTile tone={p.id === project.id ? "primary" : "plain"} className="size-6 rounded-lg text-[11px] font-bold">{p.name.trim().slice(0, 1).toUpperCase()}</IconTile>
+                      <span className="truncate">{p.name}</span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                {managesProjects && <>
+                  <div className="-mx-1.5 my-1 h-px bg-border" />
+                  <Link href="/admin#projects" className="flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
+                    <FolderOpen className="size-4" aria-hidden /> Manage projects
+                  </Link>
+                </>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div className="sidebar-workspace">
+              <IconTile tone="primary" size="md"><FolderOpen /></IconTile>
+              {owner ? (
+                <Link className="nav-label text-sm font-semibold hover:underline" href="/admin#projects">Create a project</Link>
+              ) : <p className="nav-label text-sm text-muted-foreground">No projects assigned</p>}
+            </div>
+          )}
+        </div>
+      </aside>
+      <div className="workspace-topbar" aria-label="Current view">
+        <span className="truncate">{project?.name ?? "Workspace"}</span>
+        <ChevronRight className="size-4 shrink-0" aria-hidden />
+        <span className="font-semibold text-foreground">{section}</span>
+        <ThemeToggle initial={theme} className="ml-auto" />
+      </div>
+    </>
+  );
+}

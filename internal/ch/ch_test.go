@@ -59,10 +59,10 @@ func TestSetRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	var rows []struct{ Statement string }
-	if err := c.Query(ctx, "SELECT create_table_query AS Statement FROM system.tables WHERE database=currentDatabase() AND name IN ('sessions','logs','network','pageviews')", nil, &rows); err != nil {
+	if err := c.Query(ctx, "SELECT create_table_query AS Statement FROM system.tables WHERE database=currentDatabase() AND name IN ('sessions','logs','network','pageviews','signals')", nil, &rows); err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 4 {
+	if len(rows) != 5 {
 		t.Fatalf("tables: %+v", rows)
 	}
 	for _, row := range rows {

@@ -126,7 +126,7 @@ func TestWriterIndexSurvivesProcessCrash(t *testing.T) {
 		}
 	}
 	type counts struct {
-		Logs, Network, Pages, SessionPages, Errors, Failed, Bytes uint64
+		Logs, Network, Pages, Signals, SessionPages, Errors, Failed, Bytes uint64
 	}
 	indexed := func() counts {
 		t.Helper()
@@ -135,6 +135,7 @@ func TestWriterIndexSurvivesProcessCrash(t *testing.T) {
  (SELECT count() FROM logs WHERE project_id={project:String}) AS Logs,
  (SELECT count() FROM network WHERE project_id={project:String}) AS Network,
  (SELECT count() FROM pageviews WHERE project_id={project:String}) AS Pages,
+ (SELECT count() FROM signals WHERE project_id={project:String}) AS Signals,
  sum(pages) AS SessionPages, sum(errors) AS Errors, sum(failed) AS Failed, sum(bytes) AS Bytes
 		FROM sessions WHERE project_id={project:String} SETTINGS max_threads = 1`
 		if err := index.Query(ctx, sql, ch.Params{"project": project.ID}, &rows); err != nil {
@@ -149,7 +150,8 @@ func TestWriterIndexSurvivesProcessCrash(t *testing.T) {
 	publish := func(seq int, id string) {
 		t.Helper()
 		meta := testutil.Gzip(fmt.Sprintf(`{"logs":[{"ts":%[1]d,"level":"error","message":"error"}],
- "network":[{"ts":%[1]d,"method":"GET","status":500}],"pages":[{"ts":%[1]d,"url":"https://example.test/"}]}`, started.UnixMilli()))
+ "network":[{"ts":%[1]d,"method":"GET","status":500}],"pages":[{"ts":%[1]d,"url":"https://example.test/"}],
+ "signals":[{"ts":%[1]d,"kind":"custom_event","name":"checkout_started","properties":{"plan":"pro"}}]}`, started.UnixMilli()))
 		msg := nats.NewMsg(model.Subject(sid, 2))
 		msg.Data = append(bytes.Clone(meta), screen...)
 		msg.Header.Set("Wr-Project", project.ID)
@@ -181,11 +183,11 @@ func TestWriterIndexSurvivesProcessCrash(t *testing.T) {
 	stop := writerProcess(t, binary, "crash-"+project.ID, spool, natsURL, chURL, blobs, 2)()
 	defer stop(os.Interrupt)
 	waitFor(t, 24*time.Second, func() bool {
-		return indexed() == (counts{1, 1, 1, 1, 1, 1, uint64(len(screen))})
+		return indexed() == (counts{1, 1, 1, 1, 1, 1, 1, uint64(len(screen))})
 	})
 	publish(0, "redelivery")
 	publish(1, "continuation")
 	waitFor(t, 23*time.Second, func() bool {
-		return indexed() == (counts{2, 2, 2, 2, 2, 2, 2 * uint64(len(screen))})
+		return indexed() == (counts{2, 2, 2, 2, 2, 2, 2, 2 * uint64(len(screen))})
 	})
 }

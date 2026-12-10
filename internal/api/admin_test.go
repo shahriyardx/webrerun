@@ -19,6 +19,12 @@ func (s *retentionSpy) SetRetention(_ context.Context, d int) error { s.days = d
 
 func testAPI(t *testing.T) (http.Handler, *retentionSpy, *int) {
 	t.Helper()
+	a, retention, count := testAPIInstance(t)
+	return a.Handler(), retention, count
+}
+
+func testAPIInstance(t *testing.T) (*API, *retentionSpy, *int) {
+	t.Helper()
 	admins := map[string]string{}
 	whoami := 0
 	k := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -71,8 +77,8 @@ func testAPI(t *testing.T) (http.Handler, *retentionSpy, *int) {
 	}
 	t.Cleanup(state.Close)
 	r := &retentionSpy{}
-	a := New(state, NewKratos(k.URL, k.URL), r, nil)
-	return a.Handler(), r, &whoami
+	a := New(state, NewKratos(k.URL, k.URL), r, &Data{index: &dataIndex{}, settings: state.Settings})
+	return a, r, &whoami
 }
 
 func call(t *testing.T, h http.Handler, method, path, identity, body string, want int) *httptest.ResponseRecorder {

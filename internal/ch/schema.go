@@ -32,6 +32,9 @@ var schema = []table{
 		"MergeTree", "ts", "project_id, ts, session_id"},
 	{"pageviews", `ts ` + stamp + `, url String, title String`,
 		"MergeTree", "ts", "project_id, ts, session_id"},
+	{"signals", `started_at ` + stamp + `, ts ` + stamp + `,
+	kind LowCardinality(String), name String, properties String, value Float64, page_ts Int64, url String`,
+		"MergeTree", "started_at", "project_id, started_at, session_id, ts"},
 }
 
 func retention(days int) (Params, error) {

@@ -2,8 +2,10 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 
 import { sessionCookie } from "./auth";
+import type { CurrentUser } from "./models";
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -57,3 +59,5 @@ export async function api<T = void>(path: string, init?: RequestInit): Promise<T
   }
   return res.status === 204 ? (undefined as T) : res.json() as Promise<T>;
 }
+
+export const currentUser = cache(() => api<CurrentUser>("/api/me"));

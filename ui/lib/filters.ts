@@ -1,4 +1,7 @@
-const keys = ["project", "user", "from", "to", "url", "log", "browser", "os", "errors", "failed", "min_seconds"] as const;
+const keys = [
+  "project", "user", "from", "to", "url", "log", "browser", "os", "errors", "failed", "min_seconds",
+  "rage_clicks", "dead_clicks", "slow", "event",
+] as const;
 export type SessionFilters = Partial<Record<(typeof keys)[number], string>>;
 
 export function sessionFilters(query: Record<string, string | string[] | undefined>): SessionFilters {

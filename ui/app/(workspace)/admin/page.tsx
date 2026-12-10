@@ -1,118 +1,126 @@
-import { Database, Film, FolderOpen } from "lucide-react";
+import { Database, FolderOpen, SquarePlay, TriangleAlert } from "lucide-react";
+import { redirect } from "next/navigation";
 
-import { RecordingChart } from "@/components/application/dashboard/recording-chart";
-import { StatCards } from "@/components/application/dashboard/stat-cards";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api } from "@/lib/api";
+import { IconTile, type TileTone } from "@/components/ui/icon-tile";
+import { api, currentUser } from "@/lib/api";
 import { appOrigin } from "@/lib/auth";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatBytes } from "@/lib/format";
-import type { Admin, Project, Settings } from "@/lib/models";
-import { identifySnippet, recorderSnippet } from "./form-data";
-import { AdminForm, CopySnippet, ProjectForm, RemoveButton, SettingsForm, UserDeleteForm } from "./forms";
+import type { Member, Project, Settings } from "@/lib/models";
+import { AddMemberForm, MembersPanel, SettingsForm, UserDeleteForm } from "./forms";
+import { ProjectsPanel, type ProjectStats } from "./projects";
+import { AdminTabs } from "./tabs";
 
 type Stats = {
   projects: { project_id: string; sessions: number; bytes: number }[];
   daily: { day: string; sessions: number }[];
 };
 
-function AdminCard({ id, title, description, children, className }: {
-  id?: string; title: string; description?: string; children: React.ReactNode; className?: string;
+function Stat({ icon, tone, label, value, unit, children }: {
+  icon: React.ReactNode; tone: TileTone; label: string; value: string; unit?: string; children?: React.ReactNode;
 }) {
   return (
-    <Card id={id} className={className ?? "shadow-xs"}>
-      <CardHeader>
-        <CardTitle><h2 className="text-lg font-semibold tracking-tight">{title}</h2></CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+    <div className="flex items-center gap-3.5 rounded-2xl bg-surface px-5 py-4 shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500">
+      <IconTile tone={tone} size="md" className="rounded-[12px] [&_svg]:size-[19px]">{icon}</IconTile>
+      <div>
+        <div className="text-[13px] font-medium text-muted-foreground">{label}</div>
+        <div className="text-[26px] leading-[1.15] font-semibold tracking-[-0.03em] tabular-nums">
+          {value}{unit && <small className="ml-1 text-[15px] font-medium tracking-normal text-muted-foreground">{unit}</small>}
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function StatsRow({ stats, projectCount }: { stats: Stats; projectCount: number }) {
+  const perDay = new Map(stats.daily.map((day) => [day.day, day.sessions]));
+  const now = new Date().getTime();
+  const dayName = new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const letter = new Intl.DateTimeFormat("en", { weekday: "narrow", timeZone: "UTC" });
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(now - (6 - index) * 86_400_000);
+    return { day, sessions: perDay.get(day.toISOString().slice(0, 10)) ?? 0 };
+  });
+  const peak = Math.max(1, ...days.map((day) => day.sessions));
+  const [storage, storageUnit] = formatBytes(stats.projects.reduce((sum, row) => sum + row.bytes, 0)).split(" ");
+  const columns = "grid grid-cols-[repeat(7,12px)] gap-1.5";
+
+  return (
+    <section aria-label="Workspace totals" className="mb-[22px] grid gap-4 lg:grid-cols-[1.5fr_1fr_1fr]">
+      <Stat icon={<SquarePlay />} tone="primary" label="Recorded sessions" value={stats.projects.reduce((sum, row) => sum + row.sessions, 0).toLocaleString("en")}>
+        <div className="ml-auto" title="Sessions per day, last 7 days">
+          <div className={columns + " h-[46px] items-end"}>
+            {days.map(({ day, sessions }, index) => (
+              <i key={index} title={dayName.format(day) + ": " + sessions.toLocaleString("en") + " sessions"}
+                className={"block min-h-[3px] rounded-[4px_4px_2px_2px] " + (index === 6 ? "bg-chart-1" : "bg-chart-1/30")}
+                style={{ height: (sessions / peak) * 100 + "%" }} />
+            ))}
+          </div>
+          <div className={columns + " mt-1 text-center font-mono text-[10px] text-muted-foreground"}>
+            {days.map(({ day }, index) => <span key={index}>{letter.format(day)}</span>)}
+          </div>
+        </div>
+      </Stat>
+      <Stat icon={<Database />} tone="violet" label="Recording storage" value={storage} unit={storageUnit} />
+      <Stat icon={<FolderOpen />} tone="amber" label="Projects" value={projectCount.toLocaleString("en")} />
+    </section>
   );
 }
 
 export default async function AdminPage() {
-  const [stats, settings, projects, admins] = await Promise.all([
-    api<Stats>("/api/stats"),
-    api<Settings>("/api/settings"),
+  const user = await currentUser();
+  if (user.role !== "owner" && user.role !== "admin") redirect("/sessions");
+  const owner = user.role === "owner";
+  const [projects, stats, settings, members] = await Promise.all([
     api<Project[]>("/api/projects"),
-    api<Admin[]>("/api/admins"),
+    owner ? api<Stats>("/api/stats") : null,
+    owner ? api<Settings>("/api/settings") : null,
+    owner ? api<Member[]>("/api/admins") : null,
   ]);
-  const perProject = new Map(stats.projects.map((project) => [project.project_id, project]));
-  const perDay = new Map(stats.daily.map((day) => [day.day, day.sessions]));
-  const now = new Date();
-  const label = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
-  const daily = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(now.getTime() - (6 - index) * 86_400_000);
-    return { label: label.format(day), sessions: perDay.get(day.toISOString().slice(0, 10)) ?? 0 };
-  });
+  const projectOptions = projects.map(({ id, name }) => ({ id, name }));
+  const perProject: ProjectStats | undefined = stats ? Object.fromEntries(stats.projects.map(({ project_id, ...row }) => [project_id, row])) : undefined;
   const host = new URL(appOrigin()).hostname;
-  const warnProxy = process.env.WR_TRUST_PROXY !== "true" && !["localhost", "127.0.0.1", "[::1]"].includes(host);
+  const warnProxy = owner && process.env.WR_TRUST_PROXY !== "true" && !["localhost", "127.0.0.1", "[::1]"].includes(host);
   const publicIngest = process.env.WR_PUBLIC_INGEST_URL ?? "http://localhost:8080";
 
+  const projectsPanel = <ProjectsPanel projects={projects} owner={owner} stats={perProject} ingest={publicIngest} />;
+  const deletePanel = <UserDeleteForm projects={projectOptions} />;
+
   return (
-    <div className="grid gap-5">
-      <div className="page-heading">
-        <h1>Administration</h1>
-        <p>Manage projects, recording limits, access, and retained data.</p>
+    <div className="min-w-0">
+      <div className="mt-2 mb-[18px]">
+        <h1 className="text-[30px] leading-[1.1] font-semibold tracking-[-0.03em]">{owner ? "Administration" : "Project administration"}</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          {owner ? "Manage projects, recording limits, access, and retained data." : "Manage recording settings and retained data for your assigned projects."}
+        </p>
       </div>
-      {warnProxy && (
-        <Alert variant="destructive">
-          <AlertDescription>Public sign-in shares one request limit. Set WR_TRUST_PROXY=true after configuring the reverse proxy to forward the client IP.</AlertDescription>
-        </Alert>
+      {stats && <StatsRow stats={stats} projectCount={projects.length} />}
+      {owner && settings && members ? (
+        <AdminTabs counts={{ projects: projects.length, members: members.length }}
+          projects={projectsPanel}
+          team={<div className="grid gap-[18px]">
+            <MembersPanel members={members} projects={projectOptions} currentId={user.id} />
+            <AddMemberForm projects={projectOptions} />
+          </div>}
+          settings={<div className="grid gap-[18px]">
+            {warnProxy && (
+              <div className="flex items-start gap-3 rounded-xl bg-warning/14 px-4 py-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warning)_28%,transparent)]">
+                <TriangleAlert className="size-5 shrink-0 text-warning" />
+                <div>
+                  <b className="block font-semibold">Sign-in rate limit is shared</b>
+                  <p className="text-foreground/75">
+                    Public sign-in shares one request limit. Set <code className="rounded-md bg-warning/18 px-1.5 py-px font-mono text-xs">WR_TRUST_PROXY=true</code> after
+                    configuring the reverse proxy to forward the client IP.
+                  </p>
+                </div>
+              </div>
+            )}
+            <SettingsForm settings={settings} />
+            {deletePanel}
+          </div>} />
+      ) : (
+        <div className="grid gap-[18px]">{projectsPanel}{deletePanel}</div>
       )}
-      <StatCards stats={[
-        { icon: Film, label: "Recorded sessions", value: stats.projects.reduce((sum, row) => sum + row.sessions, 0).toLocaleString("en") },
-        { icon: Database, label: "Recording storage", value: formatBytes(stats.projects.reduce((sum, row) => sum + row.bytes, 0)) },
-        { icon: FolderOpen, label: "Projects", value: projects.length.toLocaleString("en") },
-      ]} />
-      <RecordingChart data={daily} />
-
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <div className="grid min-w-0 gap-5">
-          <AdminCard id="projects" title="Projects" description="Each project has its own recorder key and allowed websites.">
-            <div className="grid gap-3">
-              {projects.map((project) => {
-                const projectStats = perProject.get(project.id);
-                return (
-                  <details key={project.id} className="rounded-lg border">
-                    <summary className="cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold">
-                      {project.name}
-                      <span className="ml-2 font-normal text-muted-foreground">{(projectStats?.sessions ?? 0).toLocaleString("en")} sessions · {formatBytes(projectStats?.bytes ?? 0)}</span>
-                    </summary>
-                    <div className="grid gap-5 border-t p-4">
-                      <ProjectForm key={JSON.stringify(project)} project={project} />
-                      <CopySnippet name="Recorder snippet" code={recorderSnippet(publicIngest, project.key)} />
-                      <CopySnippet name="Identify snippet" code={identifySnippet} />
-                      <RemoveButton kind="project" id={project.id} />
-                    </div>
-                  </details>
-                );
-              })}
-              <details className="rounded-lg border bg-muted/40" open={projects.length ? undefined : true}>
-                <summary className="cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold">New project</summary>
-                <div className="border-t p-4"><ProjectForm /></div>
-              </details>
-            </div>
-          </AdminCard>
-          <AdminCard title="Delete a user’s recordings" description="Only ended sessions are deleted. Live sessions are listed separately.">
-            <UserDeleteForm projects={projects} />
-          </AdminCard>
-        </div>
-
-        <div className="grid min-w-0 gap-5">
-          <AdminCard title="Recording settings" description="These limits apply to all projects.">
-            <SettingsForm key={JSON.stringify(settings)} settings={settings} />
-          </AdminCard>
-          <AdminCard title="Administrators" description="Administrators can replay sessions and change this installation.">
-            <ul className="mb-4 divide-y">
-              {admins.map((admin) => <li key={admin.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0">
-                <span className="break-all text-sm font-semibold">{admin.traits.email}</span><RemoveButton kind="administrator" id={admin.id} />
-              </li>)}
-            </ul>
-            <AdminForm />
-          </AdminCard>
-        </div>
-      </div>
     </div>
   );
 }

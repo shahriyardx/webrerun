@@ -311,12 +311,18 @@ func (w *Writer) acceptPrepared(batch incomingBatch, now time.Time, settings kv.
 		return
 	}
 	meta, err := metadata(d[:n])
-	if err != nil || len(meta.Logs)+len(meta.Network)+len(meta.Pages) > model.MaxBatchRows {
+	metaRows := len(meta.Logs) + len(meta.Network) + len(meta.Pages) + len(meta.Signals)
+	if err != nil || metaRows > model.MaxBatchRows {
 		_ = msg.Term()
 		return
 	}
 	if w.shared != nil {
 		projectSettings, ok := w.shared.Project(project)
+		identified := strings.TrimSpace(meta.User.ID) != "" || strings.TrimSpace(meta.User.Email) != ""
+		if ok && !projectSettings.AllowsRecording(meta.URL, identified, meta.Consent, meta.CaptureTrigger) {
+			_ = msg.Term()
+			return
+		}
 		if !ok || !projectSettings.NetworkBodies {
 			for i := range meta.Network {
 				meta.Network[i].RequestBody, meta.Network[i].ResponseBody = "", ""
@@ -336,7 +342,7 @@ func (w *Writer) acceptPrepared(batch incomingBatch, now time.Time, settings kv.
 			size += rowSize(r)
 		}
 	}
-	if w.rowCount+len(meta.Logs)+len(meta.Network)+len(meta.Pages)+1 > maxBufferedRows || w.rowBytes+size > maxBufferedBytes {
+	if w.rowCount+metaRows+1 > maxBufferedRows || w.rowBytes+size > maxBufferedBytes {
 		retry()
 		return
 	}
@@ -490,6 +496,11 @@ func makeRows(m model.Meta, project, sid string, start, now time.Time, ua string
 	if m.URL != "" && !seen[m.URL] {
 		row.URLs = append(row.URLs, cut(m.URL, maxURL))
 	}
+	for _, signal := range m.Signals {
+		if indexed, ok := signalRow(signal, key, row.Start, clock(signal.TS)); ok {
+			rows["signals"] = append(rows["signals"], indexed)
+		}
+	}
 	rows["sessions"] = []any{row}
 	return rows
 }
@@ -534,6 +545,8 @@ func rowSize(r any) int {
 		return 128 + len(v.URL) + len(v.Error) + len(v.RequestBody) + len(v.ResponseBody)
 	case ch.Page:
 		return 128 + len(v.URL) + len(v.Title)
+	case ch.Signal:
+		return 192 + len(v.Name) + len(v.Properties) + len(v.URL)
 	case ch.Session:
 		n := 512 + len(v.UserID) + len(v.Name) + len(v.Email)
 		for _, u := range v.URLs {

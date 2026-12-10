@@ -58,7 +58,7 @@ Browser (r.js)  ──every 10 s, gzip──▶  ingest  ──▶  NATS stream 
                                                      │            ▼
                                                      │       blob store (disk or S3): one file per part
                                                      ▼
-                                                  ClickHouse (sessions, logs, network, pageviews)
+                                                  ClickHouse (sessions, logs, network, pageviews, signals)
                                                      ▲
   admin's browser ──▶ webrerun-ui (Next.js) ──▶ Go API ──▶ blob store + live parts from writers
                          │  /.ory/* proxy          │ "is this session valid?"
@@ -268,12 +268,15 @@ Auth (Ory Kratos v26.2.0, Apache-2.0):
 
 - Kratos does all of it: password hashing, sessions, 2FA (TOTP), passkeys, password
   reset, email verification, and account storage (in Postgres). We write no crypto.
-- Self-registration is off. The first admin is created on a first-run setup page:
+- Self-registration is off. The first owner is created on a first-run setup page:
   `webrerun-ui` calls the Go API `POST /api/setup`, and Go creates the account through
   Kratos's admin API only if no account exists yet.
-- Later admins are added and removed in the admin panel; the Go API calls Kratos's
-  admin API. Removing an admin also revokes all their sessions. The last admin
-  cannot be removed.
+- Each installation has one organization. Owners manage members, all projects,
+  and installation settings. Admins manage and replay recordings in assigned
+  projects. Viewers can search and replay their assigned projects.
+- Owners add, edit, and remove members under Administration. On upgrade, existing
+  administrator accounts become owners to preserve their access. An installation
+  must retain at least one owner.
 - Login, logout, 2FA, and recovery use Kratos browser flows. `webrerun-ui` proxies
   Kratos's public API under `/.ory/` (with `@ory/nextjs`) and draws the forms with
   `@ory/elements-react`, styled with Tailwind to match shadcn.
@@ -281,7 +284,10 @@ Auth (Ory Kratos v26.2.0, Apache-2.0):
   For every Go API call, the Next.js server forwards that one cookie.
 - The Go API checks every `/api/*` call (except `GET/POST /api/setup`) by calling
   Kratos `GET /sessions/whoami` with the forwarded cookie. Valid answers are cached
-  for 30 seconds per cookie (hash), so a revoked session stops working within 30 s.
+  for 30 seconds per cookie hash. Role and project access are read separately from
+  the JetStream stream leader on every request, so access changes take effect
+  independently of the Kratos session cache. The grants are backed up with
+  `wr_secrets`.
 - The UI proxy rate-limits login submissions to the self-hosted Kratos service.
   Kratos enforces the highest enrolled authenticator assurance level.
 - The Go API is never exposed publicly. Next.js server actions and route handlers are
@@ -291,15 +297,22 @@ Auth (Ory Kratos v26.2.0, Apache-2.0):
 Viewer (`webrerun-ui`: Next.js App Router, Tailwind CSS v4, shadcn/ui, BoardUI free
 components (MIT) for dashboard cards and charts):
 
+- Overview shows scoped recording activity by hour, period comparisons, supplied
+  user identities, error groups, browser share, and page views. Identified share
+  is the percentage of sessions with a user ID or email. Storage is
+  installation-wide and owner-only, with indexed compressed replay bytes and
+  ClickHouse active-part disk bytes shown separately.
 - Sessions list for the chosen project: user, start, length, pages, errors, failed
   requests, device, live badge. 50 per page with "Load more".
 - Filters: user id/name/email (contains), date range (default last 7 days), URL
   visited (contains), log text (contains), browser, OS, has errors, has failed
-  requests (status 0 or ≥ 400), minimum length. Filters live in the URL.
+  requests (status 0 or ≥ 400), minimum length, rage clicks, dead clicks, exact
+  custom event name, and poor Web Vitals. Filters live in the URL.
 - Replay page: `rrweb-player` with speed control and skip-idle; error and
-  failed-request markers above the player; tabs for Console, Network (click a row to
-  see bodies), and Pages. Clicking any row jumps the player to that moment.
-- Delete one session (ended sessions only).
+  failed-request markers above the player, alongside click, custom event, and
+  Web Vitals markers. Pages show the available vital measurements for each visit.
+  Clicking a marker or activity row jumps the player to that moment.
+- Owners and assigned admins can delete ended sessions.
 
 Admin panel:
 
@@ -308,7 +321,7 @@ Admin panel:
   (1–5000 MB, default 200).
 - Projects: name, allowed websites, record %, mask inputs, save network bodies, the
   script snippet, the identify snippet, session count, and storage used.
-- Admins: list, add, remove.
+- Members: owners can add accounts, assign roles and projects, and revoke access.
 - Account: change password, set up 2FA or a passkey (Kratos settings flow).
 - Delete all sessions of one user (by user id or email) in a project. Live sessions
   are skipped and reported.
@@ -317,10 +330,17 @@ All recorded and user-entered text is rendered as React text, never with
 `dangerouslySetInnerHTML`. `webrerun-ui` sends a Content-Security-Policy that allows
 scripts only from itself (with Next.js nonces).
 
+Call `webrerun.track("checkout_started", {plan: "pro"})` on an instrumented site.
+Use an event name of at most 64 ASCII letters, digits, periods, underscores,
+colons, or hyphens. Optional properties should be a small object with primitive
+values. The session search matches the event name exactly. Click signals are
+browser heuristics. The slow-session filter matches a recorded LCP above 4 s,
+CLS above 0.25, or INP above 500 ms.
+
 ## 9. Retention
 
 - ClickHouse drops rows older than the retention window by TTL. Changing the setting
-  runs `ALTER TABLE … MODIFY TTL` on all four tables.
+  runs `ALTER TABLE … MODIFY TTL` on the recording index tables.
 - Every hour, a janitor lists `rec/` day folders in the blob store and deletes the
   ones older than the window.
 - Deletion marks each ended session in shared state, removes live spool parts,

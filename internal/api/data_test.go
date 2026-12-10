@@ -94,7 +94,7 @@ func TestDeleteLiveAndUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, err := d.deleteUser(t.Context(), project, "", "user@example.test")
-	if err != nil || res.Deleted != 1 || index.mutations != 4 {
+	if err != nil || res.Deleted != 1 || index.mutations != 5 {
 		t.Fatalf("deleted %+v %d %v", res, index.mutations, err)
 	}
 	files, err := s.List(t.Context(), model.BlobPrefix(start, project, sid))

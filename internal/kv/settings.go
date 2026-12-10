@@ -3,6 +3,7 @@ package kv
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -43,6 +44,63 @@ type Project struct {
 	SampleRate    float64  `json:"sample_rate"`
 	MaskInputs    bool     `json:"mask_inputs"`
 	NetworkBodies bool     `json:"network_bodies"`
+	RecordingRules
+}
+
+type RecordingRules struct {
+	RecordingMode        string   `json:"recording_mode,omitempty"`
+	RequireIdentity      bool     `json:"require_identity"`
+	RequireConsent       bool     `json:"require_consent"`
+	PathPrefixes         []string `json:"path_prefixes,omitempty"`
+	BackendSessionHeader bool     `json:"backend_session_header"`
+}
+
+func (rules RecordingRules) AllowsRecording(address string, identified, consent, triggered bool) bool {
+	if (rules.RequireIdentity && !identified) || (rules.RequireConsent && !consent) ||
+		(rules.RecordingMode == "on_error" && !triggered) {
+		return false
+	}
+	if len(rules.PathPrefixes) == 0 {
+		return true
+	}
+	u, err := url.Parse(address)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return false
+	}
+	path := u.EscapedPath()
+	if path == "" {
+		path = "/"
+	}
+	for _, prefix := range rules.PathPrefixes {
+		if prefix == "/" || path == prefix || strings.HasPrefix(path, prefix+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+func (rules *RecordingRules) validate() error {
+	switch rules.RecordingMode {
+	case "", "all", "on_error":
+	default:
+		return fmt.Errorf("recording mode must be all or on_error")
+	}
+	if len(rules.PathPrefixes) > 50 {
+		return fmt.Errorf("provide at most 50 recording paths")
+	}
+	rules.PathPrefixes = slices.Clone(rules.PathPrefixes)
+	for i, raw := range rules.PathPrefixes {
+		path := strings.TrimSpace(raw)
+		if len(path) > 512 || !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") ||
+			strings.ContainsAny(path, "?#\\ \t\r\n") {
+			return fmt.Errorf("recording paths must begin with / and contain no query or fragment")
+		}
+		if path != "/" {
+			path = strings.TrimRight(path, "/")
+		}
+		rules.PathPrefixes[i] = path
+	}
+	return nil
 }
 
 func (p Project) AllowsOrigin(origin string) bool {
@@ -72,5 +130,5 @@ func (p *Project) Validate() error {
 			return fmt.Errorf("invalid origin %q; use an HTTP origin without a path", origin)
 		}
 	}
-	return nil
+	return p.RecordingRules.validate()
 }

@@ -92,7 +92,8 @@ func (h handler) config(w http.ResponseWriter, r *http.Request) {
 		SampleRate    float64 `json:"sample_rate"`
 		MaskInputs    bool    `json:"mask_inputs"`
 		NetworkBodies bool    `json:"network_bodies"`
-	}{h.store.Settings().IdleMinutes, p.SampleRate, p.MaskInputs, p.NetworkBodies})
+		kv.RecordingRules
+	}{h.store.Settings().IdleMinutes, p.SampleRate, p.MaskInputs, p.NetworkBodies, p.RecordingRules})
 }
 
 func (h handler) post(w http.ResponseWriter, r *http.Request) {

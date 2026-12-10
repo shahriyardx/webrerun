@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Mockup 1: Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --line: #e6e8ec;
+    --line-2: #eef0f3;
+    --ink: #0f1419;
+    --ink-2: #4a5361;
+    --ink-3: #8a93a3;
+    --brand: #1f5eff;
+    --brand-soft: #e8efff;
+    --ok: #0f9d6b;
+    --ok-soft: #e3f6ee;
+    --warn: #d97706;
+    --warn-soft: #fdf1e0;
+    --bad: #e0384b;
+    --bad-soft: #fde8eb;
+    --radius: 14px;
+    --shadow: 0 1px 0 rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "IBM Plex Sans", sans-serif; background: var(--bg); color: var(--ink); font-size: 13.5px; -webkit-font-smoothing: antialiased; }
+  .mono { font-family: "IBM Plex Mono", monospace; }
+  .app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+
+  /* Sidebar */
+  aside { background: #fbfbfc; border-right: 1px solid var(--line); padding: 18px 14px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: -.01em; padding: 2px 6px; }
+  .logo-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--ink); display: grid; place-items: center; }
+  .project { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 9px 10px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow); }
+  .project .dot { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg,#ff8a3d,#ff3d6e); color: #fff; font-weight: 700; font-size: 11px; display: grid; place-items: center; }
+  .project small { display: block; color: var(--ink-3); font-size: 11.5px; }
+  .project .chev { margin-left: auto; color: var(--ink-3); }
+  nav h6 { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 600; padding: 0 8px 6px; }
+  nav a { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; color: var(--ink-2); text-decoration: none; font-weight: 500; }
+  nav a:hover { background: #f0f1f4; }
+  nav a.active { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); border: 1px solid var(--line); }
+  nav a .count { margin-left: auto; font-size: 11px; color: var(--ink-3); }
+  nav a .live-count { margin-left: auto; font-size: 11px; color: var(--ok); background: var(--ok-soft); padding: 1px 7px; border-radius: 99px; font-weight: 600; }
+  nav svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+  .side-bottom { margin-top: auto; }
+  .me { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-top: 1px solid var(--line); margin-top: 8px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: #fff; flex: none; }
+  .me small { display: block; color: var(--ink-3); font-size: 11.5px; }
+
+  /* Main */
+  main { padding: 0 28px 40px; }
+  .topbar { display: flex; align-items: center; gap: 14px; height: 64px; position: sticky; top: 0; background: rgba(244,245,247,.86); backdrop-filter: blur(10px); z-index: 5; }
+  .crumbs { color: var(--ink-3); font-weight: 500; }
+  .crumbs b { color: var(--ink); font-weight: 600; }
+  .search { margin-left: auto; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; width: 300px; color: var(--ink-3); box-shadow: var(--shadow); }
+  .kbd { margin-left: auto; font-size: 11px; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; color: var(--ink-3); }
+  .seg { display: flex; background: #e9ebef; border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: transparent; font: inherit; font-weight: 500; color: var(--ink-2); padding: 5px 11px; border-radius: 7px; cursor: pointer; }
+  .seg button.on { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+  .btn { border: 1px solid var(--line); background: var(--panel); font: inherit; font-weight: 600; padding: 7px 12px; border-radius: 10px; display: inline-flex; gap: 7px; align-items: center; cursor: pointer; box-shadow: var(--shadow); color: var(--ink); }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .head { display: flex; align-items: end; justify-content: space-between; margin: 10px 0 18px; }
+  .head h1 { font-size: 24px; letter-spacing: -.02em; font-weight: 600; }
+  .head p { color: var(--ink-2); margin-top: 4px; }
+  .pulse { display: inline-flex; align-items: center; gap: 7px; color: var(--ok); font-weight: 600; font-size: 12.5px; }
+  .pulse i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(15,157,107,.5); animation: ping 1.8s infinite; }
+  @keyframes ping { 70% { box-shadow: 0 0 0 7px rgba(15,157,107,0); } 100% { box-shadow: 0 0 0 0 rgba(15,157,107,0); } }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); animation: rise .5s both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .card-h { display: flex; align-items: center; gap: 10px; padding: 16px 18px 0; }
+  .card-h h3 { font-size: 14px; font-weight: 600; }
+  .card-h .sub { color: var(--ink-3); font-size: 12px; }
+  .card-h .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .chip { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; display: inline-flex; align-items: center; gap: 5px; }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); }
+  .chip.bad { background: var(--bad-soft); color: var(--bad); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .chip.gray { background: #f0f2f5; color: var(--ink-2); }
+
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 14px; }
+  .kpi { padding: 16px 18px 14px; position: relative; overflow: hidden; }
+  .kpi label { color: var(--ink-2); font-weight: 500; font-size: 12.5px; display: flex; align-items: center; gap: 7px; }
+  .kpi .val { font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin: 8px 0 6px; font-variant-numeric: tabular-nums; }
+  .kpi .val small { font-size: 14px; color: var(--ink-3); font-weight: 500; }
+  .kpi .meta { display: flex; align-items: center; gap: 8px; color: var(--ink-3); font-size: 12px; }
+  .kpi svg.spark { position: absolute; right: 14px; bottom: 14px; width: 84px; height: 30px; }
+
+  .row { display: grid; gap: 14px; margin-bottom: 14px; }
+  .r-2-1 { grid-template-columns: 2fr 1fr; }
+  .r-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  .chart-legend { display: flex; gap: 14px; color: var(--ink-2); font-size: 12px; }
+  .chart-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  .chart { padding: 6px 10px 12px; }
+  .axis text { fill: var(--ink-3); font-size: 10.5px; font-family: "IBM Plex Mono", monospace; }
+
+  .errors { list-style: none; padding: 8px 8px 10px; }
+  .errors li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px; border-radius: 10px; }
+  .errors li:hover { background: #f7f8fa; }
+  .errors .msg { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .errors .where { color: var(--ink-3); font-size: 11.5px; }
+  .errors .n { grid-row: span 2; align-self: center; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .errors .bar { grid-column: 1 / -1; height: 4px; background: var(--line-2); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .errors .bar span { display: block; height: 100%; background: var(--bad); border-radius: 99px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fafbfc; }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #fafbfd; }
+  .user { display: flex; align-items: center; gap: 10px; }
+  .user b { font-weight: 600; display: block; }
+  .user small { color: var(--ink-3); font-size: 12px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--ink-3); }
+  .play { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center; background: var(--panel); cursor: pointer; }
+  .play:hover { background: var(--ink); border-color: var(--ink); }
+  .play:hover svg { fill: #fff; }
+  .filters { display: flex; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .filter { border: 1px dashed #cfd4dc; border-radius: 8px; padding: 4px 10px; color: var(--ink-2); font-weight: 500; font-size: 12.5px; }
+  .filter.set { border-style: solid; background: var(--brand-soft); border-color: #c9d8ff; color: var(--brand); }
+  .tablefoot { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; color: var(--ink-3); border-top: 1px solid var(--line); }
+
+  .donut-wrap { display: flex; align-items: center; gap: 18px; padding: 16px 18px 18px; }
+  .legend { list-style: none; display: grid; gap: 8px; flex: 1; }
+  .legend li { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+  .legend li b { margin-left: auto; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .legend i { width: 9px; height: 9px; border-radius: 3px; }
+
+  .pages { list-style: none; padding: 12px 18px 16px; display: grid; gap: 10px; }
+  .pages li { display: grid; grid-template-columns: 1fr auto; gap: 5px; }
+  .pages .u { font-family: "IBM Plex Mono", monospace; font-size: 12px; }
+  .pages .c { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pages .bar { grid-column: 1/-1; height: 6px; border-radius: 99px; background: var(--line-2); overflow: hidden; }
+  .pages .bar span { display: block; height: 100%; background: var(--brand); border-radius: 99px; opacity: .85; }
+
+  .storage { padding: 14px 18px 18px; }
+  .big { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  .meter { display: flex; height: 10px; border-radius: 99px; overflow: hidden; margin: 14px 0 12px; gap: 2px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .facts div { border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 11px; }
+  .facts small { color: var(--ink-3); display: block; font-size: 11.5px; }
+  .facts b { font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo">
+      <div class="logo-mark"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div>
+      WebRerun
+    </div>
+    <div class="project">
+      <div class="dot">AS</div>
+      <div><b>Acme Store</b><small>app.acme.com</small></div>
+      <span class="chev">⌄</span>
+    </div>
+    <nav>
+      <h6>Analyze</h6>
+      <a class="active" href="#"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</a>
+      <a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Sessions<span class="count">48.2k</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0114 0M2 12a10 10 0 0120 0"/></svg>Live<span class="live-count">312</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Errors<span class="count">1.0k</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><path d="M4 12h4l3-8 4 16 3-8h2"/></svg>Network</a>
+      <a href="#"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0114 0M16 4a4 4 0 010 8M22 21a7 7 0 00-4-6.3"/></svg>Users</a>
+    </nav>
+    <nav>
+      <h6>Workspace</h6>
+      <a href="#"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Projects</a>
+      <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Settings</a>
+      <a href="#"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>Admins</a>
+    </nav>
+    <div class="side-bottom">
+      <div class="facts" style="grid-template-columns:1fr">
+        <div><small>Retention</small><b>30 days</b> · <span class="muted">auto-delete on</span></div>
+      </div>
+      <div class="me">
+        <div class="avatar" style="background:#334155">SR</div>
+        <div><b>Shahriyar</b><small>Owner · 2FA on</small></div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="crumbs">Acme Store / <b>Overview</b></div>
+      <div class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+        Search users, URLs, errors…<span class="kbd">⌘K</span>
+      </div>
+      <div class="seg"><button>24h</button><button class="on">7d</button><button>30d</button><button>Custom</button></div>
+      <button class="btn primary">+ Install snippet</button>
+    </div>
+
+    <div class="head">
+      <div>
+        <h1>Good afternoon, Shahriyar</h1>
+        <p>Dec 3 – Dec 10, 2026 · compared with the previous 7 days</p>
+      </div>
+      <span class="pulse"><i></i>312 people recording right now</span>
+    </div>
+
+    <section class="kpis">
+      <div class="card kpi" style="animation-delay:.02s">
+        <label>Sessions</label>
+        <div class="val">48,210</div>
+        <div class="meta"><span class="chip ok">▲ 12.4%</span> vs last week</div>
+        <svg class="spark" viewBox="0 0 84 30"><path d="M0 24 L10 20 L20 22 L30 15 L40 17 L50 11 L60 13 L70 7 L84 4" fill="none" stroke="#1f5eff" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="card kpi" style="animation-delay:.06s">
+        <label>Unique users</label>
+        <div class="val">19,844</div>
+        <div class="meta"><span class="chip ok">▲ 8.1%</span> 62% identified</div>
+        <svg class="spark" viewBox="0 0 84 30"><path d="M0 22 L12 21 L24 18 L36 19 L48 14 L60 12 L72 10 L84 8" fill="none" stroke="#1f5eff" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="card kpi" style="animation-delay:.1s">
+        <label>Sessions with errors</label>
+        <div class="val">2.1<small>%</small></div>
+        <div class="meta"><span class="chip bad">▲ 0.4 pt</span> 1,012 sessions</div>
+        <svg class="spark" viewBox="0 0 84 30"><path d="M0 20 L12 22 L24 19 L36 21 L48 16 L60 18 L72 9 L84 12" fill="none" stroke="#e0384b" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="card kpi" style="animation-delay:.14s">
+        <label>Failed requests</label>
+        <div class="val">1,284</div>
+        <div class="meta"><span class="chip ok">▼ 3.2%</span> 0.6% of calls</div>
+        <svg class="spark" viewBox="0 0 84 30"><path d="M0 8 L12 12 L24 10 L36 14 L48 13 L60 17 L72 16 L84 19" fill="none" stroke="#0f9d6b" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="card kpi" style="animation-delay:.18s">
+        <label>Median session</label>
+        <div class="val">4m 12s</div>
+        <div class="meta"><span class="chip gray">● steady</span> 5.3 pages avg</div>
+        <svg class="spark" viewBox="0 0 84 30"><path d="M0 15 L12 14 L24 16 L36 15 L48 14 L60 16 L72 15 L84 14" fill="none" stroke="#8a93a3" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+    </section>
+
+    <section class="row r-2-1">
+      <div class="card" style="animation-delay:.22s">
+        <div class="card-h">
+          <h3>Sessions over time</h3><span class="sub">hourly · all devices</span>
+          <div class="right chart-legend">
+            <span><i style="background:#1f5eff"></i>Sessions</span>
+            <span><i style="background:#e0384b"></i>With errors</span>
+          </div>
+        </div>
+        <div class="chart">
+          <svg viewBox="0 0 760 250" width="100%" height="250">
+            <defs>
+              <linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1f5eff" stop-opacity=".22"/><stop offset="1" stop-color="#1f5eff" stop-opacity="0"/></linearGradient>
+              <linearGradient id="g2" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e0384b" stop-opacity=".18"/><stop offset="1" stop-color="#e0384b" stop-opacity="0"/></linearGradient>
+            </defs>
+            <g stroke="#eef0f3"><line x1="40" x2="750" y1="30" y2="30"/><line x1="40" x2="750" y1="80" y2="80"/><line x1="40" x2="750" y1="130" y2="130"/><line x1="40" x2="750" y1="180" y2="180"/><line x1="40" x2="750" y1="220" y2="220" stroke="#e6e8ec"/></g>
+            <g class="axis"><text x="8" y="34">8k</text><text x="8" y="84">6k</text><text x="8" y="134">4k</text><text x="8" y="184">2k</text>
+              <text x="52" y="242">Dec 3</text><text x="152" y="242">Dec 4</text><text x="252" y="242">Dec 5</text><text x="352" y="242">Dec 6</text><text x="452" y="242">Dec 7</text><text x="552" y="242">Dec 8</text><text x="652" y="242">Dec 9</text></g>
+            <path d="M40 160 C70 150 90 120 120 125 S170 170 200 150 S250 95 280 100 S330 150 360 140 S410 80 440 85 S490 140 520 130 S570 70 600 72 S650 120 680 110 S730 55 750 50 L750 220 L40 220 Z" fill="url(#g1)"/>
+            <path d="M40 160 C70 150 90 120 120 125 S170 170 200 150 S250 95 280 100 S330 150 360 140 S410 80 440 85 S490 140 520 130 S570 70 600 72 S650 120 680 110 S730 55 750 50" fill="none" stroke="#1f5eff" stroke-width="2.2"/>
+            <path d="M40 210 C80 207 100 203 130 205 S180 210 210 206 S260 199 290 201 S340 207 370 204 S420 196 450 199 S500 205 530 202 S580 185 610 175 S660 200 690 198 S730 192 750 190 L750 220 L40 220 Z" fill="url(#g2)"/>
+            <path d="M40 210 C80 207 100 203 130 205 S180 210 210 206 S260 199 290 201 S340 207 370 204 S420 196 450 199 S500 205 530 202 S580 185 610 175 S660 200 690 198 S730 192 750 190" fill="none" stroke="#e0384b" stroke-width="1.8"/>
+            <line x1="610" x2="610" y1="20" y2="220" stroke="#0f1419" stroke-dasharray="3 4" opacity=".35"/>
+            <circle cx="610" cy="73" r="4.5" fill="#fff" stroke="#1f5eff" stroke-width="2.2"/>
+            <circle cx="610" cy="175" r="4.5" fill="#fff" stroke="#e0384b" stroke-width="2"/>
+            <g transform="translate(622 60)">
+              <rect width="150" height="70" rx="10" fill="#0f1419"/>
+              <text x="12" y="20" fill="#8a93a3" font-size="10.5" font-family="IBM Plex Mono">Dec 8 · 14:00</text>
+              <text x="12" y="40" fill="#fff" font-size="12" font-family="IBM Plex Sans">● 7,412 sessions</text>
+              <text x="12" y="58" fill="#ff8a96" font-size="12" font-family="IBM Plex Sans">● 4.9% with errors</text>
+            </g>
+            <g transform="translate(560 206)"><rect width="100" height="20" rx="10" fill="#fde8eb"/><text x="10" y="14" fill="#e0384b" font-size="10.5" font-weight="600" font-family="IBM Plex Sans">Deploy v2.14 spike</text></g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="card" style="animation-delay:.26s">
+        <div class="card-h"><h3>Top errors</h3><span class="sub">by sessions hit</span><div class="right"><a class="muted" href="#" style="text-decoration:none">View all →</a></div></div>
+        <ul class="errors">
+          <li><span class="msg">TypeError: Cannot read properties of undefined (reading 'price')</span><span class="n">412</span><span class="where">/checkout · CartSummary.tsx:88</span><div class="bar"><span style="width:92%"></span></div></li>
+          <li><span class="msg">POST /api/payments/intent → 502</span><span class="n">238</span><span class="where">/checkout/pay · network</span><div class="bar"><span style="width:54%;background:#d97706"></span></div></li>
+          <li><span class="msg">ChunkLoadError: Loading chunk 734 failed</span><span class="n">161</span><span class="where">/product/* · after deploy</span><div class="bar"><span style="width:37%"></span></div></li>
+          <li><span class="msg">Unhandled rejection: AbortError</span><span class="n">94</span><span class="where">/search · useSearch.ts:41</span><div class="bar"><span style="width:21%"></span></div></li>
+          <li><span class="msg">GET /api/stock?sku=… → 404</span><span class="n">57</span><span class="where">/product/* · network</span><div class="bar"><span style="width:13%;background:#d97706"></span></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:14px;animation-delay:.3s">
+      <div class="card-h"><h3>Recent sessions</h3><span class="sub">48,210 in range</span>
+        <div class="right"><button class="btn">Columns</button><button class="btn">Export</button></div>
+      </div>
+      <div class="filters" style="margin-top:12px">
+        <span class="filter set">Has errors ✕</span>
+        <span class="filter set">URL contains /checkout ✕</span>
+        <span class="filter">+ User</span><span class="filter">+ Browser</span><span class="filter">+ OS</span><span class="filter">+ Log text</span><span class="filter">+ Failed requests</span><span class="filter">+ Min length</span>
+      </div>
+      <table>
+        <thead><tr><th>User</th><th>Started</th><th>Length</th><th>Pages</th><th>Errors</th><th>Failed</th><th>Device</th><th>Status</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="tablefoot"><span>Showing 6 of 1,012 matching sessions</span><button class="btn">Load more</button></div>
+    </section>
+
+    <section class="row r-3">
+      <div class="card" style="animation-delay:.34s">
+        <div class="card-h"><h3>Browsers</h3><span class="sub">share of sessions</span></div>
+        <div class="donut-wrap">
+          <svg width="120" height="120" viewBox="0 0 42 42">
+            <circle cx="21" cy="21" r="15.9" fill="none" stroke="#eef0f3" stroke-width="5"/>
+            <circle cx="21" cy="21" r="15.9" fill="none" stroke="#1f5eff" stroke-width="5" stroke-dasharray="58 42" stroke-dashoffset="25"/>
+            <circle cx="21" cy="21" r="15.9" fill="none" stroke="#7ea2ff" stroke-width="5" stroke-dasharray="21 79" stroke-dashoffset="67"/>
+            <circle cx="21" cy="21" r="15.9" fill="none" stroke="#ff8a3d" stroke-width="5" stroke-dasharray="13 87" stroke-dashoffset="46"/>
+            <circle cx="21" cy="21" r="15.9" fill="none" stroke="#c3c9d3" stroke-width="5" stroke-dasharray="8 92" stroke-dashoffset="33"/>
+            <text x="21" y="22" text-anchor="middle" font-size="6" font-weight="600" font-family="IBM Plex Sans">4</text>
+            <text x="21" y="27.5" text-anchor="middle" font-size="3" fill="#8a93a3" font-family="IBM Plex Sans">browsers</text>
+          </svg>
+          <ul class="legend">
+            <li><i style="background:#1f5eff"></i>Chrome<b>58%</b></li>
+            <li><i style="background:#7ea2ff"></i>Safari<b>21%</b></li>
+            <li><i style="background:#ff8a3d"></i>Firefox<b>13%</b></li>
+            <li><i style="background:#c3c9d3"></i>Edge<b>8%</b></li>
+          </ul>
+        </div>
+      </div>
+      <div class="card" style="animation-delay:.38s">
+        <div class="card-h"><h3>Most visited pages</h3><span class="sub">page views</span></div>
+        <ul class="pages">
+          <li><span class="u">/</span><span class="c">31,204</span><div class="bar"><span style="width:100%"></span></div></li>
+          <li><span class="u">/product/*</span><span class="c">22,618</span><div class="bar"><span style="width:72%"></span></div></li>
+          <li><span class="u">/cart</span><span class="c">9,477</span><div class="bar"><span style="width:30%"></span></div></li>
+          <li><span class="u">/checkout</span><span class="c">6,102</span><div class="bar"><span style="width:20%"></span></div></li>
+          <li><span class="u">/account/orders</span><span class="c">3,880</span><div class="bar"><span style="width:12%"></span></div></li>
+        </ul>
+      </div>
+      <div class="card" style="animation-delay:.42s">
+        <div class="card-h"><h3>Storage</h3><span class="sub">R2 · compressed</span><div class="right"><span class="chip ok">Healthy</span></div></div>
+        <div class="storage">
+          <div class="big">38.6 GB <span class="muted" style="font-size:13px;font-weight:500">of recordings</span></div>
+          <div class="meter"><span style="width:62%;background:#1f5eff"></span><span style="width:24%;background:#7ea2ff"></span><span style="width:14%;background:#e6e8ec"></span></div>
+          <div class="facts">
+            <div><small>Screen data</small><b>24.0 GB</b></div>
+            <div><small>Search index</small><b>9.3 GB</b></div>
+            <div><small>Avg per session</small><b>0.8 MB</b></div>
+            <div><small>Oldest kept</small><b>Nov 10</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  const people = [
+    ["Maya Chen", "maya@northwind.io", "#6d5dfc", "Today 14:32", "6m 41s", 9, 3, 1, "Chrome · macOS", true],
+    ["Omar Haddad", "omar.h@contoso.com", "#0f9d6b", "Today 14:18", "12m 05s", 14, 1, 0, "Safari · iOS", true],
+    ["Anonymous", "visitor 7f3a…c21", "#8a93a3", "Today 13:57", "2m 10s", 3, 2, 2, "Chrome · Android", false],
+    ["Lena Fischer", "lena@fabrikam.de", "#ff8a3d", "Today 13:40", "8m 52s", 11, 1, 0, "Firefox · Windows", false],
+    ["Ravi Patel", "ravi.p@tailspin.com", "#e0384b", "Today 13:22", "4m 03s", 6, 4, 3, "Edge · Windows", false],
+    ["Sofia Rossi", "sofia@adatum.it", "#1f5eff", "Today 12:59", "1m 47s", 2, 1, 1, "Safari · macOS", false],
+  ];
+  const tb = document.getElementById("rows");
+  for (const [n, e, c, s, l, p, er, f, d, live] of people) {
+    const tr = document.createElement("tr");
+    const ini = n.split(" ").map(x => x[0]).join("").slice(0, 2);
+    tr.innerHTML = `
+      <td><div class="user"><div class="avatar" style="background:${c}">${ini}</div><div><b>${n}</b><small>${e}</small></div></div></td>
+      <td class="num muted">${s}</td><td class="num">${l}</td><td class="num">${p}</td>
+      <td>${er ? `<span class="chip bad">${er}</span>` : `<span class="muted">—</span>`}</td>
+      <td>${f ? `<span class="chip warn">${f}</span>` : `<span class="muted">—</span>`}</td>
+      <td class="muted">${d}</td>
+      <td>${live ? `<span class="pulse"><i></i>Live</span>` : `<span class="chip gray">Ended</span>`}</td>
+      <td><button class="play" title="Replay"><svg width="12" height="12" viewBox="0 0 24 24" fill="#0f1419"><path d="M7 4v16l13-8z"/></svg></button></td>`;
+    tb.appendChild(tr);
+  }
+</script>
+</body>
+</html>

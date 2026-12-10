@@ -16,7 +16,9 @@ func TestRecorder(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Cache-Control") != "public, max-age=3600" || w.Header().Get("Content-Type") != "application/javascript; charset=utf-8" {
 		t.Fatalf("recorder headers: %d %v", w.Code, w.Header())
 	}
-	if !bytes.Contains(w.Body.Bytes(), []byte("CompressionStream")) || !bytes.Contains(w.Body.Bytes(), []byte("rrwebRecord")) {
-		t.Fatal("recording bundle incomplete")
+	for _, part := range []string{"CompressionStream", "rrwebRecord", "var webVitals="} {
+		if !bytes.Contains(w.Body.Bytes(), []byte(part)) {
+			t.Fatalf("recording bundle missing %q", part)
+		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"net/mail"
 	"regexp"
 	"strings"
+	"time"
 
 	"webrerun/internal/httpx"
 	"webrerun/internal/kv"
@@ -22,6 +23,10 @@ func readCredentials(w http.ResponseWriter, r *http.Request) (credentials, error
 	if err := httpx.ReadJSON(w, r, &in); err != nil {
 		return in, fault{400, err.Error()}
 	}
+	return validateCredentials(in)
+}
+
+func validateCredentials(in credentials) (credentials, error) {
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	address, err := mail.ParseAddress(in.Email)
 	if err != nil || address.Address != in.Email || len(in.Email) > 254 {
@@ -68,6 +73,9 @@ func (a *API) setup(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		if _, _, err := a.loadMembers(ctx); err != nil {
+			return err
+		}
 		_, err = a.store.Once(ctx, "setup")
 		return err
 	})
@@ -75,7 +83,7 @@ func (a *API) setup(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
-	httpx.JSON(w, 201, result)
+	httpx.JSON(w, 201, member{result, ownerAccess()})
 }
 
 func (a *API) listAdmins(w http.ResponseWriter, r *http.Request) {
@@ -84,20 +92,59 @@ func (a *API) listAdmins(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
-	httpx.JSON(w, 200, ids)
-}
-
-func (a *API) createAdmin(w http.ResponseWriter, r *http.Request) {
-	in, err := readCredentials(w, r)
+	members, _, err := a.store.ReadMembers(r.Context())
 	if err != nil {
 		reply(w, err)
 		return
 	}
-	var result Identity
-	err = a.store.WithLease(r.Context(), "admins", func(ctx context.Context) error {
-		var err error
-		result, err = a.auth.create(ctx, in.Email, in.Password)
-		return err
+	result := make([]member, 0, len(ids))
+	for _, identity := range ids {
+		access := members[identity.ID]
+		if access.ProjectIDs == nil {
+			access.ProjectIDs = []string{}
+		}
+		result = append(result, member{identity, access})
+	}
+	httpx.JSON(w, 200, result)
+}
+
+func (a *API) createAdmin(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		credentials
+		kv.Access
+	}
+	if err := httpx.ReadJSON(w, r, &in); err != nil {
+		reply(w, fault{400, err.Error()})
+		return
+	}
+	creds, err := validateCredentials(in.credentials)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	// Older callers of the administrator endpoint granted global access.
+	if in.Role == "" && len(in.ProjectIDs) == 0 {
+		in.Access = ownerAccess()
+	}
+	access, err := a.validateAccess(in.Access)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	var result member
+	err = a.changeMembers(r, func(ctx context.Context, members kv.Members, revision uint64) error {
+		identity, err := a.auth.create(ctx, creds.Email, creds.Password)
+		if err != nil {
+			return err
+		}
+		members[identity.ID] = access
+		if _, err := a.store.PutMembers(ctx, members, revision); err != nil {
+			cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			return errors.Join(err, a.auth.remove(cleanup, identity.ID))
+		}
+		result = member{identity, access}
+		return nil
 	})
 	if err != nil {
 		reply(w, err)
@@ -108,13 +155,58 @@ func (a *API) createAdmin(w http.ResponseWriter, r *http.Request) {
 
 var identityID = regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$")
 
+func (a *API) updateMember(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !identityID.MatchString(id) {
+		reply(w, kv.ErrNotFound)
+		return
+	}
+	var in kv.Access
+	if err := httpx.ReadJSON(w, r, &in); err != nil {
+		reply(w, fault{400, err.Error()})
+		return
+	}
+	access, err := a.validateAccess(in)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	var result member
+	err = a.changeMembers(r, func(ctx context.Context, members kv.Members, revision uint64) error {
+		ids, err := a.auth.identities(ctx)
+		if err != nil {
+			return err
+		}
+		for _, identity := range ids {
+			if identity.ID != id {
+				continue
+			}
+			if access.Role != kv.Owner && !canRemoveOwner(members, ids, id) {
+				return fault{409, "the last owner cannot be demoted"}
+			}
+			members[id] = access
+			if _, err := a.store.PutMembers(ctx, members, revision); err != nil {
+				return err
+			}
+			result = member{identity, access}
+			return nil
+		}
+		return kv.ErrNotFound
+	})
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	httpx.JSON(w, 200, result)
+}
+
 func (a *API) removeAdmin(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !identityID.MatchString(id) {
 		reply(w, kv.ErrNotFound)
 		return
 	}
-	err := a.store.WithLease(r.Context(), "admins", func(ctx context.Context) error {
+	err := a.changeMembers(r, func(ctx context.Context, members kv.Members, revision uint64) error {
 		ids, err := a.auth.identities(ctx)
 		if err != nil {
 			return err
@@ -123,8 +215,14 @@ func (a *API) removeAdmin(w http.ResponseWriter, r *http.Request) {
 			if admin.ID != id {
 				continue
 			}
-			if len(ids) == 1 {
-				return fault{409, "the last administrator cannot be removed"}
+			if !canRemoveOwner(members, ids, id) {
+				return fault{409, "the last owner cannot be removed"}
+			}
+			// Revoke application access first. If the identity service is
+			// unavailable, the owner can retry deleting the inactive account.
+			delete(members, id)
+			if _, err := a.store.PutMembers(ctx, members, revision); err != nil {
+				return err
 			}
 			return a.auth.remove(ctx, id)
 		}
@@ -182,11 +280,16 @@ func (a *API) putProject(w http.ResponseWriter, r *http.Request) {
 		p = existing
 	}
 	var in struct {
-		Name          *string   `json:"name"`
-		Origins       *[]string `json:"origins"`
-		SampleRate    *float64  `json:"sample_rate"`
-		MaskInputs    *bool     `json:"mask_inputs"`
-		NetworkBodies *bool     `json:"network_bodies"`
+		Name                 *string   `json:"name"`
+		Origins              *[]string `json:"origins"`
+		SampleRate           *float64  `json:"sample_rate"`
+		MaskInputs           *bool     `json:"mask_inputs"`
+		NetworkBodies        *bool     `json:"network_bodies"`
+		RecordingMode        *string   `json:"recording_mode"`
+		RequireIdentity      *bool     `json:"require_identity"`
+		RequireConsent       *bool     `json:"require_consent"`
+		PathPrefixes         *[]string `json:"path_prefixes"`
+		BackendSessionHeader *bool     `json:"backend_session_header"`
 	}
 	if err := httpx.ReadJSON(w, r, &in); err != nil {
 		httpx.Error(w, 400, err.Error())
@@ -206,6 +309,21 @@ func (a *API) putProject(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.NetworkBodies != nil {
 		p.NetworkBodies = *in.NetworkBodies
+	}
+	if in.RecordingMode != nil {
+		p.RecordingMode = *in.RecordingMode
+	}
+	if in.RequireIdentity != nil {
+		p.RequireIdentity = *in.RequireIdentity
+	}
+	if in.RequireConsent != nil {
+		p.RequireConsent = *in.RequireConsent
+	}
+	if in.PathPrefixes != nil {
+		p.PathPrefixes = *in.PathPrefixes
+	}
+	if in.BackendSessionHeader != nil {
+		p.BackendSessionHeader = *in.BackendSessionHeader
 	}
 	if err := p.Validate(); err != nil {
 		httpx.Error(w, 400, err.Error())

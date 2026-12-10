@@ -53,4 +53,16 @@ type Page struct {
 	Title string `json:"title"`
 }
 
+type Signal struct {
+	Key
+	Start      string  `json:"started_at"`
+	TS         string  `json:"ts"`
+	Kind       string  `json:"kind"`
+	Name       string  `json:"name"`
+	Properties string  `json:"properties"`
+	Value      float64 `json:"value"`
+	PageTS     int64   `json:"page_ts"`
+	URL        string  `json:"url"`
+}
+
 func (k Key) RecordingKey() Key { return k }

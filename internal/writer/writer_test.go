@@ -609,3 +609,45 @@ func checkRecoveredScreenAfterHandoff(t *testing.T, seq int) {
 		t.Fatalf("redelivery stored screen data twice or lost its rows: acked=%v parts=%d %+v", again.acked, len(b.parts), i)
 	}
 }
+
+func TestWriterEnforcesRecordingRulesBeforePersisting(t *testing.T) {
+	state, err := kv.Open(t.Context(), testutil.JetStream(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	project, err := state.PutProject(t.Context(), kv.Project{
+		Name: "Checkout", Origins: []string{"https://example.com"}, SampleRate: 100,
+		RecordingRules: kv.RecordingRules{RecordingMode: "on_error", RequireConsent: true,
+			RequireIdentity: true, PathPrefixes: []string{"/checkout"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, _, _ := testWriter(t)
+	w.shared = state
+	now := time.Now()
+	send := func(payload string) *delivery {
+		d := batch(now, 1)
+		d.hdr.Set("Wr-Project", project.ID)
+		meta := testutil.Gzip(payload)
+		d.hdr.Set("Wr-Meta-Len", fmt.Sprint(len(meta)))
+		d.data = append(bytes.Clone(meta), testutil.Gzip("[]")...)
+		w.accept(t.Context(), d, now)
+		return d
+	}
+	for _, payload := range []string{
+		`{"url":"https://example.com/checkout","user":{"id":"customer"},"capture_trigger":true}`,
+		`{"url":"https://example.com/checkout","user":{"id":"customer"},"consent":true}`,
+		`{"url":"https://example.com/cart","user":{"id":"customer"},"consent":true,"capture_trigger":true}`,
+		`{"url":"https://example.com/checkout","consent":true,"capture_trigger":true}`,
+	} {
+		if !send(payload).terminated || len(w.pending) != 0 {
+			t.Fatalf("writer accepted a disallowed batch: %s", payload)
+		}
+	}
+	if send(`{"url":"https://example.com/checkout/order","user":{"id":"customer"},"consent":true,"capture_trigger":true}`).terminated ||
+		len(w.pending) != 1 {
+		t.Fatal("writer rejected an eligible triggered batch")
+	}
+}

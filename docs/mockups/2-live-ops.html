@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Mockup 2: Live Operations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #12151a;
+    --panel-2: #171b21;
+    --line: #22272f;
+    --line-2: #1b2027;
+    --ink: #e8ebf0;
+    --ink-2: #a3acb9;
+    --ink-3: #6b7482;
+    --acc: #c6f24e;      /* signal lime */
+    --acc-dim: rgba(198,242,78,.12);
+    --bad: #ff5c6c;
+    --bad-dim: rgba(255,92,108,.12);
+    --warn: #ffb547;
+    --warn-dim: rgba(255,181,71,.12);
+    --info: #6ab7ff;
+    --info-dim: rgba(106,183,255,.12);
+    --r: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Manrope", sans-serif; background: var(--bg); color: var(--ink); font-size: 13px; -webkit-font-smoothing: antialiased;
+    background-image: radial-gradient(1200px 500px at 80% -10%, rgba(198,242,78,.06), transparent 60%), radial-gradient(800px 400px at -10% 110%, rgba(106,183,255,.05), transparent 60%); min-height: 100vh; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+
+  header { display: flex; align-items: center; gap: 22px; padding: 0 24px; height: 56px; border-bottom: 1px solid var(--line); background: rgba(11,13,16,.8); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 4; }
+  .logo { display: flex; gap: 9px; align-items: center; font-weight: 800; letter-spacing: -.01em; font-size: 15px; }
+  .logo b { width: 24px; height: 24px; border-radius: 6px; background: var(--acc); display: grid; place-items: center; }
+  .tabs { display: flex; gap: 2px; }
+  .tabs a { color: var(--ink-3); text-decoration: none; padding: 7px 12px; border-radius: 8px; font-weight: 600; }
+  .tabs a.on { color: var(--ink); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+  .tabs a:hover { color: var(--ink); }
+  .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .pill { border: 1px solid var(--line); border-radius: 99px; padding: 5px 11px; color: var(--ink-2); font-weight: 600; display: inline-flex; align-items: center; gap: 7px; background: var(--panel); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
+  .dot.blink { animation: blink 1.4s infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .av { width: 28px; height: 28px; border-radius: 50%; background: #2a3140; display: grid; place-items: center; font-weight: 700; font-size: 11px; }
+
+  .wrap { padding: 20px 24px 36px; display: grid; gap: 16px; }
+  .title { display: flex; align-items: end; gap: 16px; }
+  .title h1 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+  .title p { color: var(--ink-3); margin-top: 3px; }
+  .title .right { margin-left: auto; display: flex; gap: 8px; }
+  .btn { background: var(--panel); border: 1px solid var(--line); color: var(--ink); font: inherit; font-weight: 600; padding: 7px 12px; border-radius: 9px; cursor: pointer; }
+  .btn.acc { background: var(--acc); color: #0b0d10; border-color: var(--acc); }
+
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .stat { background: var(--panel); padding: 14px 16px; }
+  .stat label { color: var(--ink-3); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+  .stat .v { font-family: "JetBrains Mono", monospace; font-size: 22px; font-weight: 600; margin-top: 6px; letter-spacing: -.02em; }
+  .stat .d { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
+  .up { color: var(--acc); } .down { color: var(--bad); }
+
+  .grid { display: grid; grid-template-columns: 1fr 380px; gap: 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .ph { display: flex; align-items: center; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+  .ph h3 { font-size: 13.5px; font-weight: 700; }
+  .ph .s { color: var(--ink-3); font-size: 12px; }
+  .ph .r { margin-left: auto; display: flex; gap: 6px; }
+  .tag { font-family: "JetBrains Mono", monospace; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 5px; }
+  .t-ok { color: var(--acc); background: var(--acc-dim); }
+  .t-bad { color: var(--bad); background: var(--bad-dim); }
+  .t-warn { color: var(--warn); background: var(--warn-dim); }
+  .t-info { color: var(--info); background: var(--info-dim); }
+  .t-gray { color: var(--ink-2); background: #1f242c; }
+
+  .live { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px; }
+  .lc { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; transition: border-color .2s, transform .2s; cursor: pointer; }
+  .lc:hover { border-color: #3a4250; transform: translateY(-2px); }
+  .lc.err { border-color: rgba(255,92,108,.45); }
+  .thumb { height: 118px; background: #0e1115; position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .thumb .bar { position: absolute; left: 0; right: 0; top: 0; height: 14px; background: #161a20; border-bottom: 1px solid var(--line-2); }
+  .thumb .bar::before { content: ""; position: absolute; left: 6px; top: 5px; width: 18px; height: 4px; border-radius: 2px; background: #2b313b; }
+  .thumb i { position: absolute; display: block; background: #1d222a; border-radius: 3px; }
+  .cursor { position: absolute; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 13px solid #fff; transform: rotate(-25deg); filter: drop-shadow(0 1px 1px #000); animation: drift 6s ease-in-out infinite; }
+  @keyframes drift { 0% { translate: 0 0; } 33% { translate: 40px 18px; } 66% { translate: 12px 40px; } 100% { translate: 0 0; } }
+  .ripple { position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--acc); animation: rip 2.4s infinite; }
+  @keyframes rip { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+  .lc .meta { padding: 10px 12px; display: grid; gap: 6px; }
+  .lc .who { display: flex; align-items: center; gap: 8px; }
+  .lc .who b { font-weight: 700; }
+  .lc .who .r { margin-left: auto; font-family: "JetBrains Mono", monospace; color: var(--ink-3); font-size: 11px; }
+  .lc .url { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .act { display: flex; align-items: end; gap: 2px; height: 18px; }
+  .act span { flex: 1; background: #2a313b; border-radius: 1px; }
+  .act span.hot { background: var(--acc); }
+  .act span.e { background: var(--bad); }
+
+  .stream { font-family: "JetBrains Mono", monospace; font-size: 11.5px; max-height: 560px; overflow: auto; }
+  .ev { display: grid; grid-template-columns: 62px 50px 1fr; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--line-2); align-items: start; animation: slide .4s both; }
+  @keyframes slide { from { opacity: 0; transform: translateX(8px); } }
+  .ev time { color: var(--ink-3); }
+  .ev .m { color: var(--ink); line-height: 1.45; word-break: break-word; }
+  .ev .m small { display: block; color: var(--ink-3); margin-top: 2px; }
+  .ev:hover { background: var(--panel-2); }
+
+  .lower { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 16px; }
+  .heat { padding: 14px 16px 16px; }
+  .heat-grid { display: grid; grid-template-columns: 34px repeat(24, 1fr); gap: 3px; }
+  .heat-grid .lbl { color: var(--ink-3); font-size: 10.5px; font-family: "JetBrains Mono", monospace; display: flex; align-items: center; }
+  .heat-grid .c { aspect-ratio: 1; border-radius: 3px; background: #1a1f26; }
+  .hours { display: grid; grid-template-columns: 34px repeat(24, 1fr); gap: 3px; margin-top: 6px; color: var(--ink-3); font-size: 10px; font-family: "JetBrains Mono", monospace; }
+  .scale { display: flex; align-items: center; gap: 4px; color: var(--ink-3); font-size: 11px; margin-top: 12px; }
+  .scale i { width: 12px; height: 12px; border-radius: 3px; }
+
+  .pipe { padding: 14px 16px 16px; display: grid; gap: 14px; }
+  .stage { display: grid; grid-template-columns: 90px 1fr 70px; align-items: center; gap: 10px; }
+  .stage span { color: var(--ink-2); font-weight: 600; }
+  .track { height: 8px; background: #1a1f26; border-radius: 99px; overflow: hidden; }
+  .track b { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8fbf2a, var(--acc)); }
+  .stage em { font-style: normal; font-family: "JetBrains Mono", monospace; text-align: right; color: var(--ink); }
+  .parts { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+  .parts div { border-radius: 6px; padding: 6px 0; text-align: center; font-family: "JetBrains Mono", monospace; font-size: 10.5px; font-weight: 600; }
+  .n1 { background: rgba(198,242,78,.14); color: var(--acc); }
+  .n2 { background: rgba(106,183,255,.14); color: var(--info); }
+  .n3 { background: rgba(255,181,71,.14); color: var(--warn); }
+  .nodes { display: flex; gap: 12px; color: var(--ink-3); font-size: 11.5px; }
+  .nodes i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+
+  .fails { padding: 6px 0 8px; }
+  .fail { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; padding: 9px 16px; align-items: center; }
+  .fail .u { font-family: "JetBrains Mono", monospace; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fail .n { font-family: "JetBrains Mono", monospace; color: var(--ink-2); }
+  .spark { width: 70px; height: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b><svg width="11" height="11" viewBox="0 0 24 24" fill="#0b0d10"><path d="M7 4v16l13-8z"/></svg></b>WebRerun</div>
+  <nav class="tabs">
+    <a href="#">Overview</a><a class="on" href="#">Live</a><a href="#">Sessions</a><a href="#">Errors</a><a href="#">Network</a><a href="#">Users</a><a href="#">Admin</a>
+  </nav>
+  <div class="hdr-right">
+    <span class="pill">Acme Store <span class="mono" style="color:var(--ink-3)">· prod</span></span>
+    <span class="pill"><span class="dot blink"></span>Streaming</span>
+    <div class="av">SR</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="title">
+    <div>
+      <h1>Live operations</h1>
+      <p>Every active session, every error, as it happens. Updated every second.</p>
+    </div>
+    <div class="right">
+      <button class="btn">Errors only</button>
+      <button class="btn">Pause stream</button>
+      <button class="btn acc">Watch busiest session</button>
+    </div>
+  </div>
+
+  <section class="stats">
+    <div class="stat"><label>Live sessions</label><div class="v up">312</div><div class="d">peak today 1,084</div></div>
+    <div class="stat"><label>Batches / sec</label><div class="v">31.2</div><div class="d">p99 ingest 0.5 ms</div></div>
+    <div class="stat"><label>Errors / min</label><div class="v down">14</div><div class="d"><span class="down">▲ 6</span> vs 1h avg</div></div>
+    <div class="stat"><label>Failed calls / min</label><div class="v" style="color:var(--warn)">9</div><div class="d">mostly POST /api/payments</div></div>
+    <div class="stat"><label>Queue lag</label><div class="v">0.3s</div><div class="d">16 partitions · 0 stalled</div></div>
+    <div class="stat"><label>Uploads pending</label><div class="v">27</div><div class="d">next sweep in 12s</div></div>
+  </section>
+
+  <section class="grid">
+    <div class="panel">
+      <div class="ph"><h3>Active right now</h3><span class="s">sorted by activity</span>
+        <div class="r"><span class="tag t-gray">All devices</span><span class="tag t-gray">All pages</span><span class="tag t-bad">2 with errors</span></div>
+      </div>
+      <div class="live" id="live"></div>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><h3>Event stream</h3><span class="s">console · network</span><div class="r"><span class="dot blink"></span></div></div>
+      <div class="stream" id="stream"></div>
+    </div>
+  </section>
+
+  <section class="lower">
+    <div class="panel">
+      <div class="ph"><h3>When errors happen</h3><span class="s">sessions with errors, last 7 days, by hour (UTC)</span></div>
+      <div class="heat">
+        <div class="heat-grid" id="heat"></div>
+        <div class="hours"><span></span><span>00</span><span></span><span></span><span>03</span><span></span><span></span><span>06</span><span></span><span></span><span>09</span><span></span><span></span><span>12</span><span></span><span></span><span>15</span><span></span><span></span><span>18</span><span></span><span></span><span>21</span><span></span><span></span></div>
+        <div class="scale">Less <i style="background:#1a1f26"></i><i style="background:rgba(255,92,108,.25)"></i><i style="background:rgba(255,92,108,.5)"></i><i style="background:rgba(255,92,108,.75)"></i><i style="background:#ff5c6c"></i> More</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><h3>Recording pipeline</h3><span class="s">health</span><div class="r"><span class="tag t-ok">ALL OK</span></div></div>
+      <div class="pipe">
+        <div class="stage"><span>Ingest</span><div class="track"><b style="width:34%"></b></div><em>31/s</em></div>
+        <div class="stage"><span>Queue</span><div class="track"><b style="width:8%"></b></div><em>0.3s</em></div>
+        <div class="stage"><span>Spool disk</span><div class="track"><b style="width:22%"></b></div><em>1.9 GB</em></div>
+        <div class="stage"><span>Index write</span><div class="track"><b style="width:12%"></b></div><em>0 retry</em></div>
+        <div>
+          <div style="color:var(--ink-3);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Partition owners</div>
+          <div class="parts" id="parts"></div>
+          <div class="nodes" style="margin-top:9px"><span><i style="background:var(--acc)"></i>writer-a</span><span><i style="background:var(--info)"></i>writer-b</span><span><i style="background:var(--warn)"></i>writer-c</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><h3>Failing endpoints</h3><span class="s">last 15 min</span></div>
+      <div class="fails">
+        <div class="fail"><span class="tag t-bad">502</span><span class="u">POST /api/payments/intent</span><span class="n">41</span></div>
+        <div class="fail"><span class="tag t-warn">404</span><span class="u">GET /api/stock?sku=…</span><span class="n">18</span></div>
+        <div class="fail"><span class="tag t-bad">0</span><span class="u">GET cdn.acme.com/chunk-734.js</span><span class="n">12</span></div>
+        <div class="fail"><span class="tag t-warn">429</span><span class="u">POST /api/search</span><span class="n">7</span></div>
+        <div class="fail"><span class="tag t-bad">500</span><span class="u">PUT /api/cart/items</span><span class="n">4</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Live session cards
+  const sessions = [
+    ["Maya Chen", "/checkout/pay", "Chrome · macOS", "06:41", true],
+    ["Omar Haddad", "/product/aurora-lamp", "Safari · iOS", "12:05", false],
+    ["Anonymous 7f3a", "/search?q=desk", "Chrome · Android", "02:10", true],
+    ["Lena Fischer", "/account/orders", "Firefox · Win", "08:52", false],
+    ["Ravi Patel", "/cart", "Edge · Win", "04:03", false],
+    ["Sofia Rossi", "/", "Safari · macOS", "01:47", false],
+  ];
+  const live = document.getElementById("live");
+  sessions.forEach(([n, u, d, t, err], i) => {
+    const el = document.createElement("div");
+    el.className = "lc" + (err ? " err" : "");
+    const blocks = [[8, 22, 60, 8], [8, 36, 38, 40], [52, 36, 40, 18], [52, 60, 40, 16], [8, 82, 84, 10]]
+      .map(([x, y, w, h]) => `<i style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></i>`).join("");
+    const bars = Array.from({ length: 28 }, (_, k) => {
+      const h = 15 + Math.abs(Math.sin(k * 0.7 + i)) * 85;
+      const cls = err && k === 22 ? "e" : k > 23 ? "hot" : "";
+      return `<span class="${cls}" style="height:${h}%"></span>`;
+    }).join("");
+    el.innerHTML = `
+      <div class="thumb"><div class="bar"></div>${blocks}
+        <div class="cursor" style="left:${30 + i * 7}%;top:${30 + (i % 3) * 12}%;animation-delay:${i * .7}s"></div>
+        ${i % 2 === 0 ? `<div class="ripple" style="left:${55 - i * 3}%;top:${48 + i * 2}%;animation-delay:${i * .4}s"></div>` : ""}
+      </div>
+      <div class="meta">
+        <div class="who"><span class="dot blink"></span><b>${n}</b><span class="r">${t}</span></div>
+        <div class="url">${u}</div>
+        <div class="act">${bars}</div>
+        <div style="display:flex;gap:6px;align-items:center"><span class="tag t-gray">${d}</span>${err ? '<span class="tag t-bad">error</span>' : ""}</div>
+      </div>`;
+    live.appendChild(el);
+  });
+
+  // Event stream
+  const events = [
+    ["14:32:18", "t-bad", "ERROR", "TypeError: Cannot read properties of undefined (reading 'price')", "Maya Chen · /checkout/pay · CartSummary.tsx:88"],
+    ["14:32:16", "t-warn", "502", "POST /api/payments/intent · 3,214 ms", "Maya Chen · /checkout/pay"],
+    ["14:32:11", "t-info", "PAGE", "/checkout/pay", "Maya Chen"],
+    ["14:32:09", "t-bad", "ERROR", "ChunkLoadError: Loading chunk 734 failed", "Anonymous 7f3a · /search"],
+    ["14:32:04", "t-gray", "WARN", "[Deprecation] SharedArrayBuffer will require cross-origin isolation", "Lena Fischer · /account/orders"],
+    ["14:31:58", "t-ok", "200", "GET /api/products?page=2 · 84 ms", "Omar Haddad · /product/aurora-lamp"],
+    ["14:31:51", "t-warn", "404", "GET /api/stock?sku=AL-204 · 41 ms", "Omar Haddad · /product/aurora-lamp"],
+    ["14:31:47", "t-info", "PAGE", "/cart", "Ravi Patel"],
+    ["14:31:40", "t-bad", "ERROR", "Unhandled rejection: AbortError: The user aborted a request.", "Anonymous 7f3a · /search"],
+    ["14:31:33", "t-ok", "201", "POST /api/cart/items · 112 ms", "Ravi Patel · /cart"],
+    ["14:31:29", "t-info", "USER", "identify → sofia@adatum.it", "Sofia Rossi · /"],
+    ["14:31:22", "t-ok", "200", "GET /api/recommendations · 63 ms", "Sofia Rossi · /"],
+  ];
+  const stream = document.getElementById("stream");
+  events.forEach(([t, cls, label, m, s], i) => {
+    const el = document.createElement("div");
+    el.className = "ev";
+    el.style.animationDelay = i * 0.05 + "s";
+    el.innerHTML = `<time>${t}</time><span class="tag ${cls}">${label}</span><div class="m">${m}<small>${s}</small></div>`;
+    stream.appendChild(el);
+  });
+
+  // Heatmap
+  const heat = document.getElementById("heat");
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d, r) => {
+    heat.insertAdjacentHTML("beforeend", `<span class="lbl">${d}</span>`);
+    for (let h = 0; h < 24; h++) {
+      let v = Math.max(0, Math.sin((h - 6) / 24 * Math.PI * 2) * 0.5 + 0.35 + (r < 5 ? 0.1 : -0.15) + ((h * 7 + r * 13) % 5) / 20);
+      if (r === 0 && (h === 14 || h === 15)) v = 1.2; // deploy spike
+      const a = Math.min(1, v);
+      heat.insertAdjacentHTML("beforeend", `<span class="c" title="${d} ${h}:00" style="background:${a < .2 ? "#1a1f26" : `rgba(255,92,108,${a.toFixed(2)})`}"></span>`);
+    }
+  });
+
+  // Partitions
+  const owners = ["n1","n1","n1","n1","n1","n1","n2","n2","n2","n2","n2","n3","n3","n3","n3","n3"];
+  document.getElementById("parts").innerHTML = owners.map((o, i) => `<div class="${o}">p${i}</div>`).join("");
+</script>
+</body>
+</html>

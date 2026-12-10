@@ -16,6 +16,11 @@ services:
       WR_BLOB_URL: ${WR_BLOB_URL:-file:///var/lib/webrerun/blobs}
       WR_TRUST_PROXY: ${WR_TRUST_PROXY:-false}
       WR_INGEST_RATE: ${WR_INGEST_RATE:-20}
+      WR_UI_ORIGIN: ${WR_UI_ORIGIN:-http://localhost:3000}
+      WR_ALERT_WEBHOOKS: ${WR_ALERT_WEBHOOKS:-}
+      WR_ALERT_EMAILS: ${WR_ALERT_EMAILS:-}
+      WR_ALERT_SMTP_URL: ${WR_ALERT_SMTP_URL:-}
+      WR_ALERT_EMAIL_FROM: ${WR_ALERT_EMAIL_FROM:-}
     volumes:
       - recordings:/var/lib/webrerun/blobs
       - spool:/var/lib/webrerun/spool

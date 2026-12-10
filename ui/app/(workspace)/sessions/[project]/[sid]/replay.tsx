@@ -1,16 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type Player from "rrweb-player";
-import { AlertCircle, ChevronDown, ChevronRight, Film, Globe, Terminal } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CloudOff, Gauge, Link2, Lock, MousePointer2Off, MousePointerClick, Pointer, Tag } from "lucide-react";
 import "rrweb-player/dist/style.css";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { clock, formatBytes } from "@/lib/format";
-import type { Log, NetworkRequest, PageView } from "@/lib/models";
+import type { Log, NetworkRequest, PageView, Signal } from "@/lib/models";
+import { cn } from "@/lib/utils";
+import { isWebVital, pageVisits, PageWebVitals, vitalValue } from "./replay-vitals";
+import { ReplayTimeline, type Marker } from "./replay-timeline";
+import { ReplayNotes, type ReplayNote } from "./replay-notes";
+import { PlayerControls } from "./player-controls";
 
 type Events = ConstructorParameters<typeof Player>[0]["props"]["events"];
+
+// Tallest the recorded page may be drawn; tall (mobile) recordings get a narrower frame instead.
+const MAX_HEIGHT = 650;
 
 function replayEvents(value: unknown): Events {
   if (!Array.isArray(value)) return [];
@@ -29,7 +38,48 @@ function failed(request: NetworkRequest) {
   return request.status === 0 || request.status >= 400;
 }
 
-export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, network, pages }: {
+function replayOffset(ts: number, start: number, length: number) {
+  return Math.max(0, Math.min(length, ts - start));
+}
+
+function updateReplayTime(time: number) {
+  const link = new URL(window.location.href);
+  link.searchParams.set("t", String(Math.round(time)));
+  window.history.replaceState(window.history.state, "", link);
+}
+
+/** Index of the last entry at or before the playhead. */
+function current(entries: { ts: number }[], now: number) {
+  let found = -1;
+  entries.forEach((entry, index) => { if (entry.ts <= now) found = index; });
+  return found;
+}
+
+function address(url: string) {
+  try {
+    const parsed = new URL(url);
+    return { secure: parsed.protocol === "https:", host: parsed.host, path: parsed.pathname + parsed.search + parsed.hash };
+  } catch {
+    return { secure: false, host: "", path: url };
+  }
+}
+
+const signalDetails = {
+  rage_click: { label: "Rage click", Icon: MousePointerClick, color: "var(--destructive)", badge: "bg-destructive/10 text-destructive dark:bg-destructive/20" },
+  dead_click: { label: "Dead click", Icon: MousePointer2Off, color: "var(--warning)", badge: "bg-warning/12 text-warning" },
+  custom_event: { label: "Custom event", Icon: Tag, color: "var(--primary)", badge: "bg-primary/12 text-primary" },
+};
+
+const levelBadge: Record<string, string> = {
+  error: "bg-destructive/10 text-destructive dark:bg-destructive/20",
+  warn: "bg-warning/12 text-warning",
+  warning: "bg-warning/12 text-warning",
+  info: "bg-primary/12 text-primary",
+};
+
+const count = "h-[18px] min-w-[18px] rounded-full bg-foreground/8 px-[5px] font-mono text-[11px] font-medium text-muted-foreground in-data-[state=active]:bg-primary/12 in-data-[state=active]:text-primary";
+
+export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, network, pages, signals = [], notes, heading, actions }: {
   url: string;
   startedAt: number;
   duration: number;
@@ -37,13 +87,26 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
   logs: Log[];
   network: NetworkRequest[];
   pages: PageView[];
+  signals?: Signal[];
+  notes?: { project: string; sid: string; entries: ReplayNote[]; canWrite: boolean };
+  heading?: ReactNode;
+  actions?: ReactNode;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const player = useRef<Player | null>(null);
+  const pendingSeek = useRef<number | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "empty" | "error">("loading");
   const [timeline, setTimeline] = useState({ start: startedAt, length: Math.max(1, duration) });
+  const [ratio, setRatio] = useState<number | null>(null);
+  const [scale, setScale] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [tab, setTab] = useState("console");
+  const [time, setTime] = useState(initialTime);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [skipInactive, setSkipInactive] = useState(true);
+  const [toast, setToast] = useState("");
 
   useEffect(() => {
     const root = target.current;
@@ -67,22 +130,42 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
         }
 
         const dimensions = events.find((event) => event.type === 4)?.data;
-        const ratio = dimensions ? Math.min(2, Math.max(.4, dimensions.height / dimensions.width)) : .5625;
+        const measured = dimensions ? dimensions.height / dimensions.width : NaN;
+        const ratio = Number.isFinite(measured) ? Math.min(2, Math.max(.4, measured)) : .625;
+        const recordedWidth = dimensions?.width || 0;
+        setRatio(ratio);
         const bounds = () => {
-          const width = Math.max(1, Math.floor(element.clientWidth));
-          return { width, height: Math.min(650, Math.max(160, Math.round(width * (Number.isFinite(ratio) ? ratio : .5625)))) };
+          const width = Math.max(1, Math.floor(Math.min(element.clientWidth || MAX_HEIGHT / ratio, MAX_HEIGHT / ratio)));
+          if (recordedWidth > 0) setScale(width / recordedWidth);
+          return { width, height: Math.max(160, Math.round(width * ratio)) };
         };
         instance = new RRwebPlayer({
           target: element,
           props: {
             ...bounds(), events, autoPlay: false, skipInactive: true, speedOption: [1, 2, 4, 8],
-            showWarning: false, UNSAFE_replayCanvas: false,
+            showWarning: false, showController: false, UNSAFE_replayCanvas: false,
           },
         });
         player.current = instance;
+        instance.addEventListener?.("ui-update-current-time", (detail) => {
+          const payload = (detail as { payload?: unknown })?.payload;
+          if (typeof payload === "number") setTime(payload);
+        });
+        instance.addEventListener?.("ui-update-player-state", (detail) => {
+          setPlaying((detail as { payload?: unknown })?.payload === "playing");
+        });
         const meta = instance.getMetaData();
         setTimeline({ start: meta.startTime, length: Math.max(1, meta.totalTime) });
-        instance.goto(Math.min(initialTime, meta.totalTime), false);
+        if (pendingSeek.current === null) {
+          instance.goto(Math.min(initialTime, meta.totalTime), false);
+          setTime(Math.min(initialTime, meta.totalTime));
+        } else {
+          const time = replayOffset(pendingSeek.current, meta.startTime, meta.totalTime);
+          pendingSeek.current = null;
+          instance.goto(time, false);
+          setTime(time);
+          updateReplayTime(time);
+        }
         setStatus("ready");
         resize = new ResizeObserver(() => {
           instance?.$set(bounds());
@@ -106,107 +189,237 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
     };
   }, [url, initialTime]);
 
+  useEffect(() => {
+    if (!toast) return;
+    // A link we could not copy stays up longer so it can be copied by hand.
+    const timer = setTimeout(() => setToast(""), toast === "Replay link copied" ? 1600 : 10_000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   function seek(ts: number) {
-    const time = Math.max(0, Math.min(timeline.length, ts - timeline.start));
-    player.current?.goto(time, false);
+    const time = replayOffset(ts, timeline.start, timeline.length);
+    if (player.current) player.current.goto(time, playing);
+    else if (status === "loading") pendingSeek.current = ts;
+    setTime(time);
     setSelected(ts);
-    const link = new URL(window.location.href);
-    link.searchParams.set("t", String(Math.round(time)));
-    window.history.replaceState(window.history.state, "", link);
+    updateReplayTime(time);
   }
 
-  const markers = [
-    ...logs.filter((entry) => entry.level === "error").map((entry) => ({ ts: entry.ts, label: "Console error" })),
-    ...network.filter(failed).map((entry) => ({ ts: entry.ts, label: "Failed request" })),
-  ].sort((a, b) => a.ts - b.ts);
+  async function share(offset: number) {
+    const link = new URL(window.location.href);
+    link.searchParams.set("t", String(Math.round(offset)));
+    try {
+      await navigator.clipboard.writeText(link.toString());
+      setToast("Replay link copied");
+    } catch {
+      setToast(link.toString());
+    }
+  }
+
+  const now = timeline.start + time;
+  const interactions = signals.filter((signal) => !isWebVital(signal)).sort((a, b) => a.ts - b.ts);
+  const measurements = signals.filter(isWebVital).sort((a, b) => a.ts - b.ts);
+  const visits = pageVisits(pages, measurements);
+  const errors = logs.filter((entry) => entry.level === "error").length;
+  const failures = network.filter(failed).length;
+  const clicks = interactions.filter(({ kind }) => kind !== "custom_event").length;
+  const lanes: { label: string; color: string; markers: Marker[] }[] = [
+    { label: "Errors", color: "var(--destructive)", markers: [
+      ...logs.filter((entry) => entry.level === "error").map(({ ts }) =>
+        ({ ts, label: "Console error", Icon: CircleAlert, color: "var(--destructive)", tab: "console" })),
+      ...network.filter(failed).map(({ ts, method, url }) =>
+        ({ ts, label: "Failed request · " + method + " " + url.split("?")[0], Icon: CloudOff, color: "var(--destructive)", tab: "network" })),
+    ].sort((a, b) => a.ts - b.ts) },
+    { label: "Signals", color: "var(--warning)", markers: interactions.map(({ ts, kind, name }) => {
+      const { label, Icon, color } = signalDetails[kind];
+      return { ts, label: name ? label + " · " + name : label, Icon, color, tab: "signals" };
+    }) },
+    { label: "Web Vitals", color: "var(--chart-2)", markers: measurements.map((measurement) => ({
+      ts: measurement.ts, label: measurement.kind.toUpperCase() + " · " + vitalValue(measurement),
+      Icon: Gauge, color: "var(--chart-2)", tab: "pages",
+    })) },
+  ];
+  const visitPages = visits.map((visit) => visit.page);
+  const currentVisit = current(visitPages, now);
+  const shown = visitPages[Math.max(0, currentVisit)];
+  const location = shown ? address(shown.url) : null;
+  const ready = status === "ready";
+  const currentLog = current(logs, now);
+  const currentRequest = current(network, now);
+  const currentSignal = current(interactions, now);
+  const summary = {
+    console: <><b className="font-semibold text-foreground">{logs.length}</b> messages · <b className="font-semibold text-destructive">{errors}</b> errors</>,
+    network: <><b className="font-semibold text-foreground">{network.length}</b> requests · <b className="font-semibold text-destructive">{failures}</b> failed</>,
+    pages: <><b className="font-semibold text-foreground">{visits.length}</b> page views · Web Vitals per page</>,
+    signals: <><b className="font-semibold text-foreground">{clicks}</b> click signals · <b className="font-semibold text-foreground">{interactions.length - clicks}</b> custom events</>,
+  }[tab];
 
   return (
-    <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(330px,1fr)]">
-      <section aria-label="Session playback" className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs">
-        <div className="flex min-h-12 items-center gap-2 border-b px-4 text-sm font-semibold"><Film className="size-4 text-primary" aria-hidden /> Playback</div>
-        {markers.length > 0 && (
-          <div className="border-b px-4 py-2.5">
-            <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>Event markers</span><span className="font-mono">{clock(timeline.length)}</span></div>
-            <div className="relative mx-1.5 h-5 rounded-sm bg-muted" aria-label="Timeline markers">
-              {markers.map((marker, index) => (
-                <button
-                  key={index}
-                  type="button"
-                  className="absolute top-1/2 grid size-4 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-sm hover:bg-destructive/15 focus-visible:ring-2 focus-visible:ring-ring"
-                  style={{ left: Math.min(100, Math.max(0, (marker.ts - timeline.start) / timeline.length * 100)) + "%" }}
-                  onClick={() => seek(marker.ts)}
-                  title={marker.label + " at " + clock(marker.ts - timeline.start)}
-                  aria-label={marker.label + " at " + clock(marker.ts - timeline.start)}
-                ><AlertCircle className="size-3 text-destructive" aria-hidden /></button>
-              ))}
+    <>
+      <header className="mt-0.5 mb-[18px] flex flex-wrap items-center gap-3.5">
+        {heading}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={() => void share(Math.min(time, timeline.length))}>
+            <Link2 data-icon="inline-start" />Copy link at <span className="font-mono">{clock(time)}</span>
+          </Button>
+          {actions}
+        </div>
+      </header>
+
+      <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_384px]">
+        <section aria-label="Session playback" className="flex min-w-0 flex-col rounded-2xl bg-surface shadow-(--hairline)">
+          <div className="replay-stage mx-3 mt-3 px-6 pt-[18px] pb-5">
+            <div className="replay-frame mx-auto" style={ratio ? { maxWidth: Math.round(MAX_HEIGHT / ratio) } : undefined}>
+              <div className="flex h-9 items-center gap-3 border-b border-foreground/8 px-3">
+                <span className="flex w-[62px] shrink-0 gap-1.5" aria-hidden>
+                  <i className="size-2.5 rounded-full bg-foreground/15" /><i className="size-2.5 rounded-full bg-foreground/15" /><i className="size-2.5 rounded-full bg-foreground/15" />
+                </span>
+                <div className="replay-address mx-auto flex h-6 max-w-[400px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground">
+                  {location?.secure && <Lock className="size-[13px] shrink-0" aria-hidden />}
+                  <span className="truncate font-mono">{location ? <>{location.host}<b className="font-medium text-foreground">{location.path}</b></> : "—"}</span>
+                </div>
+                <span className="w-[62px] shrink-0 text-right font-mono text-[11px] text-muted-foreground" title="Drawn at this share of the recorded size">
+                  {ready && scale > 0 && Math.round(scale * 100) + "%"}
+                </span>
+              </div>
+              <div ref={target} data-replay-player className="replay-player bg-white" hidden={!ready} />
+              {!ready && (
+                <div className="grid aspect-[16/10] place-items-center bg-surface-box p-4 text-center text-sm text-muted-foreground" role="status">
+                  {status === "loading" && "Loading recording…"}
+                  {status === "empty" && "No screen events are available for this session yet."}
+                  {status === "error" && "The recording could not be loaded. Refresh the page to retry."}
+                </div>
+              )}
             </div>
           </div>
-        )}
-        <div ref={target} data-replay-player className="replay-player min-w-0 overflow-hidden" />
-        {status !== "ready" && (
-          <div className="grid min-h-44 place-items-center p-4 text-center text-sm text-muted-foreground" role="status">
-            {status === "loading" && "Loading recording…"}
-            {status === "empty" && "No screen events are available for this session yet."}
-            {status === "error" && "The recording could not be loaded. Refresh the page to retry."}
-          </div>
-        )}
-      </section>
+          <ReplayTimeline lanes={lanes} timeline={timeline} time={time} selected={selected} disabled={!ready}
+            onSeek={({ ts, tab }) => { setTab(tab); seek(ts); }}
+            onScrub={(offset) => seek(timeline.start + offset)} />
+          <PlayerControls time={time} length={timeline.length} playing={playing} speed={speed} skipInactive={skipInactive} disabled={!ready}
+            onToggle={() => player.current?.toggle()}
+            onSeek={(offset) => seek(timeline.start + offset)}
+            onSpeed={(value) => { player.current?.setSpeed(value); setSpeed(value); }}
+            onSkipInactive={() => { player.current?.toggleSkipInactive(); setSkipInactive(!skipInactive); }}
+            onFullscreen={() => player.current?.toggleFullscreen()} />
+        </section>
 
-      <section aria-label="Session activity" className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs">
-        <Tabs defaultValue="console" className="gap-0">
-          <div className="border-b p-3">
-            <TabsList className="h-auto w-full justify-start">
-              <TabsTrigger value="console"><Terminal aria-hidden /> Console</TabsTrigger>
-              <TabsTrigger value="network"><Globe aria-hidden /> Network</TabsTrigger>
-              <TabsTrigger value="pages">Pages</TabsTrigger>
-            </TabsList>
-          </div>
-          <TabsContent value="console" className="max-h-[550px] overflow-auto">
-            {logs.length ? logs.map((entry, index) => (
-              <button key={index} type="button" onClick={() => seek(entry.ts)} aria-pressed={selected === entry.ts} className="activity-row">
-                <span className="flex items-center gap-2">
-                  <time className="activity-time">{clock(entry.ts - startedAt)}</time>
-                  <Badge variant={entry.level === "error" ? "destructive" : "outline"} className="uppercase">{entry.level}</Badge>
-                </span>
-                <span className="wrap-anywhere whitespace-pre-wrap font-mono text-xs">{entry.message}</span>
-              </button>
-            )) : <p className="activity-empty">No console messages were recorded.</p>}
-          </TabsContent>
-          <TabsContent value="network" className="max-h-[550px] overflow-auto">
-            {network.length ? network.map((entry, index) => (
-              <div key={index}>
-                <button type="button" className="activity-row" aria-expanded={expanded === index} aria-pressed={selected === entry.ts}
-                  onClick={() => { seek(entry.ts); setExpanded(expanded === index ? null : index); }}>
-                  <span className="flex items-center gap-2">
-                    <time className="activity-time">{clock(entry.ts - startedAt)}</time>
-                    <Badge variant={failed(entry) ? "destructive" : "outline"}>{entry.status || "Failed"}</Badge>
-                    <span className="font-mono text-xs">{entry.method}</span>
-                    <span className="ml-auto text-xs text-muted-foreground">{entry.duration} ms</span>
-                    {expanded === index ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
-                  </span>
-                  <span className="wrap-anywhere font-mono text-xs">{entry.url}</span>
-                </button>
-                {expanded === index && (
-                  <div className="grid gap-2 border-b bg-muted px-4 py-3 text-xs">
-                    <span className="text-muted-foreground">{formatBytes(entry.size)}{entry.error && " · " + entry.error}</span>
-                    {entry.request_body && <><strong>Request body</strong><pre className="wrap-anywhere whitespace-pre-wrap">{entry.request_body}</pre></>}
-                    {entry.response_body && <><strong>Response body</strong><pre className="wrap-anywhere whitespace-pre-wrap">{entry.response_body}</pre></>}
-                    {!entry.request_body && !entry.response_body && <span>No bodies captured.</span>}
+        <section aria-label="Session activity" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl bg-surface shadow-(--hairline) max-xl:h-[34rem] xl:[contain:size]">
+          <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
+            <div className="border-b border-foreground/8 p-3">
+              <TabsList className="w-full">
+                <TabsTrigger value="console" className="px-1.5 text-[13.5px]">Console<span className={count} aria-hidden>{logs.length}</span></TabsTrigger>
+                <TabsTrigger value="network" className="px-1.5 text-[13.5px]">Network<span className={count} aria-hidden>{network.length}</span></TabsTrigger>
+                <TabsTrigger value="pages" className="px-1.5 text-[13.5px]">Pages<span className={count} aria-hidden>{visits.length}</span></TabsTrigger>
+                <TabsTrigger value="signals" className="px-1.5 text-[13.5px]">Signals<span className={count} aria-hidden>{interactions.length}</span></TabsTrigger>
+              </TabsList>
+            </div>
+            <p className="border-b border-foreground/6 px-4 py-2.5 text-[12.5px] text-muted-foreground">{summary}</p>
+            <TabsContent value="console" className="min-h-0 overflow-auto pt-1 pb-2">
+              {logs.length ? logs.map((entry, index) => {
+                const error = entry.level === "error";
+                return (
+                  <button key={index} type="button" onClick={() => seek(entry.ts)} aria-pressed={selected === entry.ts} className="activity-row"
+                    data-kind="log" data-current={index === currentLog || undefined} data-error={error || undefined}>
+                    <time className="activity-time">{clock(entry.ts - timeline.start)}</time>
+                    <Badge variant="secondary" className={cn("h-[18px] px-1.5 font-mono text-[10.5px] tracking-[.03em] uppercase", levelBadge[entry.level] ?? "bg-surface-high text-muted-foreground")}>{entry.level}</Badge>
+                    <span className={cn("font-mono text-[12.5px] leading-normal wrap-anywhere whitespace-pre-wrap text-foreground/88", error && "text-destructive")}>
+                      {entry.mapped_message || entry.message}
+                    </span>
+                  </button>
+                );
+              }) : <p className="activity-empty">No console messages were recorded.</p>}
+            </TabsContent>
+            <TabsContent value="network" className="min-h-0 overflow-auto pt-1 pb-2">
+              {network.length ? network.map((entry, index) => {
+                const bad = failed(entry);
+                return (
+                  <div key={index}>
+                    <button type="button" className="activity-row" aria-expanded={expanded === index} aria-pressed={selected === entry.ts}
+                      data-current={index === currentRequest || undefined} data-error={bad || undefined}
+                      onClick={() => { seek(entry.ts); setExpanded(expanded === index ? null : index); }}>
+                      <time className="activity-time">{clock(entry.ts - timeline.start)}</time>
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-2">
+                          <Badge variant={bad ? "destructive" : "secondary"} className={cn(!bad && "bg-surface-high")}>{entry.status || "Failed"}</Badge>
+                          <span className="font-mono text-[11.5px] font-semibold text-foreground/80">{entry.method}</span>
+                          <span className={cn("ml-auto font-mono text-xs text-muted-foreground", entry.duration > 1000 && "text-warning")}>{entry.duration.toLocaleString("en")} ms</span>
+                          {expanded === index ? <ChevronDown className="size-[18px] text-muted-foreground" aria-hidden /> : <ChevronRight className="size-[18px] text-muted-foreground" aria-hidden />}
+                        </span>
+                        <span className="mt-[3px] block font-mono text-xs leading-[1.45] wrap-anywhere text-foreground/82">{entry.url}</span>
+                      </span>
+                    </button>
+                    {expanded === index && (
+                      <div className="mr-4 mb-2 ml-[58px] grid gap-1.5 rounded-xl bg-surface-box px-3 py-2.5 text-xs">
+                        <span className="font-mono text-muted-foreground">{formatBytes(entry.size)}{entry.error && " · " + entry.error}</span>
+                        {entry.request_body && <><strong className="font-semibold">Request body</strong><pre className="font-mono text-[11.5px] leading-[1.55] wrap-anywhere whitespace-pre-wrap text-foreground/85">{entry.request_body}</pre></>}
+                        {entry.response_body && <><strong className="font-semibold">Response body</strong><pre className="font-mono text-[11.5px] leading-[1.55] wrap-anywhere whitespace-pre-wrap text-foreground/85">{entry.response_body}</pre></>}
+                        {!entry.request_body && !entry.response_body && <span className="text-muted-foreground">No bodies captured.</span>}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            )) : <p className="activity-empty">No requests were recorded.</p>}
-          </TabsContent>
-          <TabsContent value="pages" className="max-h-[550px] overflow-auto">
-            {pages.length ? pages.map((entry, index) => (
-              <button key={index} type="button" onClick={() => seek(entry.ts)} aria-pressed={selected === entry.ts} className="activity-row">
-                <span className="flex items-center gap-2"><time className="activity-time">{clock(entry.ts - startedAt)}</time><strong className="truncate text-sm">{entry.title || "Page view"}</strong></span>
-                <span className="wrap-anywhere font-mono text-xs">{entry.url}</span>
-              </button>
-            )) : <p className="activity-empty">No page views were recorded.</p>}
-          </TabsContent>
-        </Tabs>
-      </section>
-    </div>
+                );
+              }) : <p className="activity-empty">No requests were recorded.</p>}
+            </TabsContent>
+            <TabsContent value="pages" className="min-h-0 overflow-auto pt-1 pb-2">
+              {visits.length ? visits.map((visit, index) => (
+                <div key={index}>
+                  <button type="button" onClick={() => seek(visit.page.ts)} aria-pressed={selected === visit.page.ts} className="activity-row"
+                    data-current={index === currentVisit || undefined}>
+                    <time className="activity-time">{clock(visit.page.ts - timeline.start)}</time>
+                    <span className="min-w-0">
+                      <b className="block truncate text-[13.5px] font-semibold">{visit.page.title || "Page view"}</b>
+                      <span className="mt-[3px] block font-mono text-xs leading-[1.45] wrap-anywhere text-foreground/82">{visit.page.url}</span>
+                    </span>
+                  </button>
+                  <PageWebVitals visit={visit} selected={selected} seek={seek} />
+                </div>
+              )) : <p className="activity-empty">No page views were recorded.</p>}
+            </TabsContent>
+            <TabsContent value="signals" className="min-h-0 overflow-auto pt-1 pb-2">
+              {interactions.length ? interactions.map(({ ts, kind, name, properties, value, url }, index) => {
+                const { Icon, label, badge } = signalDetails[kind];
+                const fields = Object.entries(properties ?? {});
+                return (
+                  <button key={index} type="button" onClick={() => seek(ts)} aria-pressed={selected === ts} className="activity-row"
+                    data-current={index === currentSignal || undefined}>
+                    <time className="activity-time">{clock(ts - timeline.start)}</time>
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                        <Badge variant="secondary" className={badge}><Icon aria-hidden />{label}</Badge>
+                        {kind !== "custom_event" && value > 1 && <span className="text-muted-foreground">{value} clicks</span>}
+                      </span>
+                      {kind === "custom_event" && <strong className="mt-1 block font-mono text-[12.5px] font-semibold wrap-anywhere">{name}</strong>}
+                      {url && <span className="mt-[3px] block font-mono text-xs leading-[1.45] wrap-anywhere text-muted-foreground">{url}</span>}
+                      {fields.length > 0 && (
+                        <span className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-0.5 rounded-[10px] bg-surface-box px-2.5 py-[7px] font-mono text-[11.5px]">
+                          {fields.map(([key, value]) => (
+                            <Fragment key={key}>
+                              <span className="max-w-40 wrap-anywhere text-muted-foreground">{key}</span>
+                              <span className="wrap-anywhere whitespace-pre-wrap">{String(value)}</span>
+                            </Fragment>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              }) : <p className="activity-empty">No click signals or custom events were recorded.</p>}
+            </TabsContent>
+          </Tabs>
+          <p className="flex items-center gap-2 border-t border-foreground/8 px-4 py-2.5 text-[12.5px] text-muted-foreground">
+            <Pointer className="size-4" aria-hidden />Click a row or marker to jump the replay there
+          </p>
+        </section>
+      </div>
+
+      {notes && <ReplayNotes project={notes.project} sid={notes.sid} notes={notes.entries} canWrite={notes.canWrite}
+        time={Math.round(Math.max(0, Math.min(timeline.length, time)))}
+        seek={(offset) => seek(timeline.start + offset)} share={(offset) => void share(offset)} />}
+
+      <div role="status" className={cn("pointer-events-none fixed bottom-7 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-[oklch(0.205_0_0)] px-4 py-2.5 text-[13.5px] font-medium text-white transition-all duration-200 dark:bg-[oklch(0.3_0_0)]",
+        toast ? "pointer-events-auto translate-y-0 opacity-100" : "translate-y-5 opacity-0")}>
+        {toast && <><CircleCheck className="size-[18px] shrink-0 text-green-400" aria-hidden /><span className="wrap-anywhere">{toast}</span></>}
+      </div>
+    </>
   );
 }

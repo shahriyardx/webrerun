@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Mockup 3: Session Replay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=Fragment+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f3f1ec;          /* warm paper */
+    --panel: #fffdf9;
+    --line: #e5e1d8;
+    --line-2: #efece5;
+    --ink: #1b1a17;
+    --ink-2: #57534b;
+    --ink-3: #928c80;
+    --acc: #e2572b;         /* signal vermilion */
+    --acc-soft: #fbe7dd;
+    --ok: #2f8a57;
+    --ok-soft: #e2f1e7;
+    --warn: #b7791f;
+    --warn-soft: #f8edd6;
+    --info: #3a5ccc;
+    --info-soft: #e5eafb;
+    --r: 14px;
+    --shadow: 0 1px 2px rgba(27,26,23,.05), 0 8px 24px -12px rgba(27,26,23,.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Schibsted Grotesk", sans-serif; background: var(--bg); color: var(--ink); font-size: 13.5px; -webkit-font-smoothing: antialiased; }
+  .mono { font-family: "Fragment Mono", monospace; }
+  .app { display: grid; grid-template-columns: 64px 1fr; min-height: 100vh; }
+
+  .rail { border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 0; background: #f8f6f1; }
+  .rail .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--ink); display: grid; place-items: center; margin-bottom: 14px; }
+  .rail a { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: var(--ink-3); }
+  .rail a.on { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); border: 1px solid var(--line); }
+  .rail svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  .rail .bottom { margin-top: auto; }
+
+  main { padding: 18px 26px 32px; min-width: 0; }
+  .crumbs { color: var(--ink-3); font-weight: 500; display: flex; gap: 8px; align-items: center; }
+  .crumbs a { color: var(--ink-3); text-decoration: none; }
+  .crumbs b { color: var(--ink); font-weight: 600; }
+  .titlebar { display: flex; align-items: center; gap: 14px; margin: 12px 0 18px; }
+  .big-av { width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #e2572b, #f2a33a); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 16px; box-shadow: var(--shadow); }
+  .titlebar h1 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+  .titlebar p { color: var(--ink-2); margin-top: 3px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .titlebar p span { display: inline-flex; align-items: center; gap: 5px; }
+  .actions { margin-left: auto; display: flex; gap: 8px; }
+  .btn { border: 1px solid var(--line); background: var(--panel); font: inherit; font-weight: 600; padding: 8px 13px; border-radius: 10px; cursor: pointer; color: var(--ink); display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 1px 1px rgba(27,26,23,.04); }
+  .btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.ghost-danger { color: #b3361b; }
+  .chip { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; display: inline-flex; align-items: center; gap: 5px; }
+  .chip.ended { background: #ece8df; color: var(--ink-2); }
+  .chip.acc { background: var(--acc-soft); color: var(--acc); }
+
+  .layout { display: grid; grid-template-columns: 1fr 420px; gap: 16px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+
+  /* Player */
+  .stage { background: #e9e5dc; padding: 22px; background-image: radial-gradient(#d9d4c8 1px, transparent 1px); background-size: 16px 16px; }
+  .browser { background: #fff; border-radius: 10px; box-shadow: 0 20px 50px -20px rgba(27,26,23,.35), 0 0 0 1px rgba(27,26,23,.08); overflow: hidden; position: relative; }
+  .chrome { height: 34px; background: #f5f3ef; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+  .chrome .lights { display: flex; gap: 6px; }
+  .chrome .lights i { width: 10px; height: 10px; border-radius: 50%; background: #ddd7cc; }
+  .chrome .addr { flex: 1; max-width: 420px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 7px; height: 22px; font-family: "Fragment Mono", monospace; font-size: 11px; color: var(--ink-2); display: flex; align-items: center; padding: 0 10px; gap: 6px; }
+  .chrome .vp { font-family: "Fragment Mono", monospace; font-size: 11px; color: var(--ink-3); }
+  .site { height: 360px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; padding: 22px 26px; position: relative; font-family: system-ui, sans-serif; }
+  .site h2 { font-size: 17px; margin-bottom: 12px; color: #222; }
+  .field { height: 32px; border: 1px solid #ddd; border-radius: 7px; margin-bottom: 10px; display: flex; align-items: center; padding: 0 10px; color: #aaa; font-size: 12px; }
+  .field.masked { color: #555; letter-spacing: 2px; }
+  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .summary { background: #f8f8f8; border-radius: 10px; padding: 14px; }
+  .line { height: 9px; background: #e7e7e7; border-radius: 4px; margin: 9px 0; }
+  .total { display: flex; justify-content: space-between; font-weight: 700; color: #222; border-top: 1px solid #e3e3e3; padding-top: 10px; margin-top: 12px; font-size: 13px; }
+  .paybtn { margin-top: 14px; height: 36px; border-radius: 8px; background: #1f2937; color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 13px; position: relative; }
+  .errtoast { position: absolute; right: 26px; bottom: 22px; background: #fff1f0; border: 1px solid #f5c2bd; color: #a8261a; padding: 9px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; box-shadow: 0 6px 18px -8px rgba(168,38,26,.4); }
+  .cur { position: absolute; left: 77%; top: 70%; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 16px solid #111; transform: rotate(-25deg); filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+  .clk { position: absolute; left: calc(77% - 10px); top: calc(70% - 6px); width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--acc); animation: rip 1.6s infinite; }
+  @keyframes rip { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+  .rage { position: absolute; left: calc(77% + 16px); top: calc(70% - 26px); background: var(--acc); color: #fff; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; font-family: "Schibsted Grotesk", sans-serif; }
+
+  .controls { padding: 14px 18px 16px; border-top: 1px solid var(--line); }
+  .timeline { position: relative; height: 54px; margin-bottom: 12px; }
+  .density { position: absolute; left: 0; right: 0; bottom: 14px; height: 26px; display: flex; align-items: end; gap: 2px; }
+  .density span { flex: 1; background: #e4dfd4; border-radius: 2px 2px 0 0; }
+  .density span.played { background: #c9c2b3; }
+  .density span.idle { background: repeating-linear-gradient(45deg, #ece8df 0 3px, #f6f3ee 3px 6px); }
+  .rail-line { position: absolute; left: 0; right: 0; bottom: 8px; height: 4px; background: #ece8df; border-radius: 99px; }
+  .rail-line b { display: block; height: 100%; width: 63%; background: var(--ink); border-radius: 99px; }
+  .head { position: absolute; left: 63%; bottom: 2px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  .mk { position: absolute; top: 0; width: 2px; height: 46px; margin-left: -1px; }
+  .mk::before { content: ""; position: absolute; top: -2px; left: -4px; width: 10px; height: 10px; border-radius: 3px; transform: rotate(45deg); }
+  .mk.e { background: linear-gradient(var(--acc), transparent); } .mk.e::before { background: var(--acc); }
+  .mk.n { background: linear-gradient(var(--warn), transparent); } .mk.n::before { background: var(--warn); }
+  .mk.p { background: linear-gradient(var(--info), transparent); } .mk.p::before { background: var(--info); border-radius: 50%; transform: none; }
+  .bar2 { display: flex; align-items: center; gap: 10px; }
+  .pbtn { width: 38px; height: 38px; border-radius: 12px; background: var(--ink); display: grid; place-items: center; cursor: pointer; }
+  .ibtn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); display: grid; place-items: center; background: var(--panel); cursor: pointer; }
+  .time { font-family: "Fragment Mono", monospace; color: var(--ink-2); margin-left: 6px; }
+  .time b { color: var(--ink); font-weight: 400; }
+  .seg { display: flex; background: #efebe3; border-radius: 9px; padding: 3px; margin-left: auto; }
+  .seg button { border: 0; background: transparent; font: inherit; font-weight: 600; font-size: 12px; color: var(--ink-2); padding: 4px 9px; border-radius: 6px; cursor: pointer; }
+  .seg button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink-2); }
+  .sw { width: 30px; height: 18px; border-radius: 99px; background: var(--ok); position: relative; }
+  .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+  .legend { display: flex; gap: 14px; color: var(--ink-3); font-size: 12px; margin-left: 14px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+
+  /* Below player */
+  .below { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .pad { padding: 16px 18px; }
+  .k { color: var(--ink-3); font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; margin-bottom: 10px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; }
+  dt { color: var(--ink-3); }
+  dd { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .journey { list-style: none; display: grid; gap: 0; }
+  .journey li { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: start; padding-bottom: 12px; position: relative; }
+  .journey li::before { content: ""; position: absolute; left: 6px; top: 14px; bottom: 0; width: 2px; background: var(--line); }
+  .journey li:last-child::before { display: none; }
+  .journey .b { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--info); background: var(--panel); margin-top: 1px; }
+  .journey li.bad .b { border-color: var(--acc); }
+  .journey .u { font-family: "Fragment Mono", monospace; font-size: 12px; }
+  .journey .t { color: var(--ink-3); font-family: "Fragment Mono", monospace; font-size: 11.5px; }
+  .others a { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line-2); text-decoration: none; color: var(--ink); }
+  .others a:last-child { border-bottom: 0; }
+  .others small { color: var(--ink-3); display: block; }
+  .others .r { margin-left: auto; font-family: "Fragment Mono", monospace; color: var(--ink-2); font-size: 12px; }
+
+  /* Inspector */
+  .insp { position: sticky; top: 16px; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; }
+  .tabs button { border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink-3); padding: 13px 12px; cursor: pointer; border-bottom: 2px solid transparent; display: inline-flex; gap: 6px; align-items: center; }
+  .tabs button.on { color: var(--ink); border-color: var(--ink); }
+  .tabs .n { font-size: 11px; background: #efebe3; color: var(--ink-2); border-radius: 99px; padding: 0 6px; }
+  .tabs .n.e { background: var(--acc-soft); color: var(--acc); }
+  .tools { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .input { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--ink-3); background: #fbfaf7; }
+  .net { font-size: 12px; }
+  .nr { display: grid; grid-template-columns: 42px 1fr 46px 52px; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line-2); align-items: center; cursor: pointer; }
+  .nr:hover { background: #faf8f3; }
+  .nr.sel { background: #fdf3ee; box-shadow: inset 3px 0 0 var(--acc); }
+  .nr .m { font-family: "Fragment Mono", monospace; font-size: 11px; color: var(--ink-3); }
+  .nr .u { font-family: "Fragment Mono", monospace; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nr .s { font-family: "Fragment Mono", monospace; font-weight: 600; text-align: center; border-radius: 6px; padding: 1px 0; }
+  .s2 { color: var(--ok); background: var(--ok-soft); } .s4 { color: var(--warn); background: var(--warn-soft); } .s5 { color: var(--acc); background: var(--acc-soft); }
+  .nr .d { font-family: "Fragment Mono", monospace; color: var(--ink-2); text-align: right; font-size: 11.5px; }
+  .wf { grid-column: 2 / -1; height: 4px; background: #f1ede5; border-radius: 99px; position: relative; }
+  .wf b { position: absolute; top: 0; height: 100%; border-radius: 99px; background: #c9c2b3; }
+  .detail { padding: 12px; background: #fbfaf7; border-bottom: 1px solid var(--line); }
+  .detail .k { margin-bottom: 6px; }
+  pre { font-family: "Fragment Mono", monospace; font-size: 11.5px; background: #1b1a17; color: #efe9dd; border-radius: 10px; padding: 12px; line-height: 1.55; overflow: auto; }
+  pre .key { color: #f2a33a; } pre .str { color: #a6d189; } pre .num { color: #8caaee; }
+  .hint { display: flex; gap: 8px; align-items: center; padding: 10px 12px; color: var(--ink-3); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail">
+    <div class="logo"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M7 4v16l13-8z"/></svg></div>
+    <a href="#"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></a>
+    <a class="on" href="#"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg></a>
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0114 0M2 12a10 10 0 0120 0"/></svg></a>
+    <a href="#"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></a>
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0114 0"/></svg></a>
+    <a class="bottom" href="#"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></a>
+  </nav>
+
+  <main>
+    <div class="crumbs"><a href="#">Acme Store</a> / <a href="#">Sessions</a> / <b>Maya Chen · Dec 10, 14:25</b></div>
+
+    <div class="titlebar">
+      <div class="big-av">MC</div>
+      <div>
+        <h1>Maya Chen <span class="chip ended">Ended 4 min ago</span> <span class="chip acc">3 errors</span></h1>
+        <p>
+          <span>maya@northwind.io</span>
+          <span class="mono">id usr_48211</span>
+          <span>Chrome 131 · macOS · 1440×900</span>
+          <span>6m 41s · 9 pages</span>
+        </p>
+      </div>
+      <div class="actions">
+        <button class="btn">◀ Previous</button>
+        <button class="btn">Next ▶</button>
+        <button class="btn">Copy link at 4:12</button>
+        <button class="btn ghost-danger">Delete</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div>
+        <div class="card">
+          <div class="stage">
+            <div class="browser">
+              <div class="chrome">
+                <div class="lights"><i></i><i></i><i></i></div>
+                <div class="addr">🔒 app.acme.com/checkout/pay</div>
+                <span class="vp">1440×900 · 62%</span>
+              </div>
+              <div class="site">
+                <div>
+                  <h2>Payment details</h2>
+                  <div class="field">Name on card</div>
+                  <div class="field masked">•••• •••• •••• ••••</div>
+                  <div class="twocol"><div class="field masked">•• / ••</div><div class="field masked">•••</div></div>
+                  <div class="field">Billing address</div>
+                  <div class="twocol"><div class="field">City</div><div class="field">Postcode</div></div>
+                </div>
+                <div>
+                  <div class="summary">
+                    <h2 style="font-size:14px">Order summary</h2>
+                    <div class="line" style="width:80%"></div><div class="line" style="width:60%"></div><div class="line" style="width:70%"></div>
+                    <div class="total"><span>Total</span><span>— —</span></div>
+                    <div class="paybtn">Pay now</div>
+                  </div>
+                </div>
+                <div class="errtoast">Something went wrong. Please try again.</div>
+                <div class="clk"></div><div class="cur"></div><div class="rage">Rage click ×4</div>
+              </div>
+            </div>
+          </div>
+          <div class="controls">
+            <div class="timeline" id="tl">
+              <div class="density" id="density"></div>
+              <div class="rail-line"><b></b></div>
+              <div class="head"></div>
+            </div>
+            <div class="bar2">
+              <button class="ibtn" title="Back 10s"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1b1a17" stroke-width="2"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button>
+              <div class="pbtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></div>
+              <button class="ibtn" title="Forward 10s"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1b1a17" stroke-width="2"><path d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg></button>
+              <span class="time"><b>4:12</b> / 6:41</span>
+              <div class="legend"><span><i style="background:var(--acc)"></i>Error</span><span><i style="background:var(--warn)"></i>Failed request</span><span><i style="background:var(--info);border-radius:50%"></i>Page</span></div>
+              <div class="seg"><button>0.5×</button><button class="on">1×</button><button>2×</button><button>4×</button></div>
+              <span class="toggle"><span class="sw"></span>Skip idle</span>
+              <button class="ibtn" title="Full screen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1b1a17" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="below">
+          <div class="card pad">
+            <div class="k">Session</div>
+            <dl>
+              <dt>Started</dt><dd>Dec 10, 14:25:37</dd>
+              <dt>Length</dt><dd>6m 41s</dd>
+              <dt>Active time</dt><dd>3m 58s</dd>
+              <dt>Pages</dt><dd>9</dd>
+              <dt>Console errors</dt><dd style="color:var(--acc)">3</dd>
+              <dt>Failed requests</dt><dd style="color:var(--warn)">1</dd>
+              <dt>Recording size</dt><dd>1.4 MB</dd>
+            </dl>
+          </div>
+          <div class="card pad">
+            <div class="k">Journey</div>
+            <ul class="journey">
+              <li><span class="b"></span><span class="u">/</span><span class="t">0:00</span></li>
+              <li><span class="b"></span><span class="u">/product/aurora-lamp</span><span class="t">0:48</span></li>
+              <li><span class="b"></span><span class="u">/cart</span><span class="t">2:31</span></li>
+              <li><span class="b"></span><span class="u">/checkout</span><span class="t">3:02</span></li>
+              <li class="bad"><span class="b"></span><span class="u">/checkout/pay</span><span class="t">3:40</span></li>
+            </ul>
+          </div>
+          <div class="card pad others">
+            <div class="k">Other sessions by Maya</div>
+            <a href="#"><span class="chip ended">▶</span><div>Dec 9 · 18:02<small>/account/orders · Chrome</small></div><span class="r">3m 10s</span></a>
+            <a href="#"><span class="chip ended">▶</span><div>Dec 7 · 11:47<small>/product/* · Safari iOS</small></div><span class="r">9m 54s</span></a>
+            <a href="#"><span class="chip acc">▶</span><div>Dec 3 · 09:15<small>/checkout · 1 error</small></div><span class="r">5m 22s</span></a>
+          </div>
+        </div>
+      </div>
+
+      <aside class="card insp">
+        <div class="tabs">
+          <button>Console <span class="n e">3</span></button>
+          <button class="on">Network <span class="n">47</span></button>
+          <button>Pages <span class="n">9</span></button>
+          <button>User</button>
+        </div>
+        <div class="tools">
+          <span class="input">Filter by URL or status…</span>
+          <button class="btn" style="padding:6px 10px">Failed only</button>
+        </div>
+        <div class="net" id="net"></div>
+        <div class="detail">
+          <div class="k">Response · 502 Bad Gateway · 3,214 ms</div>
+          <pre>{
+  <span class="key">"error"</span>: <span class="str">"upstream_timeout"</span>,
+  <span class="key">"provider"</span>: <span class="str">"payments-eu-2"</span>,
+  <span class="key">"retry_after"</span>: <span class="num">2</span>,
+  <span class="key">"request_id"</span>: <span class="str">"req_9f2c71ab"</span>
+}</pre>
+        </div>
+        <div class="hint">Click any row to jump the replay to that moment. Bodies are stored only when the project turns them on.</div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script>
+  // Activity density + markers
+  const density = document.getElementById("density");
+  const N = 90;
+  for (let i = 0; i < N; i++) {
+    const idle = i > 30 && i < 38;
+    const h = idle ? 30 : 18 + Math.abs(Math.sin(i * 0.37) * 60) + (i > 52 && i < 60 ? 22 : 0);
+    density.insertAdjacentHTML("beforeend", `<span class="${idle ? "idle" : i < N * 0.63 ? "played" : ""}" style="height:${Math.min(100, h)}%"></span>`);
+  }
+  const tl = document.getElementById("tl");
+  [["p", 0], ["p", 12], ["p", 38], ["p", 45], ["p", 55], ["n", 59], ["e", 60], ["e", 62], ["e", 74]].forEach(([k, at]) => {
+    tl.insertAdjacentHTML("beforeend", `<span class="mk ${k}" style="left:${at}%"></span>`);
+  });
+
+  // Network rows
+  const rows = [
+    ["GET", "/api/cart", 200, "84 ms", 2, 10],
+    ["GET", "/api/shipping/rates?zip=10115", 200, "212 ms", 8, 18],
+    ["POST", "/api/checkout/session", 201, "301 ms", 14, 22],
+    ["GET", "/api/stock?sku=AL-204", 404, "41 ms", 30, 6],
+    ["POST", "/api/payments/intent", 502, "3,214 ms", 38, 54, true],
+    ["POST", "/api/payments/intent", 502, "3,190 ms", 70, 26],
+    ["GET", "/api/recommendations", 200, "63 ms", 92, 6],
+  ];
+  const net = document.getElementById("net");
+  rows.forEach(([m, u, s, d, start, w, sel]) => {
+    const cls = s >= 500 ? "s5" : s >= 400 ? "s4" : "s2";
+    net.insertAdjacentHTML("beforeend", `
+      <div class="nr${sel ? " sel" : ""}"><span class="m">${m}</span><span class="u">${u}</span><span class="s ${cls}">${s}</span><span class="d">${d}</span>
+        <div class="wf"><b style="left:${start}%;width:${w}%;${s >= 500 ? "background:#e2572b" : s >= 400 ? "background:#d9a14a" : ""}"></b></div></div>`);
+  });
+</script>
+</body>
+</html>

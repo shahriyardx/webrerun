@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Sign in (mockup v2)</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting.
+  (() => {
+    const saved = localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from sc-dash globals.css + surfaces.css ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root { --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); }
+  /* Derived soft tones used by badges and tiles */
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --quiet-hover: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+    --hot: var(--chart-5);
+    --hot-soft: color-mix(in srgb, var(--chart-5) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; transition: background .25s, color .25s; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .mono { font-family: "Geist Mono", monospace; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 20px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+  .ms.fill { font-variation-settings: "FILL" 1, "opsz" 20; }
+
+  /* ============ Primitives ============ */
+  /* Button (rounded-full, h-10 / sm h-8) */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 500; white-space: nowrap; transition: box-shadow .15s, color .15s, transform .1s, background .15s; }
+  .btn:active { transform: scale(.97); }
+  .btn.sm { height: 32px; padding: 0 14px; gap: 6px; font-size: 13.5px; }
+  .btn.sm .ms { font-size: 18px; }
+  .btn.primary { background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255 / .15), rgb(0 0 0 / .05)); color: var(--primary-foreground); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 1px 2px rgb(0 0 0 / .15); }
+  .btn.primary:hover { background-color: color-mix(in srgb, var(--primary) 90%, transparent); }
+  .btn.quiet { background: var(--quiet-bg); color: var(--foreground); box-shadow: var(--quiet-ring); }
+  .btn.quiet .ms { color: var(--muted-foreground); }
+  .btn.quiet:hover, .btn.quiet[aria-expanded="true"] { color: var(--primary); box-shadow: var(--quiet-hover); }
+  .btn.quiet:hover .ms, .btn.quiet[aria-expanded="true"] .ms { color: var(--primary); }
+  .btn.tonal { background: var(--tonal); color: var(--tonal-fg); }
+  .btn.ghost:hover { background: var(--surface-2); }
+  .btn.icon { width: 40px; padding: 0; }
+  .btn.icon.sm { width: 32px; }
+
+  /* Badge (pill, h-5, text-xs) */
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .badge .ms { font-size: 14px; }
+  .badge.secondary { background: var(--surface-2); color: var(--foreground); }
+  .badge.destructive { background: var(--bad-soft); color: var(--destructive); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.hot { background: var(--hot-soft); color: var(--hot); }
+  .badge.primary { background: var(--primary); color: var(--primary-foreground); }
+  .badge.outline { box-shadow: inset 0 0 0 1px var(--border); }
+
+  /* Icon tile (Board UI) */
+  .tile { display: grid; place-items: center; flex: none; color: #fff; width: 32px; height: 32px; border-radius: 10px; background-image: linear-gradient(to bottom, rgb(255 255 255 / .2), rgb(0 0 0 / .1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
+  .tile .ms { font-size: 17px; }
+  .tile.md { width: 40px; height: 40px; border-radius: 12px; }
+  .tile.md .ms { font-size: 19px; }
+  .tile.plain { background: var(--quiet-bg); background-image: none; color: var(--muted-foreground); box-shadow: 0 1px 1px rgb(0 0 0 / .05), 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
+  .t-primary { background-color: var(--primary); } .t-violet { background-color: #8b5cf6; } .t-teal { background-color: #14b8a6; }
+  .t-amber { background-color: #f59e0b; } .t-pink { background-color: #ec4899; } .t-emerald { background-color: #10b981; }
+  .t-sky { background-color: #0ea5e9; } .t-red { background-color: #ef4444; }
+
+  /* Card: white surface, hairline + contact shadow */
+  .card { background: var(--surface-1); border-radius: var(--radius-2xl); box-shadow: var(--hairline); animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .card-h { display: flex; align-items: center; gap: 12px; padding: 20px 22px 0; }
+  .card-h h3 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+  .card-h p { color: var(--muted-foreground); font-size: 13px; }
+  .card-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  /* Tabs: pill list */
+  .tabs { display: inline-flex; padding: 4px; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent); }
+  .tabs button { padding: 0 14px; border-radius: 999px; font-weight: 500; color: color-mix(in srgb, var(--foreground) 60%, transparent); display: inline-flex; align-items: center; gap: 6px; }
+  .tabs button:hover { color: var(--foreground); }
+  .tabs button.on { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .12), inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .dark .tabs button.on { background: var(--background); }
+  /* Tabs: line */
+  .tabs-line { display: flex; gap: 26px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); padding: 0 22px; }
+  .tabs-line a { position: relative; padding: 10px 0 12px; color: var(--muted-foreground); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+  .tabs-line a:hover { color: var(--foreground); }
+  .tabs-line a.on { color: var(--foreground); font-weight: 600; }
+  .tabs-line a.on .ms { color: var(--primary); }
+  .tabs-line a.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 99px; background: var(--primary); }
+  .tabs-line .ms { font-size: 18px; }
+
+  /* Kbd */
+  .kbd { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 6px; font-family: "Geist Mono", monospace; font-size: 11px; color: var(--muted-foreground); background: var(--surface-2); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--foreground) 10%, transparent); }
+
+  /* Switch */
+  .switch { width: 36px; height: 20px; border-radius: 99px; background: var(--primary); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: right .2s; }
+  .switch.off { background: color-mix(in srgb, var(--foreground) 18%, transparent); }
+  .switch.off::after { right: 18px; }
+
+  /* Field (input) */
+  .field { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), inset 0 1px 2px rgb(0 0 0 / .04); }
+  .field .ms { font-size: 19px; }
+
+  /* ============ Sign in: internal tool, desktop first ============ */
+  body { min-height: 100vh; display: flex; flex-direction: column;
+    background-color: var(--background);
+    background-image: radial-gradient(color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1px);
+    background-size: 22px 22px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 24px; }
+  .host { display: inline-flex; align-items: center; gap: 8px; font: 500 12.5px "Geist Mono", monospace; color: var(--muted-foreground); }
+  .host i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .theme { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-2); }
+  .theme button { width: 30px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button[aria-checked="true"] { background: var(--surface-1); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.12); }
+  .dark .theme button[aria-checked="true"] { background: var(--background); }
+  .theme .ms { font-size: 17px; }
+
+  main { flex: 1; display: grid; place-items: center; padding: 24px; }
+  .panel { width: 440px; border-radius: 14px; background: var(--surface-1); overflow: hidden;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent), 0 1px 2px rgb(0 0 0/.05), 0 16px 40px -24px rgb(0 0 0/.25); }
+  .panel-h { display: flex; align-items: center; gap: 12px; padding: 20px 28px; border-bottom: 1px solid var(--border); }
+  .panel-h .tile { width: 36px; height: 36px; border-radius: 10px; }
+  .panel-h b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .panel-h small { color: var(--muted-foreground); font-size: 12.5px; }
+  .panel-b { padding: 26px 28px 28px; display: grid; gap: 18px; }
+  .panel-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 28px; background: var(--surface-box); border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted-foreground); }
+  .panel-f a { color: var(--foreground); font-weight: 500; text-decoration: none; } .panel-f a:hover { color: var(--primary); }
+
+  h1 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+  .lead { color: var(--muted-foreground); font-size: 13.5px; margin-top: 4px; }
+  .f { display: grid; gap: 6px; }
+  .lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 500; }
+  .lbl a { color: var(--primary); font-weight: 500; text-decoration: none; font-size: 12.5px; } .lbl a:hover { text-decoration: underline; }
+  .in { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 9px; background: var(--surface-1);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent), 0 1px 1px rgb(0 0 0/.04); transition: box-shadow .12s; }
+  .dark .in { background: var(--field-card); }
+  .in:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 24%, transparent), 0 1px 1px rgb(0 0 0/.04); }
+  .in:focus-within { box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); }
+  .in input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 14px; color: var(--foreground); }
+  .in input::placeholder { color: var(--muted-foreground); }
+  .in .ms { color: var(--muted-foreground); font-size: 18px; }
+  .in .eye { cursor: pointer; border-radius: 6px; padding: 2px; } .in .eye:hover { color: var(--foreground); background: var(--surface-2); }
+  .row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted-foreground); cursor: pointer; }
+  .check input { width: 15px; height: 15px; accent-color: var(--primary); }
+  /* Buttons: same tokens as the app, but a squarer desktop shape for forms. */
+  .b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 9px; font-weight: 500; font-size: 14px; width: 100%; transition: box-shadow .12s, background .12s, color .12s; }
+  .b.primary { background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255/.14), rgb(0 0 0/.04)); color: var(--primary-foreground); box-shadow: inset 0 1px 0 rgb(255 255 255/.22), 0 0 0 1px color-mix(in srgb, var(--primary) 80%, #000), 0 1px 2px rgb(0 0 0/.15); }
+  .b.primary:hover { background-color: color-mix(in srgb, var(--primary) 90%, #000); }
+  .b.primary kbd { margin-left: auto; font: 500 11px "Geist Mono", monospace; opacity: .75; }
+  .b.primary span.t { margin-left: auto; }
+  .b.quiet { background: var(--surface-1); color: var(--foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent), 0 1px 1px rgb(0 0 0/.04); }
+  .dark .b.quiet { background: var(--surface-2); }
+  .b.quiet:hover { color: var(--primary); box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 50%, transparent), 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent); }
+  .b.quiet .ms { font-size: 18px; color: var(--muted-foreground); } .b.quiet:hover .ms { color: var(--primary); }
+  .or { display: flex; align-items: center; gap: 12px; color: var(--muted-foreground); font-size: 12px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 9px; background: var(--bad-soft); color: var(--destructive); font-size: 13px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destructive) 20%, transparent); }
+  .alert .ms { font-size: 17px; } .alert[hidden] { display: none; }
+  .legal { text-align: center; padding: 18px; font-size: 12px; color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <span class="host"><i></i>replay.acme.internal</span>
+    <div class="theme" role="radiogroup" aria-label="Theme">
+      <button role="radio" data-theme="light" aria-label="Light"><span class="ms">light_mode</span></button>
+      <button role="radio" data-theme="dark" aria-label="Dark"><span class="ms">dark_mode</span></button>
+    </div>
+  </div>
+
+  <main>
+    <form class="panel" onsubmit="document.getElementById('err').hidden=false; return false">
+      <div class="panel-h">
+        <span class="tile t-primary"><span class="ms fill">play_arrow</span></span>
+        <div><b>WebRerun</b><small>Acme Inc · session replay</small></div>
+      </div>
+      <div class="panel-b">
+        <div>
+          <h1>Sign in</h1>
+          <p class="lead">Use your work account to continue.</p>
+        </div>
+        <div class="alert" id="err" hidden><span class="ms">error</span>That email and password do not match.</div>
+        <div class="f">
+          <label class="lbl" for="email">Email</label>
+          <div class="in"><span class="ms">mail</span><input id="email" type="email" placeholder="you@acme.com" autocomplete="username webauthn" autofocus></div>
+        </div>
+        <div class="f">
+          <div class="lbl"><label for="pw">Password</label><a href="#">Forgot password?</a></div>
+          <div class="in"><span class="ms">lock</span><input id="pw" type="password" placeholder="••••••••••"><span class="ms eye" title="Show password">visibility</span></div>
+        </div>
+        <button class="b primary" type="submit"><span class="t">Sign in</span><kbd>↵</kbd></button>
+        <div class="or">or</div>
+        <button class="b quiet" type="button"><span class="ms">passkey</span>Sign in with a passkey</button>
+      </div>
+      <div class="panel-f">
+        <span>No account? Ask your workspace admin.</span>
+        <a href="#">Docs</a>
+      </div>
+    </form>
+  </main>
+  <p class="legal">WebRerun v0.1.0 · Self-hosted</p>
+
+<script>
+  const root = document.documentElement;
+  const sync = () => document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-checked", String(root.classList.contains("dark") === (b.dataset.theme === "dark"))));
+  document.querySelectorAll(".theme button").forEach(b => b.onclick = () => { root.classList.toggle("dark", b.dataset.theme === "dark"); localStorage.setItem("wr-theme", b.dataset.theme); sync(); });
+  sync();
+</script>
+</body>
+</html>

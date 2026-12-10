@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
+vi.mock("./note-actions", () => ({ changeNote: vi.fn() }));
 vi.mock("rrweb-player", () => ({
   default: class Player {
     goto = goto;
+    addEventListener() {}
     $set() {}
     $destroy() {}
     getMetaData() { return { startTime: 1000, totalTime: 3000 }; }
@@ -43,4 +45,130 @@ test("a console row seeks the player and displays recorded HTML as text", async 
   expect(container.querySelector("img")).toBeNull();
   fireEvent.click(log);
   expect(goto).toHaveBeenLastCalledWith(1200, false);
+});
+
+test("timeline markers jump to the recorded interaction and custom event", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([
+    { timestamp: 1000, type: 2, data: {} }, { timestamp: 4000, type: 3, data: {} },
+  ]));
+  const text = '<img src=x onerror="alert(1)">';
+  const { container } = render(<ReplayWorkspace
+    url="/replay/example/session"
+    startedAt={1000}
+    duration={3000}
+    initialTime={0}
+    logs={[]}
+    network={[]}
+    pages={[]}
+    signals={[
+      { ts: 1750, kind: "rage_click", name: "", properties: {}, value: 4, page_ts: 1000, url: "/cart" },
+      { ts: 2250, kind: "dead_click", name: "", properties: {}, value: 0, page_ts: 1000, url: "/cart" },
+      { ts: 3250, kind: "custom_event", name: "Checkout submitted", properties: { detail: text, signedIn: false }, value: 0, page_ts: 1000, url: "/cart" },
+    ]}
+  />);
+
+  await waitFor(() => expect(goto).toHaveBeenCalledWith(0, false));
+  fireEvent.click(screen.getByRole("button", { name: /Rage click.*at/ }));
+  expect(goto).toHaveBeenLastCalledWith(750, false);
+  fireEvent.click(screen.getByRole("button", { name: /Dead click.*at/ }));
+  expect(goto).toHaveBeenLastCalledWith(1250, false);
+  fireEvent.click(screen.getByRole("button", { name: /Checkout submitted.*at/ }));
+  expect(goto).toHaveBeenLastCalledWith(2250, false);
+  expect(new URL(window.location.href).searchParams.get("t")).toBe("2250");
+  const details = screen.getByRole("tabpanel", { name: "Signals" });
+  expect(within(details).getByText("Checkout submitted")).toBeTruthy();
+  expect(within(details).getByText(text)).toBeTruthy();
+  expect(within(details).getByText("false")).toBeTruthy();
+  expect(container.querySelector("img")).toBeNull();
+});
+
+test("a marker chosen while playback loads seeks on the loaded player timeline", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const response = Promise.withResolvers<Response>();
+  vi.spyOn(globalThis, "fetch").mockReturnValue(response.promise);
+  render(<ReplayWorkspace
+    url="/replay/example/session"
+    startedAt={750}
+    duration={3250}
+    initialTime={0}
+    logs={[]}
+    network={[]}
+    pages={[]}
+    signals={[
+      { ts: 2250, kind: "dead_click", name: "", properties: {}, value: 0, page_ts: 1000, url: "/cart" },
+    ]}
+  />);
+
+  fireEvent.click(screen.getByRole("button", { name: /Dead click.*at/ }));
+  response.resolve(Response.json([
+    { timestamp: 1000, type: 2, data: {} }, { timestamp: 4000, type: 3, data: {} },
+  ]));
+
+  await waitFor(() => expect(goto).toHaveBeenLastCalledWith(1250, false));
+  expect(new URL(window.location.href).searchParams.get("t")).toBe("1250");
+});
+
+test("overlapping timeline markers expose both events", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([
+    { timestamp: 1000, type: 2, data: {} }, { timestamp: 4000, type: 3, data: {} },
+  ]));
+  render(<ReplayWorkspace
+    url="/replay/example/session"
+    startedAt={1000}
+    duration={3000}
+    initialTime={0}
+    logs={[{ ts: 1200, level: "error", message: "Example error" }]}
+    network={[{
+      ts: 1201, method: "GET", url: "/example", status: 500, duration: 1, size: 0,
+      error: "", request_body: "", response_body: "",
+    }]}
+    pages={[]}
+  />);
+  await waitFor(() => expect(goto).toHaveBeenCalledWith(0, false));
+  fireEvent.click(screen.getByRole("button", { name: /2 markers in errors/i }));
+  const cluster = screen.getByRole("dialog");
+  expect(within(cluster).getByRole("button", { name: /Failed request/ })).toBeTruthy();
+  fireEvent.click(within(cluster).getByRole("button", { name: /Console error/ }));
+  expect(goto).toHaveBeenLastCalledWith(200, false);
+});
+
+test("Web Vitals show the latest measurement for each visit to the same URL", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([
+    { timestamp: 1000, type: 2, data: {} }, { timestamp: 4000, type: 3, data: {} },
+  ]));
+  render(<ReplayWorkspace
+    url="/replay/example/session"
+    startedAt={1000}
+    duration={3000}
+    initialTime={0}
+    logs={[]}
+    network={[]}
+    pages={[
+      { ts: 1000, url: "/checkout", title: "First visit" },
+      { ts: 2900, url: "/checkout", title: "Second visit" },
+    ]}
+    signals={[
+      { ts: 2600, kind: "lcp", name: "", properties: {}, value: 4500, page_ts: 1000, url: "/checkout" },
+      { ts: 2300, kind: "lcp", name: "", properties: {}, value: 2200, page_ts: 1000, url: "/checkout" },
+      { ts: 3650, kind: "cls", name: "", properties: {}, value: .08, page_ts: 2900, url: "/checkout" },
+      { ts: 3850, kind: "inp", name: "", properties: {}, value: 500, page_ts: 2900, url: "/checkout" },
+    ]}
+  />);
+
+  await waitFor(() => expect(goto).toHaveBeenCalledWith(0, false));
+  fireEvent.click(screen.getByRole("button", { name: /INP.*at/ }));
+  expect(goto).toHaveBeenLastCalledWith(2850, false);
+  const panel = screen.getByRole("tabpanel", { name: "Pages" });
+  const first = within(panel).getByRole("group", { name: "Web Vitals for First visit" });
+  const second = within(panel).getByRole("group", { name: "Web Vitals for Second visit" });
+  expect(within(first).getByText("4.5 s")).toBeTruthy();
+  expect(within(first).getByText("Poor")).toBeTruthy();
+  expect(within(first).queryByText("2.2 s")).toBeNull();
+  expect(within(second).getByText("0.08")).toBeTruthy();
+  expect(within(second).getByText("Good")).toBeTruthy();
+  expect(within(second).getByText("500 ms")).toBeTruthy();
+  expect(within(second).getByText("Needs improvement")).toBeTruthy();
 });

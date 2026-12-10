@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"fmt"
 	"hash/fnv"
 	"regexp"
@@ -10,7 +11,7 @@ import (
 const MaxBatch = 5 << 20
 const MaxMeta = 16 << 20
 
-// MaxBatchRows caps log, network and page entries in one batch. The recorder sends a
+// MaxBatchRows caps log, network, page and signal entries in one batch. The recorder sends a
 // batch every 10 seconds, so a bigger batch is abuse, not traffic.
 const MaxBatchRows = 50_000
 
@@ -22,6 +23,7 @@ var (
 	SessionID  = regexp.MustCompile("^[A-Za-z0-9_-]{16,64}$")
 	ProjectID  = regexp.MustCompile("^[a-f0-9]{12}$")
 	ProjectKey = regexp.MustCompile("^[a-f0-9]{24}$")
+	EventName  = regexp.MustCompile("^[A-Za-z0-9_.:-]{1,64}$")
 )
 
 func Partition(sid string, n int) int {
@@ -49,20 +51,34 @@ type User struct {
 }
 
 type Meta struct {
-	URL     string    `json:"url"`
-	Title   string    `json:"title"`
-	Width   uint32    `json:"width"`
-	Height  uint32    `json:"height"`
-	User    User      `json:"user"`
-	Logs    []Log     `json:"logs"`
-	Network []Request `json:"network"`
-	Pages   []Page    `json:"pages"`
+	URL            string    `json:"url"`
+	Title          string    `json:"title"`
+	Width          uint32    `json:"width"`
+	Height         uint32    `json:"height"`
+	User           User      `json:"user"`
+	Logs           []Log     `json:"logs"`
+	Network        []Request `json:"network"`
+	Pages          []Page    `json:"pages"`
+	Signals        []Signal  `json:"signals"`
+	Consent        bool      `json:"consent"`
+	CaptureTrigger bool      `json:"capture_trigger"`
+}
+
+type Signal struct {
+	TS         int64           `json:"ts"`
+	Kind       string          `json:"kind"`
+	Name       string          `json:"name"`
+	Properties json.RawMessage `json:"properties"`
+	Value      float64         `json:"value"`
+	PageTS     int64           `json:"page_ts"`
+	URL        string          `json:"url"`
 }
 
 type Log struct {
-	TS      int64  `json:"ts"`
-	Level   string `json:"level"`
-	Message string `json:"message"`
+	TS            int64  `json:"ts"`
+	Level         string `json:"level"`
+	Message       string `json:"message"`
+	MappedMessage string `json:"mapped_message,omitempty"`
 }
 
 type Request struct {

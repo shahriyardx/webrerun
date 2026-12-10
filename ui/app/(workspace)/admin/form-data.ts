@@ -1,4 +1,4 @@
-import type { Settings } from "@/lib/models";
+import { roleLabels, type Role, type Settings } from "@/lib/models";
 
 export const settingFields = [
   { name: "idle_minutes", label: "Idle timeout", min: 1, max: 120, unit: "minutes" },
@@ -23,6 +23,16 @@ export function readSettings(data: FormData): Settings {
     result[name] = value;
   }
   return result;
+}
+
+export function readMemberAccess(data: FormData): { role: Role; project_ids: string[] } {
+  const role = formText(data, "role");
+  if (!Object.hasOwn(roleLabels, role)) throw new Error("Select a member role.");
+  const projectIds = data.getAll("project_ids");
+  if (!projectIds.every((id) => typeof id === "string" && /^[a-f0-9]{12}$/.test(id))) {
+    throw new Error("Choose valid projects.");
+  }
+  return { role: role as Role, project_ids: role === "owner" ? [] : projectIds.map(String) };
 }
 
 export function recorderSnippet(ingest: string, projectKey: string) {

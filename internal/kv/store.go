@@ -24,6 +24,7 @@ type Store struct {
 	cancel                           context.CancelFunc
 	JS                               jetstream.JetStream
 	settings, projects, secrets      jetstream.KeyValue
+	issues, alerts                   jetstream.KeyValue
 	Leases, Nodes, deleted, progress jetstream.KeyValue
 	mu                               sync.RWMutex
 	current                          Settings
@@ -51,6 +52,7 @@ func Open(ctx context.Context, js jetstream.JetStream, replicas int) (*Store, er
 		{"wr_leases", &s.Leases, 15 * time.Second}, {"wr_nodes", &s.Nodes, WriterRegistrationTTL},
 		{"wr_deleted", &s.deleted, 3650 * 24 * time.Hour},
 		{"wr_progress", &s.progress, 3652 * 24 * time.Hour},
+		{"wr_issues", &s.issues, 0}, {"wr_alerts", &s.alerts, time.Hour},
 	} {
 		config := jetstream.KeyValueConfig{Bucket: b.name, TTL: b.ttl, Replicas: replicas}
 		if b.name == "wr_progress" {

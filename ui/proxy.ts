@@ -2,7 +2,7 @@ import { isIP } from "node:net";
 import { RateLimiterMemory } from "rate-limiter-flexible";
 import { createOryMiddleware } from "@ory/nextjs/middleware";
 import { NextRequest, NextResponse } from "next/server";
-import { appOrigin, sessionCookie } from "./lib/auth";
+import { appOrigin, flowCookie, flowId, flowPages, sessionCookie } from "./lib/auth";
 
 const loginLimit = new RateLimiterMemory({ points: 12, duration: 60 });
 // Without a trusted client IP, flows are limited one by one. The ceiling only stops guessing spread over
@@ -53,6 +53,19 @@ export async function proxy(request: NextRequest) {
   if (!publicPages.has(path) && !request.cookies.has(sessionCookie)) {
     if (path.startsWith("/replay/")) return new NextResponse(null, { status: 401 });
     return NextResponse.redirect(new URL("/login", appOrigin()));
+  }
+  const flow = request.nextUrl.searchParams.get("flow");
+  if (flow !== null && flowPages.has(path) && request.method === "GET") {
+    const clean = new URL(path, appOrigin());
+    request.nextUrl.searchParams.forEach((value, key) => { if (key !== "flow") clean.searchParams.append(key, value); });
+    const response = NextResponse.redirect(clean, 303);
+    response.headers.set("Cache-Control", "private, no-store");
+    if (flowId.test(flow)) {
+      response.cookies.set(flowCookie, flow, {
+        path, httpOnly: true, sameSite: "lax", maxAge: 60 * 60, secure: clean.protocol === "https:",
+      });
+    }
+    return response;
   }
   return securedResponse(request);
 }

@@ -7,14 +7,14 @@
  * Backgrounds/borders are set with explicit CSS (theme vars) rather than
  * @apply, which drops border-width/bg on these row-group cells. */
 .bui-table th {
-  @apply px-3 py-2.5 text-start align-middle text-sm font-semibold text-muted-foreground whitespace-nowrap outline-none;
-  background-color: var(--muted);
+  @apply px-4 py-2.5 text-start align-middle text-xs font-medium text-muted-foreground whitespace-nowrap outline-none;
+  background-color: var(--surface-box);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   transition: padding 200ms ease, font-size 200ms ease;
 }
 .bui-table td {
-  @apply px-3 py-2.5 align-middle text-sm text-foreground outline-none;
+  @apply px-4 py-3 align-middle text-[13.5px] text-foreground outline-none;
   transition: padding 200ms ease, font-size 200ms ease;
 }
 /* Separators sit *between* rows only: the trailing row's boundary is drawn by
@@ -24,12 +24,23 @@
   border-bottom: 1px solid var(--border);
 }
 .bui-table tbody tr {
-  @apply transition-colors duration-150;
+  @apply transition-colors duration-150 hover:bg-tonal/45;
 }
 .bui-table tbody tr[data-focus-visible] {
   @apply ring-2 ring-inset ring-ring;
 }
-.bui-table.bui-table-sm th,
-.bui-table.bui-table-sm td {
-  @apply px-3 py-2.5 text-sm;
+.session-avatar {
+  @apply grid size-9 shrink-0 place-items-center rounded-full bg-tonal text-xs font-semibold text-tonal-foreground;
+}
+
+.bui-table tr:nth-child(3n + 2) .session-avatar {
+  @apply bg-success-soft text-success;
+}
+
+.bui-table tr:nth-child(3n) .session-avatar {
+  @apply bg-secondary text-secondary-foreground;
+}
+
+.session-play {
+  @apply ml-auto grid size-8 shrink-0 place-items-center rounded-full bg-(--quiet-bg) text-muted-foreground shadow-(--quiet-ring) transition group-hover:bg-primary group-hover:text-primary-foreground group-hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] group-focus-visible:shadow-(--quiet-hover);
 }

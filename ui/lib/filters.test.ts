@@ -10,3 +10,20 @@ test("session filters round-trip through a shareable URL", () => {
   expect(sessionFilters(Object.fromEntries(new URLSearchParams(query)))).toEqual(filters);
   expect(sessionFilters({ user: ["first", "second"], arbitrary: "ignored" })).toEqual({ user: "first" });
 });
+
+test("pagination keeps every signal filter and the exact custom event name", () => {
+  const filters = sessionFilters({
+    project: "aaaa00000000",
+    errors: "true",
+    rage_clicks: "true",
+    dead_clicks: "true",
+    slow: "true",
+    event: "Checkout:payment-submitted_v2.1",
+  });
+  const query = new URLSearchParams(sessionQuery(filters, "next-page"));
+
+  expect(Object.fromEntries(query)).toEqual({
+    project: "aaaa00000000", errors: "true", rage_clicks: "true", dead_clicks: "true",
+    slow: "true", event: "Checkout:payment-submitted_v2.1", cursor: "next-page",
+  });
+});

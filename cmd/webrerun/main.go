@@ -125,6 +125,17 @@ func run(parent context.Context) error {
 			data := api.NewData(state, storage, index, key, cfg.Partitions)
 			private.Handle("/api/", api.New(state, auth, index, data).Handler())
 			jobs = append(jobs, janitor.New(state, storage).Run)
+			alerts, err := api.NewAlerts(state, index, cfg.UIOrigin, cfg.AlertWebhooks)
+			if err != nil {
+				return err
+			}
+			alerts, err = api.ConfigureAlertEmail(alerts, state, index, cfg.UIOrigin, cfg.AlertEmails, cfg.AlertSMTPURL, cfg.AlertEmailFrom)
+			if err != nil {
+				return err
+			}
+			if alerts != nil {
+				jobs = append(jobs, alerts.Run)
+			}
 		}
 	}
 

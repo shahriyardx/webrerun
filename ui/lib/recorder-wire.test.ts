@@ -17,7 +17,7 @@ test("splits highly compressible batches at the decompressed limits and redacts 
     get length() { return storage.size; },
     key: (index: number) => [...storage.keys()][index],
   };
-  const sent: { metaBytes: number; requests: number; events: string; capturesRequestBody: boolean }[] = [];
+  const sent: { metaBytes: number; requests: number; events: string; signals: { name: string }[]; seq: number; capturesRequestBody: boolean }[] = [];
   const text = "a".repeat(10_000);
   const fetch = async (address: string | Request, init?: RequestInit) => {
     const url = address instanceof Request ? new URL(address.url) : new URL(address, origin);
@@ -29,12 +29,14 @@ test("splits highly compressible batches at the decompressed limits and redacts 
       const body = Buffer.from(await (init?.body as Blob).arrayBuffer());
       const length = Number(url.searchParams.get("m"));
       const meta = gunzipSync(body.subarray(0, length));
-      const network: { request_body: string }[] = JSON.parse(meta.toString()).network;
+      const { network, signals = [] } = JSON.parse(meta.toString());
       sent.push({
         metaBytes: meta.length,
         requests: network.length,
-        capturesRequestBody: network.some((entry) => entry.request_body === "text from a Request"),
+        capturesRequestBody: network.some((entry: { request_body: string }) => entry.request_body === "text from a Request"),
         events: gunzipSync(body.subarray(length)).toString(),
+        signals,
+        seq: Number(url.searchParams.get("n")),
       });
       return new Response(null, { status: 202 });
     }
@@ -58,6 +60,7 @@ test("splits highly compressible batches at the decompressed limits and redacts 
     },
     addEventListener() {},
     setInterval: (callback: () => void, delay: number) => ticks.set(delay, callback),
+    webrerun: undefined as undefined | { track: (name: string) => void },
   };
   runInNewContext(script, { ...context, window: context });
   await expect.poll(() => ticks.has(10_000)).toBe(true);
@@ -72,9 +75,14 @@ test("splits highly compressible batches at the decompressed limits and redacts 
     method: "POST", body: "text from a Request", headers: { "Content-Type": "text/plain" },
   });
   await (await context.fetch(request)).text();
+  context.webrerun?.track?.("one");
+  context.webrerun?.track?.("two");
   await new Promise((resolve) => setTimeout(resolve, 50));
   ticks.get(10_000)?.();
-  await expect.poll(() => sent.reduce((total, batch) => total + batch.requests, 0), { timeout: 5_000 }).toBe(901);
+  await expect.poll(() => sent.reduce((total, batch) => total + batch.requests + batch.signals.length, 0), { timeout: 5_000 }).toBe(903);
+  expect(sent.reduce((total, batch) => total + batch.requests, 0)).toBe(901);
+  expect(sent.flatMap((batch) => batch.signals.map((signal) => signal.name))).toEqual(["one", "two"]);
+  expect(new Set(sent.map((batch) => batch.seq)).size).toBe(sent.length);
   expect(sent.some((batch) => batch.capturesRequestBody)).toBe(true);
   expect(sent.length).toBeGreaterThan(1);
   expect(sent.every((batch) => batch.metaBytes <= 16 * 1024 * 1024)).toBe(true);

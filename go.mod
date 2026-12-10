@@ -3,6 +3,7 @@ module webrerun
 go 1.27.4
 
 require (
+	github.com/go-sourcemap/sourcemap v2.1.4+incompatible
 	github.com/mileusna/useragent v1.3.5
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/nats-io/nats-server/v2 v2.15.3

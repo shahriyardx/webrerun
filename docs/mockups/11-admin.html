@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Administration</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting.
+  (() => {
+    const saved = localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from sc-dash globals.css + surfaces.css ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root { --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); }
+  /* Derived soft tones used by badges and tiles */
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --quiet-hover: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+    --hot: var(--chart-5);
+    --hot-soft: color-mix(in srgb, var(--chart-5) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; transition: background .25s, color .25s; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .mono { font-family: "Geist Mono", monospace; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 20px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+  .ms.fill { font-variation-settings: "FILL" 1, "opsz" 20; }
+
+  /* ============ Primitives ============ */
+  /* Button (rounded-full, h-10 / sm h-8) */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 500; white-space: nowrap; transition: box-shadow .15s, color .15s, transform .1s, background .15s; }
+  .btn:active { transform: scale(.97); }
+  .btn.sm { height: 32px; padding: 0 14px; gap: 6px; font-size: 13.5px; }
+  .btn.sm .ms { font-size: 18px; }
+  .btn.primary { background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255 / .15), rgb(0 0 0 / .05)); color: var(--primary-foreground); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 1px 2px rgb(0 0 0 / .15); }
+  .btn.primary:hover { background-color: color-mix(in srgb, var(--primary) 90%, transparent); }
+  .btn.quiet { background: var(--quiet-bg); color: var(--foreground); box-shadow: var(--quiet-ring); }
+  .btn.quiet .ms { color: var(--muted-foreground); }
+  .btn.quiet:hover, .btn.quiet[aria-expanded="true"] { color: var(--primary); box-shadow: var(--quiet-hover); }
+  .btn.quiet:hover .ms, .btn.quiet[aria-expanded="true"] .ms { color: var(--primary); }
+  .btn.tonal { background: var(--tonal); color: var(--tonal-fg); }
+  .btn.ghost:hover { background: var(--surface-2); }
+  .btn.icon { width: 40px; padding: 0; }
+  .btn.icon.sm { width: 32px; }
+
+  /* Badge (pill, h-5, text-xs) */
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .badge .ms { font-size: 14px; }
+  .badge.secondary { background: var(--surface-2); color: var(--foreground); }
+  .badge.destructive { background: var(--bad-soft); color: var(--destructive); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.hot { background: var(--hot-soft); color: var(--hot); }
+  .badge.primary { background: var(--primary); color: var(--primary-foreground); }
+  .badge.outline { box-shadow: inset 0 0 0 1px var(--border); }
+
+  /* Icon tile (Board UI) */
+  .tile { display: grid; place-items: center; flex: none; color: #fff; width: 32px; height: 32px; border-radius: 10px; background-image: linear-gradient(to bottom, rgb(255 255 255 / .2), rgb(0 0 0 / .1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
+  .tile .ms { font-size: 17px; }
+  .tile.md { width: 40px; height: 40px; border-radius: 12px; }
+  .tile.md .ms { font-size: 19px; }
+  .tile.plain { background: var(--quiet-bg); background-image: none; color: var(--muted-foreground); box-shadow: 0 1px 1px rgb(0 0 0 / .05), 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
+  .t-primary { background-color: var(--primary); } .t-violet { background-color: #8b5cf6; } .t-teal { background-color: #14b8a6; }
+  .t-amber { background-color: #f59e0b; } .t-pink { background-color: #ec4899; } .t-emerald { background-color: #10b981; }
+  .t-sky { background-color: #0ea5e9; } .t-red { background-color: #ef4444; }
+
+  /* Card: white surface, hairline + contact shadow */
+  .card { background: var(--surface-1); border-radius: var(--radius-2xl); box-shadow: var(--hairline); animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .card-h { display: flex; align-items: center; gap: 12px; padding: 20px 22px 0; }
+  .card-h h3 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+  .card-h p { color: var(--muted-foreground); font-size: 13px; }
+  .card-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  /* Tabs: pill list */
+  .tabs { display: inline-flex; padding: 4px; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent); }
+  .tabs button { padding: 0 14px; border-radius: 999px; font-weight: 500; color: color-mix(in srgb, var(--foreground) 60%, transparent); display: inline-flex; align-items: center; gap: 6px; }
+  .tabs button:hover { color: var(--foreground); }
+  .tabs button.on { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .12), inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .dark .tabs button.on { background: var(--background); }
+  /* Tabs: line */
+  .tabs-line { display: flex; gap: 26px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); padding: 0 22px; }
+  .tabs-line a { position: relative; padding: 10px 0 12px; color: var(--muted-foreground); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+  .tabs-line a:hover { color: var(--foreground); }
+  .tabs-line a.on { color: var(--foreground); font-weight: 600; }
+  .tabs-line a.on .ms { color: var(--primary); }
+  .tabs-line a.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 99px; background: var(--primary); }
+  .tabs-line .ms { font-size: 18px; }
+
+  /* Kbd */
+  .kbd { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 6px; font-family: "Geist Mono", monospace; font-size: 11px; color: var(--muted-foreground); background: var(--surface-2); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--foreground) 10%, transparent); }
+
+  /* Switch */
+  .switch { width: 36px; height: 20px; border-radius: 99px; background: var(--primary); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: right .2s; }
+  .switch.off { background: color-mix(in srgb, var(--foreground) 18%, transparent); }
+  .switch.off::after { right: 18px; }
+
+  /* Field (input) */
+  .field { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), inset 0 1px 2px rgb(0 0 0 / .04); }
+  .field .ms { font-size: 19px; }
+
+  /* ============ Layout ============ */
+  .app { display: grid; grid-template-columns: 264px 1fr; min-height: 100vh; }
+  aside { background: var(--sidebar); border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; }
+  .dotlive { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); animation: ping 1.8s infinite; flex: none; }
+  @keyframes ping { 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+  .progress { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .progress span { display: block; height: 100%; width: 64%; border-radius: 99px; background: var(--primary); }
+  .me { display: flex; align-items: center; gap: 10px; padding: 6px 8px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 12px; flex: none; position: relative; }
+  .me b { font-weight: 600; display: block; font-size: 13.5px; }
+  .me small { color: var(--muted-foreground); font-size: 12px; }
+
+  main { padding: 0 32px 48px; min-width: 0; }
+  .topbar { height: 68px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--background) 85%, transparent); backdrop-filter: blur(12px); }
+  .topbar .field { width: 420px; }
+  .topbar .field .kbd { margin-left: auto; }
+  .topbar .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .page-h { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 22px; }
+  .page-h h1 { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+  .page-h p { color: var(--muted-foreground); margin-top: 6px; display: flex; gap: 10px; align-items: center; }
+  .page-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; height: 32px; border-radius: 999px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); overflow: hidden; font-size: 13px; }
+  .chip > span { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; height: 100%; }
+  .chip .k { color: var(--muted-foreground); font-weight: 500; padding-left: 12px; }
+  .chip .k .ms { font-size: 17px; }
+  .chip .op { color: var(--muted-foreground); background: var(--surface-box); }
+  .chip .v { font-weight: 600; }
+  .chip .x { padding: 0 10px 0 4px; color: var(--muted-foreground); cursor: pointer; }
+  .chip .x .ms { font-size: 16px; }
+  .chip .x:hover { color: var(--destructive); }
+  .chip:hover { box-shadow: var(--quiet-hover); }
+  .opt { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px 6px 6px; border-radius: var(--radius-xl); cursor: pointer; }
+  .opt:hover, .opt.hl { background: var(--accent); }
+  .opt b { font-weight: 600; font-size: 13.5px; display: block; }
+  .opt small { color: var(--muted-foreground); font-size: 12px; }
+  .pop .foot { grid-column: 1 / -1; display: flex; gap: 14px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; background: var(--surface-box); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--muted-foreground); font-size: 12.5px; padding: 12px 14px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); white-space: nowrap; }
+  th.sort { color: var(--foreground); }
+  th .ms { font-size: 16px; vertical-align: -3px; }
+  td { padding: 12px 14px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); vertical-align: middle; }
+  tbody tr { transition: background .15s; }
+  tbody tr:hover, tbody tr.hover { background: var(--surface-box); }
+  tbody tr:hover .rowact, tbody tr.hover .rowact { opacity: 1; }
+  .cb { width: 18px; height: 18px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 22%, transparent); }
+  .who { display: flex; align-items: center; gap: 12px; }
+  .who b { font-weight: 600; display: block; }
+  .who small { color: var(--muted-foreground); font-size: 12.5px; }
+  .avatar.live::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--surface-1); }
+  .rowact { opacity: 0; display: flex; gap: 6px; justify-content: flex-end; transition: opacity .15s; }
+  /* Theme toggle */
+  .theme { display: inline-flex; padding: 4px; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent); }
+  .theme button { width: 32px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button .ms { font-size: 18px; }
+  .theme button.on { background: var(--card); color: var(--primary); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .dark .theme button.on { background: var(--background); }
+
+  /* ============ Sidebar: Board UI style ============ */
+  aside { gap: 14px; padding: 14px 12px; border-right: 1px solid var(--border); }
+  .dark aside { background: oklch(0.18 0 0); border-right-color: oklch(1 0 0 / 6%); }
+  .s-top { display: flex; align-items: center; gap: 10px; padding: 2px 2px 2px 4px; }
+  .s-top .avatar { width: 30px; height: 30px; font-size: 13px; }
+  .s-top b { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+  .s-chev { font-size: 16px; color: var(--muted-foreground); margin-left: -4px; }
+  .s-collapse { margin-left: auto; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .s-collapse:hover { background: var(--accent); color: var(--foreground); }
+  .s-collapse .ms { font-size: 19px; }
+  .s-search { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 12px; border-radius: 12px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent); cursor: text; }
+  .dark .s-search { background: oklch(0.235 0 0); box-shadow: none; }
+  .s-search .ms { font-size: 20px; }
+  .s-search .kbd { margin-left: auto; height: 22px; padding: 0 7px; font-size: 11.5px; background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); box-shadow: none; }
+  .s-nav, .s-foot { display: grid; gap: 4px; }
+  .s-foot { margin-top: auto; }
+  .s-item { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px 0 11px; border-radius: 12px; color: color-mix(in srgb, var(--foreground) 62%, transparent); text-decoration: none; font-weight: 500; font-size: 14.5px; transition: background .15s, color .15s; }
+  .s-item .ms { font-size: 21px; font-variation-settings: "FILL" 0, "wght" 300, "opsz" 24; color: inherit; }
+  .s-item:hover, .s-item.hover { background: var(--accent); color: var(--foreground); }
+  .dark .s-item:hover, .dark .s-item.hover { background: oklch(0.235 0 0); }
+  .s-item.on { color: #fff; background: oklch(0.6 0.2 259.66); background-image: linear-gradient(to bottom, rgb(255 255 255 / .12), rgb(0 0 0 / .04));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 0 0 1px oklch(0.52 0.2 259.66), 0 4px 14px -6px oklch(0.6 0.2 259.66 / .8); }
+  .s-item.on .ms { font-variation-settings: "FILL" 0, "wght" 400, "opsz" 24; }
+  .s-count { margin-left: auto; font-family: "Geist Mono", monospace; font-size: 11.5px; font-weight: 600; height: 20px; padding: 0 6px; border-radius: 6px; display: inline-flex; align-items: center; background: color-mix(in srgb, var(--foreground) 9%, transparent); color: var(--foreground); }
+  .s-item.on .s-count { background: rgb(255 255 255 / .9); color: oklch(0.5 0.2 259.66); }
+  .s-count.bad { background: var(--bad-soft); color: var(--destructive); }
+  .s-ws { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px 12px 10px 10px; border-radius: 14px; background: var(--surface-1); box-shadow: var(--hairline); cursor: pointer; }
+  .dark .s-ws { background: oklch(0.235 0 0); box-shadow: none; }
+  .s-ws b { display: block; font-weight: 600; }
+  .s-ws small { color: var(--muted-foreground); font-size: 13px; }
+  .s-ws > .ms { margin-left: auto; color: var(--muted-foreground); }
+  .crumbs { display: flex; align-items: center; gap: 4px; font-weight: 500; }
+  .crumbs .ms { font-size: 18px; }
+  .crumbs b { font-weight: 600; }
+
+  /* ============ Administration ============ */
+  @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  .page-h { margin-bottom: 18px; }
+  .stats { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 16px; margin-bottom: 22px; }
+  .stat { padding: 16px 20px; display: flex; align-items: center; gap: 14px; }
+  .stat .lbl { color: var(--muted-foreground); font-weight: 500; font-size: 13px; }
+  .stat .v { font-size: 26px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .stat .v small { font-size: 15px; color: var(--muted-foreground); font-weight: 500; letter-spacing: 0; }
+  .bars { margin-left: auto; display: grid; grid-template-columns: repeat(7, 12px); gap: 6px; align-items: end; height: 46px; }
+  .bars i { border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--chart-1) 30%, transparent); }
+  .bars i:last-child { background: var(--chart-1); }
+  .bars-x { display: grid; grid-template-columns: repeat(7, 12px); gap: 6px; font: 10px "Geist Mono", monospace; color: var(--muted-foreground); text-align: center; margin-top: 4px; }
+
+  .sec-tabs { padding: 0; margin-bottom: 22px; }
+  .panel[hidden] { display: none; }
+  .stack { display: grid; gap: 18px; }
+
+  .set { overflow: visible; }
+  .set-h { display: flex; align-items: center; gap: 14px; padding: 20px 24px; }
+  .set-h h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .set-h p { color: var(--muted-foreground); font-size: 13px; }
+  .set-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .set-h .mono { font-size: 12.5px; }
+  .row { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 40px; padding: 22px 24px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .row h4 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .row .d { color: var(--muted-foreground); font-size: 13px; margin-top: 4px; }
+  .row .d code, .hint code { font-family: "Geist Mono", monospace; font-size: 12px; }
+  .ctl { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .hint { color: var(--muted-foreground); font-size: 12.5px; }
+  .set-f { display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); background: var(--surface-box); border-radius: 0 0 var(--radius-2xl) var(--radius-2xl); color: var(--muted-foreground); font-size: 13px; }
+  .set-f .ms { font-size: 18px; }
+  .set-f .r { margin-left: auto; display: flex; gap: 8px; }
+  .ok-msg { color: var(--ok); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+
+  .field.input { color: var(--foreground); }
+  .field.input .ph { color: var(--muted-foreground); }
+  .field.input.focus { background: var(--surface-1); box-shadow: var(--quiet-hover); }
+  .field.input .btn { margin-right: -10px; }
+  .field.input .mono { font-size: 13px; }
+  .lbl2 { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  /* Code block */
+  .code { border-radius: var(--radius-xl); background: var(--surface-box); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent); overflow: hidden; }
+  .code-h { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 6px 0 14px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); }
+  .code-h .ms { font-size: 17px; }
+  .code-h .btn { margin-left: auto; height: 30px; }
+  .code pre { padding: 12px 14px; font: 12.5px/1.65 "Geist Mono", monospace; white-space: pre-wrap; word-break: break-all; }
+  .tk-tag { color: color-mix(in srgb, var(--chart-5) 80%, var(--foreground)); }
+  .tk-attr { color: color-mix(in srgb, var(--chart-4) 80%, var(--foreground)); }
+  .tk-str { color: color-mix(in srgb, var(--chart-2) 70%, var(--foreground)); }
+  .tk-fn { color: var(--primary); }
+  .tk-mut { color: var(--muted-foreground); }
+
+  /* Lists (allowed websites) */
+  .list { border-radius: var(--radius-xl); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent); overflow: hidden; }
+  .li { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 14px; border-top: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); }
+  .li:first-child { border-top: 0; }
+  .li > .ms { color: var(--muted-foreground); font-size: 18px; }
+  .li .mono { font-size: 13px; }
+  .li .badge { margin-left: 4px; }
+  .li .btn { margin-left: auto; }
+  .li:hover { background: var(--surface-box); }
+  .add { display: flex; gap: 8px; }
+  .add .field { flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  /* Slider */
+  .slider { display: flex; align-items: center; gap: 18px; }
+  .slider .wrap { flex: 1; }
+  .range { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 99px; outline: none; cursor: pointer;
+    background: linear-gradient(to right, var(--primary) var(--v, 50%), color-mix(in srgb, var(--foreground) 12%, transparent) var(--v, 50%)); }
+  .range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, #000 14%, transparent), 0 1px 3px rgb(0 0 0 / .3), 0 0 0 5px var(--pri-soft); }
+  .range::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .14), 0 1px 3px rgb(0 0 0 / .3), 0 0 0 5px var(--pri-soft); }
+  .ticks { display: flex; justify-content: space-between; font: 11px "Geist Mono", monospace; color: var(--muted-foreground); margin-top: 10px; }
+  .pct { width: 96px; justify-content: flex-end; font: 500 14px "Geist Mono", monospace; }
+  .pct { gap: 4px; }
+
+  /* Toggle rows */
+  .toggles { display: grid; gap: 2px; margin: -8px -12px; }
+  .tg { display: flex; gap: 14px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-xl); cursor: pointer; transition: background .15s; }
+  .tg:hover { background: var(--surface-box); }
+  .tg b { font-weight: 600; display: block; }
+  .tg small { color: var(--muted-foreground); font-size: 13px; }
+  .tg .switch { margin-left: auto; margin-top: 2px; }
+  .tg > .ms { color: var(--muted-foreground); margin-top: 1px; }
+  .switch { cursor: pointer; }
+
+  /* Project table */
+  .ptable th:first-child, .ptable td:first-child { padding-left: 24px; }
+  .ptable th:last-child, .ptable td:last-child { padding-right: 18px; }
+  .ptable tbody tr { cursor: pointer; }
+  .ptable tbody tr:last-child td { border-bottom: 0; }
+  .ptable tr.sel { background: color-mix(in srgb, var(--primary) 7%, transparent); }
+  .ptable tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+  .pn { display: flex; align-items: center; gap: 12px; }
+  .pn b { font-weight: 600; display: block; }
+  .pn small { font: 12px "Geist Mono", monospace; color: var(--muted-foreground); }
+  .origins { display: grid; gap: 2px; font: 12.5px "Geist Mono", monospace; }
+  .origins em { font-style: normal; color: var(--muted-foreground); font-family: "Google Sans Flex", sans-serif; }
+  .flag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .flag .ms { font-size: 18px; }
+  .flag.on .ms { color: var(--ok); }
+  .flag.off { color: var(--muted-foreground); }
+  .rate { display: grid; gap: 6px; min-width: 90px; }
+  .rate b { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .rate .progress { height: 4px; }
+  .recd b { font-weight: 500; font-variant-numeric: tabular-nums; display: block; }
+  .recd small { color: var(--muted-foreground); font-size: 12.5px; }
+  .new-row td { padding: 0; }
+  .new-row button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 24px; color: var(--primary); font-weight: 600; border-radius: 0 0 var(--radius-2xl) var(--radius-2xl); }
+  .new-row button:hover { background: var(--surface-box); }
+  .new-row .tile { background: var(--pri-soft); color: var(--primary); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 35%, transparent); background-image: none; }
+
+  /* Editor header */
+  .ed-h { display: flex; align-items: center; gap: 14px; padding: 20px 24px; }
+  .ed-h h2 { font-size: 18px; font-weight: 600; letter-spacing: -.015em; display: flex; align-items: center; gap: 10px; }
+  .ed-h .meta { display: flex; align-items: center; gap: 10px; color: var(--muted-foreground); font-size: 12.5px; margin-top: 2px; }
+  .ed-h .meta .mono { color: var(--foreground); }
+  .ed-h .r { margin-left: auto; display: flex; gap: 8px; }
+  .btn.danger { color: var(--destructive); box-shadow: 0 0 0 1px color-mix(in srgb, var(--destructive) 30%, transparent); background: var(--quiet-bg); }
+  .btn.danger:hover { background: var(--bad-soft); }
+  .btn.danger .ms { color: var(--destructive); }
+  .btn.destructive { background: var(--destructive); color: #fff; background-image: linear-gradient(to bottom, rgb(255 255 255 / .14), rgb(0 0 0 / .05)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 1px 2px rgb(0 0 0 / .15); }
+  .dark .btn.destructive { color: oklch(0.145 0 0); }
+  .keyline { display: flex; align-items: center; gap: 10px; }
+  .keyline .field { flex: 1; }
+  .keyline .mono { letter-spacing: .02em; }
+  .sub-h { display: flex; align-items: center; gap: 10px; }
+  .sub-h .tile { width: 28px; height: 28px; border-radius: 9px; }
+  .sub-h .tile .ms { font-size: 16px; }
+
+  /* Drop zone */
+  .drop { display: flex; align-items: center; gap: 14px; padding: 16px 16px 16px 18px; border-radius: var(--radius-xl); border: 1.5px dashed color-mix(in srgb, var(--foreground) 18%, transparent); background: var(--surface-box); transition: border-color .15s, background .15s; }
+  .drop:hover { border-color: color-mix(in srgb, var(--primary) 55%, transparent); }
+  .drop b { font-weight: 600; display: block; }
+  .drop small { color: var(--muted-foreground); font-size: 12.5px; }
+  .drop .r { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .drop.has { border-style: solid; border-color: color-mix(in srgb, var(--primary) 40%, transparent); background: color-mix(in srgb, var(--primary) 6%, var(--surface-1)); }
+  .drop a { color: var(--primary); font-weight: 600; text-decoration: none; }
+  .status { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; background: var(--ok-soft); font-size: 13px; }
+  .status .ms { color: var(--ok); font-size: 18px; }
+  .status .mono { font-size: 12.5px; }
+
+  /* Pickers + popover menu */
+  .pick { position: relative; display: inline-block; }
+  .set:has(.pick.open) { position: relative; z-index: 5; }
+  .pick > .btn .chev { margin-left: 2px; font-size: 18px; transition: transform .15s; }
+  .pick.open > .btn .chev { transform: rotate(180deg); }
+  .pick.open > .btn { color: var(--primary); box-shadow: var(--quiet-hover); }
+  .menu { position: absolute; top: calc(100% + 6px); left: 0; width: 330px; background: var(--popover); border-radius: var(--radius-2xl); padding: 6px; z-index: 30; display: none; gap: 2px;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 24px 48px -12px rgb(0 0 0 / .3); }
+  .dark .menu { background: oklch(0.235 0 0); }
+  .pick.open .menu { display: grid; animation: pop .2s cubic-bezier(.2,.8,.2,1) both; }
+  .menu h6 { font-size: 12px; font-weight: 500; color: var(--muted-foreground); padding: 6px 10px 4px; }
+  .menu .opt { grid-template-columns: 32px 1fr 20px; }
+  .menu .opt.sel { background: var(--tonal); }
+  .menu .opt .chk { color: var(--primary); font-size: 19px; visibility: hidden; }
+  .menu .opt.sel .chk { visibility: visible; }
+  .menu .sep { height: 1px; background: var(--border); margin: 4px 6px; }
+  .menu .note { display: flex; gap: 8px; padding: 8px 10px 6px; font-size: 12px; color: var(--muted-foreground); }
+  .menu .note .ms { font-size: 16px; }
+  .menu.r { left: auto; right: 0; }
+  .menu .ck { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 10px; cursor: pointer; font-weight: 500; }
+  .menu .ck:hover { background: var(--accent); }
+  .dark .menu .opt:hover, .dark .menu .ck:hover { background: oklch(0.29 0 0); }
+  .rdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+  /* Checkbox (custom) */
+  .cb { display: grid; place-items: center; flex: none; cursor: pointer; transition: background .15s; }
+  .cb .ms { font-size: 14px; font-variation-settings: "wght" 600; visibility: hidden; }
+  .cb.on { background: var(--primary); box-shadow: none; color: var(--primary-foreground); }
+  .cb.on .ms { visibility: visible; }
+  .pchk { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px 0 12px; border-radius: 999px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); cursor: pointer; font-weight: 500; }
+  .pchk.on { background: color-mix(in srgb, var(--primary) 8%, var(--surface-1)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent); }
+
+  /* Team */
+  .mtable td:first-child, .mtable th:first-child { padding-left: 24px; }
+  .mtable td:last-child, .mtable th:last-child { padding-right: 20px; }
+  .mtable tbody tr:last-child td { border-bottom: 0; }
+  .who .badge { margin-left: 6px; vertical-align: 1px; }
+  .acc { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rowact { opacity: 1; }
+  .rowact .btn.icon:hover { color: var(--destructive); }
+  .mtable .muted .ms { font-size: 17px; vertical-align: -3px; }
+  .count-b { font: 600 12px "Geist Mono", monospace; }
+
+  /* Steppers */
+  .step { display: inline-flex; align-items: center; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), inset 0 1px 2px rgb(0 0 0 / .04); }
+  .step button { width: 38px; height: 100%; display: grid; place-items: center; color: var(--muted-foreground); border-radius: 999px; }
+  .step button:hover { color: var(--primary); }
+  .step button .ms { font-size: 18px; }
+  .step output { min-width: 56px; text-align: center; font: 500 14px "Geist Mono", monospace; font-variant-numeric: tabular-nums; }
+  .step .u { color: var(--muted-foreground); font-size: 13px; padding-right: 4px; }
+  .step-row { display: flex; align-items: center; gap: 14px; }
+
+  .alert { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radius-xl); background: var(--warn-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 28%, transparent); font-size: 13.5px; }
+  .alert > .ms { color: var(--warn); }
+  .alert b { font-weight: 600; display: block; }
+  .alert p { color: color-mix(in srgb, var(--foreground) 75%, transparent); }
+  .alert code { font: 12px "Geist Mono", monospace; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--warn) 18%, transparent); }
+  .del-tile { background: var(--bad-soft); background-image: none; box-shadow: none; color: var(--destructive); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ========== Sidebar ========== -->
+  <aside>
+    <div class="s-top">
+      <div class="avatar" style="background:color-mix(in srgb,var(--foreground) 14%,transparent);color:var(--foreground)">O</div>
+      <b>owner</b><span class="ms s-chev">unfold_more</span>
+      <button class="s-collapse" title="Collapse sidebar"><span class="ms">dock_to_right</span></button>
+    </div>
+    <div class="s-search"><span class="ms">search</span>Quick Search<span class="kbd">⌘K</span></div>
+    <nav class="s-nav">
+      <a class="s-item" href="#"><span class="ms">home</span>Overview</a>
+      <a class="s-item" href="#"><span class="ms">smart_display</span>Sessions</a>
+      <a class="s-item" href="#"><span class="ms">warning</span>Errors</a>
+      <a class="s-item" href="#"><span class="ms">bug_report</span>Issues</a>
+      <a class="s-item" href="#"><span class="ms">monitoring</span>Analytics</a>
+      <a class="s-item" href="#"><span class="ms">lan</span>Network</a>
+      <a class="s-item" href="#"><span class="ms">folder_open</span>Projects</a>
+    </nav>
+    <div class="s-foot">
+      <a class="s-item on" href="#"><span class="ms">admin_panel_settings</span>Administration</a>
+      <a class="s-item" href="#"><span class="ms">account_circle</span>Account</a>
+      <div class="s-ws">
+        <span class="tile md t-primary"><span class="ms fill">storefront</span></span>
+        <div><b>01 · Storefront demo</b><small>Kept 30 days</small></div>
+        <span class="ms">expand_more</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========== Main ========== -->
+  <main>
+    <div class="topbar">
+      <div class="crumbs"><span class="muted">Workspace</span><span class="ms muted">chevron_right</span><b>Administration</b></div>
+      <div class="r">
+        <div class="theme" role="radiogroup" aria-label="Theme">
+          <button data-theme="light" title="Light"><span class="ms">light_mode</span></button>
+          <button data-theme="dark" title="Dark"><span class="ms">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-h">
+      <div>
+        <h1>Administration</h1>
+        <p>Manage projects, recording limits, access, and retained data.</p>
+      </div>
+    </div>
+
+    <!-- Workspace stats -->
+    <section class="stats">
+      <div class="card stat">
+        <span class="tile md t-primary"><span class="ms fill">smart_display</span></span>
+        <div><div class="lbl">Recorded sessions</div><div class="v">48,210</div></div>
+        <div style="margin-left:auto" title="Sessions per day, last 7 days">
+          <div class="bars"><i style="height:52%"></i><i style="height:61%"></i><i style="height:48%"></i><i style="height:35%"></i><i style="height:40%"></i><i style="height:78%"></i><i style="height:94%"></i></div>
+          <div class="bars-x"><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span><span>M</span><span>T</span></div>
+        </div>
+      </div>
+      <div class="card stat" style="animation-delay:.05s">
+        <span class="tile md t-violet"><span class="ms fill">database</span></span>
+        <div><div class="lbl">Recording storage</div><div class="v">38.4 <small>GB</small></div></div>
+      </div>
+      <div class="card stat" style="animation-delay:.1s">
+        <span class="tile md t-amber"><span class="ms fill">folder_open</span></span>
+        <div><div class="lbl">Projects</div><div class="v">2</div></div>
+      </div>
+    </section>
+
+    <nav class="tabs-line sec-tabs">
+      <a class="on" href="#" data-tab="projects"><span class="ms">folder_open</span>Projects <span class="badge secondary">2</span></a>
+      <a href="#" data-tab="team"><span class="ms">group</span>Team <span class="badge secondary">3</span></a>
+      <a href="#" data-tab="settings"><span class="ms">tune</span>Workspace settings</a>
+    </nav>
+
+    <!-- ===================== PROJECTS ===================== -->
+    <div class="panel stack" data-panel="projects">
+      <section class="card set">
+        <div class="set-h">
+          <div><h2>Projects</h2><p>Each project has its own recorder key and allowed websites.</p></div>
+          <div class="r">
+            <div class="field" style="width:240px;height:36px"><span class="ms">search</span>Find a project</div>
+            <button class="btn primary sm"><span class="ms">add</span>New project</button>
+          </div>
+        </div>
+        <table class="ptable">
+          <thead><tr><th>Project</th><th>Allowed websites</th><th>Record rate</th><th>Capture</th><th>Mask inputs</th><th>Network bodies</th><th>Recorded</th><th></th></tr></thead>
+          <tbody>
+            <tr class="sel" data-name="01 · Storefront demo">
+              <td><div class="pn"><span class="tile t-primary"><span class="ms fill">storefront</span></span><div><b>01 · Storefront demo</b><small>4c1e9a07b2d3</small></div></div></td>
+              <td><div class="origins"><span>https://shop.acme.io</span><em>+2 more</em></div></td>
+              <td><div class="rate"><b>50%</b><div class="progress"><span style="width:50%"></span></div></div></td>
+              <td><span class="badge secondary"><span class="ms">radio_button_checked</span>Eligible sessions</span></td>
+              <td><span class="flag on"><span class="ms">check_circle</span>On</span></td>
+              <td><span class="flag off"><span class="ms">do_not_disturb_on</span>Off</span></td>
+              <td><div class="recd"><b>41,882</b><small>31.6 GB</small></div></td>
+              <td><span class="ms" style="color:var(--primary)">chevron_right</span></td>
+            </tr>
+            <tr data-name="02 · Error-only checkout">
+              <td><div class="pn"><span class="tile t-red"><span class="ms fill">shopping_cart</span></span><div><b>02 · Error-only checkout</b><small>7a05d3e9c1f8</small></div></div></td>
+              <td><div class="origins"><span>https://checkout.acme.io</span></div></td>
+              <td><div class="rate"><b>100%</b><div class="progress"><span style="width:100%"></span></div></div></td>
+              <td><span class="badge destructive"><span class="ms">error</span>On error only</span></td>
+              <td><span class="flag on"><span class="ms">check_circle</span>On</span></td>
+              <td><span class="flag on"><span class="ms">check_circle</span>On</span></td>
+              <td><div class="recd"><b>6,328</b><small>6.8 GB</small></div></td>
+              <td><span class="ms muted">chevron_right</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Project editor -->
+      <section class="card set" style="animation-delay:.08s">
+        <div class="ed-h">
+          <span class="tile md t-primary"><span class="ms fill">storefront</span></span>
+          <div>
+            <h2 id="ed-name">01 · Storefront demo</h2>
+            <div class="meta">Project ID <span class="mono">4c1e9a07b2d3</span><span>·</span>41,882 sessions · 31.6 GB</div>
+          </div>
+          <div class="r"><button class="btn danger sm"><span class="ms">delete</span>Remove project</button></div>
+        </div>
+
+        <div class="row">
+          <div><h4><span class="ms" style="color:var(--primary)">code</span>Install the recorder</h4><p class="d">Paste this tag into the <code>&lt;head&gt;</code> of every page on your allowed websites. Sessions show up within a minute.</p></div>
+          <div class="ctl">
+            <div class="code">
+              <div class="code-h"><span class="ms">html</span>Recorder snippet<button class="btn quiet sm copy" data-copy='&lt;script src="https://rec.acme.io/r.js" data-key="9f2b7c41e08a5d36b1c4e2f7" async&gt;&lt;/script&gt;'><span class="ms">content_copy</span>Copy</button></div>
+              <pre><span class="tk-tag">&lt;script</span> <span class="tk-attr">src</span>=<span class="tk-str">"https://rec.acme.io/r.js"</span> <span class="tk-attr">data-key</span>=<span class="tk-str">"9f2b7c41e08a5d36b1c4e2f7"</span> <span class="tk-attr">async</span><span class="tk-tag">&gt;&lt;/script&gt;</span></pre>
+            </div>
+            <div class="code">
+              <div class="code-h"><span class="ms">person</span>Identify snippet <span class="tk-mut" style="font-weight:400">· optional, after sign-in</span><button class="btn quiet sm copy" data-copy='window.webrerun.identify({ id: "user-123", name: "Jane Doe", email: "jane@example.com" });'><span class="ms">content_copy</span>Copy</button></div>
+              <pre><span class="tk-mut">window.</span>webrerun.<span class="tk-fn">identify</span>({ <span class="tk-attr">id</span>: <span class="tk-str">"user-123"</span>, <span class="tk-attr">name</span>: <span class="tk-str">"Jane Doe"</span>, <span class="tk-attr">email</span>: <span class="tk-str">"jane@example.com"</span> });</pre>
+            </div>
+            <div>
+              <span class="lbl2">Project key</span>
+              <div class="keyline">
+                <div class="field input"><span class="ms">key</span><span class="mono">9f2b7c41e08a5d36b1c4e2f7</span></div>
+                <button class="btn quiet copy" data-copy="9f2b7c41e08a5d36b1c4e2f7"><span class="ms">content_copy</span>Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div><h4>Project name</h4><p class="d">Shown in the project switcher and on every session.</p></div>
+          <div class="ctl"><div class="field input" style="max-width:420px">01 · Storefront demo</div></div>
+        </div>
+
+        <div class="row">
+          <div><h4>Allowed websites</h4><p class="d">The recorder only runs on these origins. Include the scheme, and the port if there is one.</p></div>
+          <div class="ctl">
+            <div class="list">
+              <div class="li"><span class="ms">public</span><span class="mono">https://shop.acme.io</span><button class="btn ghost icon sm" title="Remove"><span class="ms">close</span></button></div>
+              <div class="li"><span class="ms">public</span><span class="mono">https://www.acme.io</span><button class="btn ghost icon sm" title="Remove"><span class="ms">close</span></button></div>
+              <div class="li"><span class="ms">laptop_mac</span><span class="mono">http://localhost:3000</span><span class="badge secondary">local</span><button class="btn ghost icon sm" title="Remove"><span class="ms">close</span></button></div>
+            </div>
+            <div class="add">
+              <div class="field input focus"><span class="ms">add_link</span><span class="mono">https://staging.acme.io</span></div>
+              <button class="btn tonal"><span class="ms">add</span>Add website</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div><h4>Record rate</h4><p class="d">Share of eligible visits that get recorded. Lower it to save storage on busy sites.</p></div>
+          <div class="ctl">
+            <div class="slider">
+              <div class="wrap">
+                <input class="range" type="range" min="0" max="100" value="50" aria-label="Record rate">
+                <div class="ticks"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+              </div>
+              <div class="field input pct"><span id="rate-v">50</span><span class="muted">%</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div><h4>Recording rules</h4><p class="d">Decide when a visit is eligible and when it is uploaded.</p></div>
+          <div class="ctl" style="gap:16px">
+            <div>
+              <span class="lbl2">Capture mode</span>
+              <div class="tabs seg"><button class="on"><span class="ms" style="font-size:18px">radio_button_checked</span>Record eligible sessions</button><button><span class="ms" style="font-size:18px">error</span>Upload when an error occurs</button></div>
+            </div>
+            <div>
+              <span class="lbl2">Page paths</span>
+              <div class="chips">
+                <span class="chip"><span class="v mono" style="font-weight:500;padding-left:12px">/products</span><span class="x"><span class="ms">close</span></span></span>
+                <span class="chip"><span class="v mono" style="font-weight:500;padding-left:12px">/cart</span><span class="x"><span class="ms">close</span></span></span>
+                <span class="chip"><span class="v mono" style="font-weight:500;padding-left:12px">/checkout</span><span class="x"><span class="ms">close</span></span></span>
+                <button class="btn quiet sm"><span class="ms">add</span>Add path</button>
+              </div>
+              <p class="hint" style="margin-top:8px">Each path includes its subpaths. Leave empty to record every allowed page.</p>
+            </div>
+            <div class="toggles">
+              <label class="tg"><span class="ms">badge</span><div><b>Require an identified user</b><small>Only record after <code class="mono" style="font-size:12px">webrerun.identify()</code> is called.</small></div><span class="switch off"></span></label>
+              <label class="tg"><span class="ms">verified_user</span><div><b>Require recording consent</b><small>Wait for your site to signal the visitor agreed to be recorded.</small></div><span class="switch"></span></label>
+              <label class="tg"><span class="ms">swap_horiz</span><div><b>Send a session ID header to the site’s backend</b><small>Lets your server logs link back to the replay.</small></div><span class="switch off"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div><h4>Privacy</h4><p class="d">What leaves the visitor’s browser. Applies to new recordings.</p></div>
+          <div class="ctl">
+            <div class="toggles">
+              <label class="tg"><span class="ms">password</span><div><b>Mask input values</b><small>Typed text is replaced with ••• before it is sent.</small></div><span class="switch"></span></label>
+              <label class="tg"><span class="ms">data_object</span><div><b>Save text request and response bodies</b><small>Shows payloads in the Network tab. May include personal data.</small></div><span class="switch off"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="set-f"><span class="ms">info</span>Changes apply to sessions that start after you save.<div class="r"><button class="btn quiet sm">Discard</button><button class="btn primary sm"><span class="ms">check</span>Save project</button></div></div>
+      </section>
+
+      <!-- Source maps -->
+      <section class="card set" style="animation-delay:.12s">
+        <div class="set-h">
+          <div class="sub-h"><span class="tile t-violet"><span class="ms fill">account_tree</span></span><div><h2>Source maps</h2><p>Turn minified stack traces in <b style="font-weight:600;color:var(--foreground)">01 · Storefront demo</b> into original files and lines.</p></div></div>
+        </div>
+        <div class="row">
+          <div><h4>Upload a map</h4><p class="d">Use a version 3 map, up to 4 MiB, for the exact script URL shown in the stack. Uploading again for the same URL replaces it.</p></div>
+          <div class="ctl">
+            <div>
+              <span class="lbl2">Compiled script URL</span>
+              <div class="field input"><span class="ms">link</span><span class="mono">https://shop.acme.io/assets/app.4f2c1a.js</span></div>
+            </div>
+            <div>
+              <span class="lbl2">Source map file</span>
+              <div class="drop has">
+                <span class="tile md t-violet"><span class="ms fill">description</span></span>
+                <div><b class="mono" style="font-weight:500">app.4f2c1a.js.map</b><small>1.2 MiB · ready to upload</small></div>
+                <div class="r"><a href="#">Replace</a><button class="btn ghost icon sm" title="Clear"><span class="ms">close</span></button></div>
+              </div>
+              <p class="hint" style="margin-top:8px">Drop a <code>.map</code> file here or browse. JSON only.</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="btn primary"><span class="ms">upload</span>Upload map</button>
+              <button class="btn quiet"><span class="ms">link_off</span>Remove map</button>
+            </div>
+            <div class="status"><span class="ms fill">check_circle</span>Source map saved for <span class="mono">…/assets/app.4f2c1a.js</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================== TEAM ===================== -->
+    <div class="panel stack" data-panel="team" hidden>
+      <section class="card set">
+        <div class="set-h">
+          <div><h2>Members</h2><p>Manage roles and which projects members can access.</p></div>
+          <div class="r">
+            <div class="field" style="width:240px;height:36px"><span class="ms">search</span>Find by email</div>
+            <a class="btn primary sm" href="#add-member" style="text-decoration:none"><span class="ms">person_add</span>Add member</a>
+          </div>
+        </div>
+        <table class="mtable">
+          <thead><tr><th>Member</th><th>Role</th><th>Project access</th><th style="text-align:right">Actions</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><div class="who"><div class="avatar" style="background:#6366f1">OW</div><div><b>owner@acme.io<span class="badge secondary">You</span></b><small>Signed in now</small></div></div></td>
+              <td><span class="badge" style="background:color-mix(in srgb,#8b5cf6 14%,transparent);color:color-mix(in srgb,#8b5cf6 75%,var(--foreground))"><span class="ms">workspace_premium</span>Owner</span></td>
+              <td><span class="muted"><span class="ms">all_inclusive</span> All projects</span></td>
+              <td><div class="rowact"><span class="hint">Can’t remove yourself</span></div></td>
+            </tr>
+            <tr class="hover">
+              <td><div class="who"><div class="avatar" style="background:#ec4899">PR</div><div><b>priya@acme.io</b><small>Added Nov 12</small></div></div></td>
+              <td>
+                <div class="pick open" id="role-pick">
+                  <button class="btn quiet sm"><span class="rdot" style="background:var(--primary)"></span>Admin<span class="ms chev">expand_more</span></button>
+                  <div class="menu">
+                    <h6>Role</h6>
+                    <div class="opt"><span class="tile t-violet"><span class="ms fill">workspace_premium</span></span><div><b>Owner</b><small>Everything, including members and workspace settings. Sees all projects.</small></div><span class="ms chk">check</span></div>
+                    <div class="opt sel"><span class="tile t-primary"><span class="ms fill">shield_person</span></span><div><b>Admin</b><small>Recording settings, source maps and data deletion for assigned projects.</small></div><span class="ms chk">check</span></div>
+                    <div class="opt"><span class="tile t-teal"><span class="ms fill">visibility</span></span><div><b>Viewer</b><small>Watches sessions and errors in assigned projects.</small></div><span class="ms chk">check</span></div>
+                    <div class="sep"></div>
+                    <div class="note"><span class="ms">info</span>Changes take effect after Save access.</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="pick">
+                  <button class="btn quiet sm"><span class="tile t-primary" style="width:20px;height:20px;border-radius:6px"><span class="ms fill" style="font-size:12px">storefront</span></span><span class="tile t-red" style="width:20px;height:20px;border-radius:6px;margin-left:-10px;box-shadow:0 0 0 2px var(--quiet-bg)"><span class="ms fill" style="font-size:12px">shopping_cart</span></span>2 projects<span class="ms chev">expand_more</span></button>
+                  <div class="menu" style="width:280px">
+                    <h6>Assigned projects</h6>
+                    <div class="ck"><span class="cb on"><span class="ms">check</span></span>01 · Storefront demo</div>
+                    <div class="ck"><span class="cb on"><span class="ms">check</span></span>02 · Error-only checkout</div>
+                  </div>
+                </div>
+              </td>
+              <td><div class="rowact"><button class="btn primary sm"><span class="ms">check</span>Save access</button><button class="btn quiet icon sm" title="Remove member"><span class="ms">person_remove</span></button></div></td>
+            </tr>
+            <tr>
+              <td><div class="who"><div class="avatar" style="background:#14b8a6">SA</div><div><b>sam@acme.io</b><small>Added Dec 2</small></div></div></td>
+              <td>
+                <div class="pick">
+                  <button class="btn quiet sm"><span class="rdot" style="background:#14b8a6"></span>Viewer<span class="ms chev">expand_more</span></button>
+                  <div class="menu">
+                    <h6>Role</h6>
+                    <div class="opt"><span class="tile t-violet"><span class="ms fill">workspace_premium</span></span><div><b>Owner</b><small>Everything, including members and workspace settings.</small></div><span class="ms chk">check</span></div>
+                    <div class="opt"><span class="tile t-primary"><span class="ms fill">shield_person</span></span><div><b>Admin</b><small>Recording settings and data for assigned projects.</small></div><span class="ms chk">check</span></div>
+                    <div class="opt sel"><span class="tile t-teal"><span class="ms fill">visibility</span></span><div><b>Viewer</b><small>Watches sessions and errors in assigned projects.</small></div><span class="ms chk">check</span></div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="pick">
+                  <button class="btn quiet sm"><span class="tile t-primary" style="width:20px;height:20px;border-radius:6px"><span class="ms fill" style="font-size:12px">storefront</span></span>01 · Storefront demo<span class="ms chev">expand_more</span></button>
+                  <div class="menu" style="width:280px">
+                    <h6>Assigned projects</h6>
+                    <div class="ck"><span class="cb on"><span class="ms">check</span></span>01 · Storefront demo</div>
+                    <div class="ck"><span class="cb"><span class="ms">check</span></span>02 · Error-only checkout</div>
+                  </div>
+                </div>
+              </td>
+              <td><div class="rowact"><button class="btn quiet icon sm" title="Remove member"><span class="ms">person_remove</span></button></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card set" id="add-member" style="animation-delay:.08s">
+        <div class="set-h"><div class="sub-h"><span class="tile t-emerald"><span class="ms fill">person_add</span></span><div><h2>Add member</h2><p>Create a sign-in for a teammate.</p></div></div></div>
+        <div class="row">
+          <div><h4>Account</h4><p class="d">WebRerun doesn’t send invitation emails. Share the initial password with your teammate yourself; they can change it from Account.</p></div>
+          <div class="ctl">
+            <div class="grid2">
+              <div><span class="lbl2">Member email</span><div class="field input"><span class="ms">mail</span><span class="ph">name@acme.io</span></div></div>
+              <div><span class="lbl2">Initial password</span><div class="field input"><span class="ms">lock</span><span class="ph">At least 8 characters</span><button class="btn ghost icon sm" style="margin-left:auto" title="Show password"><span class="ms">visibility</span></button></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div><h4>Access</h4><p class="d">Owners see every project. Admins and viewers only see the projects you pick.</p></div>
+          <div class="ctl">
+            <div>
+              <span class="lbl2">Role</span>
+              <div class="pick">
+                <button class="btn quiet"><span class="rdot" style="background:#14b8a6"></span>Viewer<span class="ms chev">expand_more</span></button>
+                <div class="menu">
+                  <h6>Role</h6>
+                  <div class="opt"><span class="tile t-violet"><span class="ms fill">workspace_premium</span></span><div><b>Owner</b><small>Everything, including members and workspace settings.</small></div><span class="ms chk">check</span></div>
+                  <div class="opt"><span class="tile t-primary"><span class="ms fill">shield_person</span></span><div><b>Admin</b><small>Recording settings and data for assigned projects.</small></div><span class="ms chk">check</span></div>
+                  <div class="opt sel"><span class="tile t-teal"><span class="ms fill">visibility</span></span><div><b>Viewer</b><small>Watches sessions and errors in assigned projects.</small></div><span class="ms chk">check</span></div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <span class="lbl2">Assigned projects</span>
+              <div class="chips">
+                <span class="pchk on"><span class="cb on"><span class="ms">check</span></span>01 · Storefront demo</span>
+                <span class="pchk"><span class="cb"><span class="ms">check</span></span>02 · Error-only checkout</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="set-f"><span class="ms">key</span>They’ll sign in with this email and password.<div class="r"><button class="btn primary sm"><span class="ms">person_add</span>Add member</button></div></div>
+      </section>
+    </div>
+
+    <!-- ===================== WORKSPACE SETTINGS ===================== -->
+    <div class="panel stack" data-panel="settings" hidden>
+      <div class="alert">
+        <span class="ms fill">warning</span>
+        <div><b>Sign-in rate limit is shared</b><p>Public sign-in shares one request limit. Set <code>WR_TRUST_PROXY=true</code> after configuring the reverse proxy to forward the client IP.</p></div>
+      </div>
+
+      <section class="card set">
+        <div class="set-h"><div><h2>Recording settings</h2><p>These limits apply to all projects.</p></div></div>
+        <div class="row">
+          <div><h4>Retention</h4><p class="d">Ended sessions older than this are deleted automatically.</p></div>
+          <div class="ctl"><div class="step-row"><div class="step" data-min="1" data-max="3650"><button title="Decrease"><span class="ms">remove</span></button><output>30</output><span class="u">days</span><button title="Increase"><span class="ms">add</span></button></div><span class="hint">1 to 3,650 days</span></div></div>
+        </div>
+        <div class="row">
+          <div><h4>Idle timeout</h4><p class="d">A session ends after this long without activity.</p></div>
+          <div class="ctl"><div class="step-row"><div class="step" data-min="1" data-max="120"><button title="Decrease"><span class="ms">remove</span></button><output>5</output><span class="u">min</span><button title="Increase"><span class="ms">add</span></button></div><span class="hint">1 to 120 minutes</span></div></div>
+        </div>
+        <div class="row">
+          <div><h4>Recording parts</h4><p class="d">Long sessions are uploaded in parts. A part closes at whichever limit comes first.</p></div>
+          <div class="ctl"><div class="grid2" style="max-width:520px">
+            <div><span class="lbl2">Part length</span><div class="step" data-min="5" data-max="240"><button title="Decrease"><span class="ms">remove</span></button><output>30</output><span class="u">min</span><button title="Increase"><span class="ms">add</span></button></div><p class="hint" style="margin-top:6px">5 to 240 minutes</p></div>
+            <div><span class="lbl2">Part size</span><div class="step" data-min="1" data-max="500"><button title="Decrease"><span class="ms">remove</span></button><output>50</output><span class="u">MB</span><button title="Increase"><span class="ms">add</span></button></div><p class="hint" style="margin-top:6px">1 to 500 MB</p></div>
+          </div></div>
+        </div>
+        <div class="row">
+          <div><h4>Session cap</h4><p class="d">Recording stops once a single session reaches this size.</p></div>
+          <div class="ctl"><div class="step-row"><div class="step" data-min="1" data-max="5000"><button title="Decrease"><span class="ms">remove</span></button><output>200</output><span class="u">MB</span><button title="Increase"><span class="ms">add</span></button></div><span class="hint">1 to 5,000 MB</span></div></div>
+        </div>
+        <div class="set-f"><span class="ok-msg"><span class="ms fill">check_circle</span>Settings saved.</span><div class="r"><button class="btn primary sm"><span class="ms">check</span>Save settings</button></div></div>
+      </section>
+
+      <section class="card set" style="animation-delay:.08s">
+        <div class="set-h"><div class="sub-h"><span class="tile del-tile"><span class="ms fill">person_remove</span></span><div><h2>Delete a user’s recordings</h2><p>Only ended sessions are deleted. Live sessions are listed separately.</p></div></div></div>
+        <div class="row">
+          <div><h4>Find the user</h4><p class="d">For privacy requests. Matches the ID or email passed to <code>identify()</code>. This can’t be undone.</p></div>
+          <div class="ctl">
+            <div>
+              <span class="lbl2">Project</span>
+              <div class="pick">
+                <button class="btn quiet"><span class="tile t-primary" style="width:22px;height:22px;border-radius:7px"><span class="ms fill" style="font-size:13px">storefront</span></span>01 · Storefront demo<span class="ms chev">expand_more</span></button>
+                <div class="menu" style="width:280px">
+                  <h6>Project</h6>
+                  <div class="ck" style="background:var(--tonal)"><span class="tile t-primary" style="width:22px;height:22px;border-radius:7px"><span class="ms fill" style="font-size:13px">storefront</span></span>01 · Storefront demo<span class="ms" style="margin-left:auto;color:var(--primary)">check</span></div>
+                  <div class="ck"><span class="tile t-red" style="width:22px;height:22px;border-radius:7px"><span class="ms fill" style="font-size:13px">shopping_cart</span></span>02 · Error-only checkout</div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <span class="lbl2">Match by</span>
+              <div style="display:flex;gap:10px;align-items:center">
+                <div class="tabs seg"><button>User ID</button><button class="on">Email</button></div>
+                <div class="field input" style="flex:1"><span class="ms">alternate_email</span><span class="mono">jordan.lee@gmail.com</span></div>
+              </div>
+            </div>
+            <div class="status" style="background:var(--surface-box)"><span class="ms fill">check_circle</span>Deleted 14 sessions.<span class="muted">1 live session skipped:</span><span class="mono">Kq3v9TzLm2Rx8BwN</span></div>
+          </div>
+        </div>
+        <div class="set-f"><span class="ms">warning</span>Deleted recordings can’t be restored.<div class="r"><button class="btn destructive sm"><span class="ms">delete</span>Delete user recordings</button></div></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+  // Theme switch
+  const root = document.documentElement;
+  const btns = document.querySelectorAll(".theme button");
+  const paint = () => btns.forEach(b => b.classList.toggle("on", (b.dataset.theme === "dark") === root.classList.contains("dark")));
+  btns.forEach(b => b.addEventListener("click", () => {
+    root.classList.toggle("dark", b.dataset.theme === "dark");
+    localStorage.setItem("wr-theme", b.dataset.theme);
+    paint();
+  }));
+  paint();
+
+  const $$ = (s, el = document) => el.querySelectorAll(s);
+  // Section tabs (deep-link with #team / #settings)
+  const show = (name) => {
+    $$("[data-tab]").forEach(a => a.classList.toggle("on", a.dataset.tab === name));
+    $$("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== name);
+  };
+  $$("[data-tab]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); show(a.dataset.tab); history.replaceState(null, "", "#" + a.dataset.tab); }));
+  if (["team", "settings"].includes(location.hash.slice(1))) show(location.hash.slice(1));
+
+  // Switches, checkboxes, segmented controls
+  $$(".tg").forEach(t => t.addEventListener("click", e => { e.preventDefault(); t.querySelector(".switch").classList.toggle("off"); }));
+  $$(".pchk").forEach(t => t.addEventListener("click", () => { t.classList.toggle("on"); t.querySelector(".cb").classList.toggle("on"); }));
+  $$(".menu .ck .cb").forEach(c => c.parentElement.addEventListener("click", () => c.classList.toggle("on")));
+  $$(".tabs.seg").forEach(g => $$("button", g).forEach(b => b.addEventListener("click", () => { $$("button", g).forEach(x => x.classList.toggle("on", x === b)); })));
+
+  // Pickers: one open at a time; picking a role updates the button
+  $$(".pick > .btn").forEach(b => b.addEventListener("click", e => {
+    e.stopPropagation();
+    const p = b.parentElement, was = p.classList.contains("open");
+    $$(".pick.open").forEach(x => x.classList.remove("open"));
+    p.classList.toggle("open", !was);
+  }));
+  $$(".menu").forEach(m => m.addEventListener("click", e => e.stopPropagation()));
+  $$(".menu .opt").forEach(o => o.addEventListener("click", () => {
+    const p = o.closest(".pick");
+    $$(".opt", p).forEach(x => x.classList.toggle("sel", x === o));
+    const dot = { Owner: "#8b5cf6", Admin: "var(--primary)", Viewer: "#14b8a6" }[o.querySelector("b").textContent];
+    p.querySelector(".btn").innerHTML = `<span class="rdot" style="background:${dot}"></span>${o.querySelector("b").textContent}<span class="ms chev">expand_more</span>`;
+    p.classList.remove("open");
+  }));
+  document.addEventListener("click", () => $$(".pick.open").forEach(x => x.classList.remove("open")));
+
+  // Record rate slider
+  const range = document.querySelector(".range");
+  const setRate = () => { range.style.setProperty("--v", range.value + "%"); document.getElementById("rate-v").textContent = range.value; };
+  range.addEventListener("input", setRate); setRate();
+
+  // Steppers
+  $$(".step").forEach(s => {
+    const out = s.querySelector("output"), [dec, inc] = $$("button", s);
+    const bump = d => out.textContent = Math.min(+s.dataset.max, Math.max(+s.dataset.min, +out.textContent + d));
+    dec.addEventListener("click", () => bump(-1)); inc.addEventListener("click", () => bump(1));
+  });
+
+  // Copy buttons
+  $$(".copy").forEach(b => b.addEventListener("click", async () => {
+    const html = b.innerHTML;
+    try { await navigator.clipboard.writeText(b.dataset.copy); } catch {}
+    b.innerHTML = '<span class="ms" style="color:var(--ok)">check</span>Copied';
+    setTimeout(() => b.innerHTML = html, 1500);
+  }));
+
+  // Project rows select the project being edited
+  $$(".ptable tbody tr").forEach(tr => tr.addEventListener("click", () => {
+    $$(".ptable tbody tr").forEach(x => x.classList.toggle("sel", x === tr));
+    document.getElementById("ed-name").textContent = tr.dataset.name;
+  }));
+</script>
+</body>
+</html>

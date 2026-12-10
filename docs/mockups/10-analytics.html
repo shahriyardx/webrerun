@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Behavior analytics</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting.
+  (() => {
+    const saved = localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from sc-dash globals.css + surfaces.css ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root { --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); }
+  /* Derived soft tones used by badges and tiles */
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --quiet-hover: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+    --hot: var(--chart-5);
+    --hot-soft: color-mix(in srgb, var(--chart-5) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; transition: background .25s, color .25s; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .mono { font-family: "Geist Mono", monospace; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 20px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+  .ms.fill { font-variation-settings: "FILL" 1, "opsz" 20; }
+
+  /* ============ Primitives ============ */
+  /* Button (rounded-full, h-10 / sm h-8) */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 500; white-space: nowrap; transition: box-shadow .15s, color .15s, transform .1s, background .15s; }
+  .btn:active { transform: scale(.97); }
+  .btn.sm { height: 32px; padding: 0 14px; gap: 6px; font-size: 13.5px; }
+  .btn.sm .ms { font-size: 18px; }
+  .btn.primary { background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255 / .15), rgb(0 0 0 / .05)); color: var(--primary-foreground); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 1px 2px rgb(0 0 0 / .15); }
+  .btn.primary:hover { background-color: color-mix(in srgb, var(--primary) 90%, transparent); }
+  .btn.quiet { background: var(--quiet-bg); color: var(--foreground); box-shadow: var(--quiet-ring); }
+  .btn.quiet .ms { color: var(--muted-foreground); }
+  .btn.quiet:hover, .btn.quiet[aria-expanded="true"] { color: var(--primary); box-shadow: var(--quiet-hover); }
+  .btn.quiet:hover .ms, .btn.quiet[aria-expanded="true"] .ms { color: var(--primary); }
+  .btn.tonal { background: var(--tonal); color: var(--tonal-fg); }
+  .btn.ghost:hover { background: var(--surface-2); }
+  .btn.icon { width: 40px; padding: 0; }
+  .btn.icon.sm { width: 32px; }
+
+  /* Badge (pill, h-5, text-xs) */
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .badge .ms { font-size: 14px; }
+  .badge.secondary { background: var(--surface-2); color: var(--foreground); }
+  .badge.destructive { background: var(--bad-soft); color: var(--destructive); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.hot { background: var(--hot-soft); color: var(--hot); }
+  .badge.primary { background: var(--primary); color: var(--primary-foreground); }
+  .badge.outline { box-shadow: inset 0 0 0 1px var(--border); }
+
+  /* Icon tile (Board UI) */
+  .tile { display: grid; place-items: center; flex: none; color: #fff; width: 32px; height: 32px; border-radius: 10px; background-image: linear-gradient(to bottom, rgb(255 255 255 / .2), rgb(0 0 0 / .1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
+  .tile .ms { font-size: 17px; }
+  .tile.md { width: 40px; height: 40px; border-radius: 12px; }
+  .tile.md .ms { font-size: 19px; }
+  .tile.plain { background: var(--quiet-bg); background-image: none; color: var(--muted-foreground); box-shadow: 0 1px 1px rgb(0 0 0 / .05), 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
+  .t-primary { background-color: var(--primary); } .t-violet { background-color: #8b5cf6; } .t-teal { background-color: #14b8a6; }
+  .t-amber { background-color: #f59e0b; } .t-pink { background-color: #ec4899; } .t-emerald { background-color: #10b981; }
+  .t-sky { background-color: #0ea5e9; } .t-red { background-color: #ef4444; }
+
+  /* Card: white surface, hairline + contact shadow */
+  .card { background: var(--surface-1); border-radius: var(--radius-2xl); box-shadow: var(--hairline); animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .card-h { display: flex; align-items: center; gap: 12px; padding: 20px 22px 0; }
+  .card-h h3 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+  .card-h p { color: var(--muted-foreground); font-size: 13px; }
+  .card-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  /* Tabs: pill list */
+  .tabs { display: inline-flex; padding: 4px; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent); }
+  .tabs button { padding: 0 14px; border-radius: 999px; font-weight: 500; color: color-mix(in srgb, var(--foreground) 60%, transparent); display: inline-flex; align-items: center; gap: 6px; }
+  .tabs button:hover { color: var(--foreground); }
+  .tabs button.on { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .12), inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .dark .tabs button.on { background: var(--background); }
+  /* Tabs: line */
+  .tabs-line { display: flex; gap: 26px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); padding: 0 22px; }
+  .tabs-line a { position: relative; padding: 10px 0 12px; color: var(--muted-foreground); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+  .tabs-line a:hover { color: var(--foreground); }
+  .tabs-line a.on { color: var(--foreground); font-weight: 600; }
+  .tabs-line a.on .ms { color: var(--primary); }
+  .tabs-line a.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 99px; background: var(--primary); }
+  .tabs-line .ms { font-size: 18px; }
+
+  /* Kbd */
+  .kbd { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 6px; font-family: "Geist Mono", monospace; font-size: 11px; color: var(--muted-foreground); background: var(--surface-2); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--foreground) 10%, transparent); }
+
+  /* Switch */
+  .switch { width: 36px; height: 20px; border-radius: 99px; background: var(--primary); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: right .2s; }
+  .switch.off { background: color-mix(in srgb, var(--foreground) 18%, transparent); }
+  .switch.off::after { right: 18px; }
+
+  /* Field (input) */
+  .field { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), inset 0 1px 2px rgb(0 0 0 / .04); }
+  .field .ms { font-size: 19px; }
+
+  /* ============ Layout ============ */
+  .app { display: grid; grid-template-columns: 264px 1fr; min-height: 100vh; }
+  aside { background: var(--sidebar); border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 12px; flex: none; position: relative; }
+  main { padding: 0 32px 48px; min-width: 0; }
+  .topbar { height: 68px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--background) 85%, transparent); backdrop-filter: blur(12px); }
+  .topbar .field { width: 420px; }
+  .topbar .field .kbd { margin-left: auto; }
+  .topbar .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .page-h { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 22px; }
+  .page-h h1 { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+  .page-h p { color: var(--muted-foreground); margin-top: 6px; display: flex; gap: 10px; align-items: center; }
+  .page-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .cmp { display: inline-flex; gap: 8px; align-items: center; font-weight: 500; color: var(--muted-foreground); padding: 0 4px; }
+
+  /* KPI cards (stat-box style) */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+  .kpi { padding: 18px 20px 0; overflow: hidden; position: relative; }
+  .kpi .top { display: flex; align-items: center; gap: 10px; }
+  .kpi .top span:not(.tile):not(.ms) { font-weight: 500; color: var(--muted-foreground); }
+  .kpi .top .more { margin-left: auto; color: var(--muted-foreground); font-size: 18px; }
+  .kpi .v { font-size: 32px; font-weight: 600; letter-spacing: -.03em; margin: 14px 0 6px; font-variant-numeric: tabular-nums; line-height: 1; }
+  .kpi .v small { font-size: 18px; color: var(--muted-foreground); font-weight: 500; }
+  .kpi .sub { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 12.5px; }
+  .kpi svg { display: block; width: calc(100% + 40px); height: 44px; margin: 12px -20px 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 380px; gap: 16px; margin-bottom: 16px; }
+  .chart { padding: 6px 12px 12px; }
+  .axis text { fill: var(--muted-foreground); font-size: 10.5px; font-family: "Geist Mono"; }
+  .legend { display: flex; gap: 16px; padding: 12px 22px 0; color: var(--muted-foreground); font-size: 12.5px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .fbar { display: flex; align-items: center; gap: 8px; padding: 14px 22px; flex-wrap: wrap; position: relative; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); }
+  .chip { display: inline-flex; align-items: center; height: 32px; border-radius: 999px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); overflow: hidden; font-size: 13px; }
+  .chip > span { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; height: 100%; }
+  .chip .k { color: var(--muted-foreground); font-weight: 500; padding-left: 12px; }
+  .chip .k .ms { font-size: 17px; }
+  .chip .op { color: var(--muted-foreground); background: var(--surface-box); }
+  .chip .v { font-weight: 600; }
+  .chip .x { padding: 0 10px 0 4px; color: var(--muted-foreground); cursor: pointer; }
+  .chip .x .ms { font-size: 16px; }
+  .chip .x:hover { color: var(--destructive); }
+  .chip:hover { box-shadow: var(--quiet-hover); }
+  .fbar .clear { color: var(--muted-foreground); font-weight: 500; font-size: 13px; padding: 0 6px; }
+  .fbar .r { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--muted-foreground); }
+  .fbar .r b { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--muted-foreground); font-size: 12.5px; padding: 12px 14px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent); white-space: nowrap; }
+  th.sort { color: var(--foreground); }
+  th .ms { font-size: 16px; vertical-align: -3px; }
+  td { padding: 12px 14px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); vertical-align: middle; }
+  tbody tr { transition: background .15s; }
+  tbody tr:hover, tbody tr.hover { background: var(--surface-box); }
+  tbody tr:hover .rowact, tbody tr.hover .rowact { opacity: 1; }
+  .cb { width: 18px; height: 18px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 22%, transparent); }
+  /* Theme toggle */
+  .theme { display: inline-flex; padding: 4px; height: 40px; border-radius: 999px; background: var(--field-card); box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent); }
+  .theme button { width: 32px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button .ms { font-size: 18px; }
+  .theme button.on { background: var(--card); color: var(--primary); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .dark .theme button.on { background: var(--background); }
+
+  /* ============ Sidebar: Board UI style ============ */
+  aside { gap: 14px; padding: 14px 12px; border-right: 1px solid var(--border); }
+  .dark aside { background: oklch(0.18 0 0); border-right-color: oklch(1 0 0 / 6%); }
+  .s-top { display: flex; align-items: center; gap: 10px; padding: 2px 2px 2px 4px; }
+  .s-top .avatar { width: 30px; height: 30px; font-size: 13px; }
+  .s-top b { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+  .s-chev { font-size: 16px; color: var(--muted-foreground); margin-left: -4px; }
+  .s-collapse { margin-left: auto; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .s-collapse:hover { background: var(--accent); color: var(--foreground); }
+  .s-collapse .ms { font-size: 19px; }
+  .s-search { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 12px; border-radius: 12px; background: var(--field-card); color: var(--muted-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent); cursor: text; }
+  .dark .s-search { background: oklch(0.235 0 0); box-shadow: none; }
+  .s-search .ms { font-size: 20px; }
+  .s-search .kbd { margin-left: auto; height: 22px; padding: 0 7px; font-size: 11.5px; background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); box-shadow: none; }
+  .s-nav, .s-foot { display: grid; gap: 4px; }
+  .s-foot { margin-top: auto; }
+  .s-item { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px 0 11px; border-radius: 12px; color: color-mix(in srgb, var(--foreground) 62%, transparent); text-decoration: none; font-weight: 500; font-size: 14.5px; transition: background .15s, color .15s; }
+  .s-item .ms { font-size: 21px; font-variation-settings: "FILL" 0, "wght" 300, "opsz" 24; color: inherit; }
+  .s-item:hover, .s-item.hover { background: var(--accent); color: var(--foreground); }
+  .dark .s-item:hover, .dark .s-item.hover { background: oklch(0.235 0 0); }
+  .s-item.on { color: #fff; background: oklch(0.6 0.2 259.66); background-image: linear-gradient(to bottom, rgb(255 255 255 / .12), rgb(0 0 0 / .04));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 0 0 1px oklch(0.52 0.2 259.66), 0 4px 14px -6px oklch(0.6 0.2 259.66 / .8); }
+  .s-item.on .ms { font-variation-settings: "FILL" 0, "wght" 400, "opsz" 24; }
+  .s-count { margin-left: auto; font-family: "Geist Mono", monospace; font-size: 11.5px; font-weight: 600; height: 20px; padding: 0 6px; border-radius: 6px; display: inline-flex; align-items: center; background: color-mix(in srgb, var(--foreground) 9%, transparent); color: var(--foreground); }
+  .s-item.on .s-count { background: rgb(255 255 255 / .9); color: oklch(0.5 0.2 259.66); }
+  .s-count.bad { background: var(--bad-soft); color: var(--destructive); }
+  .s-ws { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px 12px 10px 10px; border-radius: 14px; background: var(--surface-1); box-shadow: var(--hairline); cursor: pointer; }
+  .dark .s-ws { background: oklch(0.235 0 0); box-shadow: none; }
+  .s-ws b { display: block; font-weight: 600; }
+  .s-ws small { color: var(--muted-foreground); font-size: 13px; }
+  .s-ws > .ms { margin-left: auto; color: var(--muted-foreground); }
+  .crumbs { display: flex; align-items: center; gap: 4px; font-weight: 500; }
+  .crumbs .ms { font-size: 18px; }
+  .crumbs b { font-weight: 600; }
+
+  /* ============ Behavior analytics ============ */
+  .view[hidden] { display: none; }
+  .kpi { padding-bottom: 18px; }
+  .kpi .v { margin: 14px 0 8px; }
+  .kpi .v.path { font-size: 17px; letter-spacing: 0; font-family: "Geist Mono", monospace; font-weight: 500; line-height: 1.35; margin: 14px 0 6px; }
+
+  /* Dropdown (custom select) + popover */
+  .dd { position: relative; }
+  .dd .btn .val { font-weight: 600; }
+  .menu { position: absolute; top: calc(100% + 8px); left: 0; min-width: 260px; background: var(--popover); border-radius: var(--radius-2xl); z-index: 30; padding: 6px; display: none;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 24px 48px -12px rgb(0 0 0 / .28); animation: pop .22s cubic-bezier(.2,.8,.2,1) both; }
+  .dd.open .menu { display: block; }
+  .menu.right { left: auto; right: 0; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  .menu h6 { font-size: 12px; font-weight: 500; color: var(--muted-foreground); padding: 8px 10px 4px; }
+  .mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px; border-radius: 12px; text-align: left; font-weight: 500; }
+  .mi:hover, .mi.hl { background: var(--accent); }
+  .mi .ms { font-size: 18px; color: var(--muted-foreground); }
+  .mi .check { margin-left: auto; color: var(--primary); }
+  .mi small { margin-left: auto; color: var(--muted-foreground); font-size: 12px; font-family: "Geist Mono", monospace; }
+  .mi.sel { color: var(--primary); }
+  .mi.sel .ms { color: var(--primary); }
+  .menu .search { padding: 4px 4px 6px; border-bottom: 1px solid var(--border); margin: 0 -6px 4px; padding: 4px 10px 10px; }
+  .menu .search .field { height: 36px; color: var(--foreground); }
+  .menu .search .field .ms { color: var(--muted-foreground); }
+  .menu .foot { display: flex; gap: 10px; align-items: center; margin: 6px -6px -6px; padding: 9px 14px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; background: var(--surface-box); border-radius: 0 0 var(--radius-2xl) var(--radius-2xl); }
+  .caret { width: 1.5px; height: 16px; background: var(--primary); margin-left: -8px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .bar { width: 64px; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-left: 10px; }
+  .bar i { display: block; height: 100%; background: color-mix(in srgb, var(--primary) 60%, transparent); border-radius: 99px; }
+
+  /* Builder */
+  .builder { position: relative; z-index: 5; margin-bottom: 16px; animation: none; }
+  .builder .card-h { padding-bottom: 2px; }
+  .steps { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; padding: 18px 22px 20px; }
+  .step { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 5px; border-radius: 999px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); transition: box-shadow .15s; }
+  .step:hover { box-shadow: var(--quiet-hover); }
+  .step .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; color: var(--primary-foreground); background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255 / .18), rgb(0 0 0 / .06)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25); font-variant-numeric: tabular-nums; }
+  .step .p { font-family: "Geist Mono", monospace; font-size: 12.5px; font-weight: 500; }
+  .step .x { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--muted-foreground); }
+  .step .x .ms { font-size: 16px; }
+  .step .x:hover { background: var(--bad-soft); color: var(--destructive); }
+  .step .grip { color: color-mix(in srgb, var(--foreground) 25%, transparent); font-size: 18px; margin-right: -6px; cursor: grab; }
+  .link-arrow { color: color-mix(in srgb, var(--foreground) 28%, transparent); font-size: 18px; }
+  .add-step { height: 42px; width: 42px; justify-content: center; margin-left: 6px; padding: 0; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--primary); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 35%, transparent); background-image: none; }
+  .add-step:hover { background: var(--pri-soft); }
+  .add-step .ms { font-size: 19px; }
+  .builder .meta { display: flex; align-items: center; gap: 12px; padding: 12px 22px; border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--muted-foreground); font-size: 12.5px; background: var(--surface-box); border-radius: 0 0 var(--radius-2xl) var(--radius-2xl); }
+  .builder .meta .ms { font-size: 16px; }
+  .builder .meta .r { margin-left: auto; display: flex; gap: 14px; align-items: center; }
+  .builder .meta a { color: var(--primary); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .ran { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Funnel chart */
+  .fchart { display: grid; grid-template-columns: repeat(5, 1fr); padding: 10px 22px 0; position: relative; }
+  .fchart .grid-lines { position: absolute; left: 22px; right: 22px; top: 10px; height: 260px; display: grid; grid-template-rows: repeat(4, 1fr); pointer-events: none; }
+  .fchart .grid-lines i { border-top: 1px dashed color-mix(in srgb, var(--foreground) 8%, transparent); position: relative; }
+  .fchart .grid-lines i::after { content: attr(data-l); position: absolute; right: 0; top: -9px; font: 500 10.5px "Geist Mono", monospace; color: var(--muted-foreground); background: var(--surface-1); padding-left: 6px; }
+  .fcol { position: relative; }
+  .fbar-wrap { height: 260px; display: flex; align-items: flex-end; justify-content: center; padding: 0 14px; position: relative; }
+  .fbar-stack { width: 100%; max-width: 150px; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .fdrop { border-radius: 12px 12px 0 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--foreground) 7%, transparent) 0 6px, transparent 6px 12px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .fdrop.bad { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--destructive) 22%, transparent) 0 6px, color-mix(in srgb, var(--destructive) 6%, transparent) 6px 12px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destructive) 35%, transparent); }
+  .ffill { border-radius: 12px; background: var(--chart-1); background-image: linear-gradient(to bottom, rgb(255 255 255 / .18), rgb(0 0 0 / .05)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 6px 18px -8px color-mix(in srgb, var(--chart-1) 70%, transparent); position: relative; transform-origin: bottom; animation: grow .8s cubic-bezier(.2,.7,.2,1) both; }
+  .fdrop + .ffill { border-radius: 0 0 12px 12px; }
+  .fcol:first-child .ffill { border-radius: 12px; }
+  @keyframes grow { from { transform: scaleY(0); } }
+  .ffill b { position: absolute; top: 10px; left: 0; right: 0; text-align: center; color: #fff; font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgb(0 0 0 / .2); }
+  .fcol.last .ffill { background-color: var(--chart-2); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 6px 18px -8px color-mix(in srgb, var(--chart-2) 70%, transparent); }
+  .conv { position: absolute; z-index: 2; left: 0; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px; }
+  .conv .pill { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 10px 0 6px; border-radius: 999px; background: var(--surface-1); font-weight: 600; font-size: 12.5px; box-shadow: var(--quiet-ring); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .conv .pill .ms { font-size: 16px; color: var(--ok); }
+  .conv .pill.bad { color: var(--destructive); box-shadow: 0 0 0 1px color-mix(in srgb, var(--destructive) 40%, transparent), 0 0 0 4px var(--bad-soft); }
+  .conv .pill.bad .ms { color: var(--destructive); }
+  .flabel { padding: 14px 12px 18px; text-align: center; display: grid; gap: 3px; justify-items: center; }
+  .flabel .sn { font-size: 11.5px; font-weight: 600; color: var(--muted-foreground); letter-spacing: .04em; text-transform: uppercase; }
+  .flabel .p { font-family: "Geist Mono", monospace; font-size: 12.5px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .flabel .c { font-size: 20px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .flabel .s { color: var(--muted-foreground); font-size: 12.5px; }
+  .fdrops { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .fdrops > div { padding: 14px 16px 16px; display: grid; gap: 6px; justify-items: center; align-content: center; text-align: center; border-left: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); }
+  .fdrops > div:first-child { border-left: 0; }
+  .fdrops .d { font-size: 13px; color: var(--muted-foreground); }
+  .fdrops .d b { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fdrops .bad .d b { color: var(--destructive); }
+  .fdrops .bad { background: linear-gradient(to bottom, var(--bad-soft), transparent); }
+  .fdrops a { color: var(--primary); font-weight: 600; text-decoration: none; font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; }
+  .fdrops a .ms { font-size: 16px; }
+  .fdrops .done { color: var(--ok); font-weight: 600; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  .fdrops .done .ms { font-size: 18px; }
+
+  /* Drop-off detail */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; margin-top: 16px; align-items: start; }
+  .split td { white-space: nowrap; }
+  .split td[colspan] { white-space: normal; }
+  td .pathc { font-family: "Geist Mono", monospace; font-size: 12.5px; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  th.num { text-align: right; }
+  .rate { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+  .rate .bar { margin: 0; width: 90px; height: 6px; }
+  .rate .bar i { background: color-mix(in srgb, var(--foreground) 30%, transparent); }
+  tr.bad .rate .bar i { background: var(--destructive); }
+  tr.bad .rate b { color: var(--destructive); }
+  .sn-dot { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--surface-2); }
+  tr.bad .sn-dot { background: var(--bad-soft); color: var(--destructive); }
+  tr.open td { background: var(--surface-box); border-bottom: 0; }
+  .replays { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 14px 14px 52px; background: var(--surface-box); }
+  .rp { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 6px; border-radius: 999px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); font-family: "Geist Mono", monospace; font-size: 12px; color: var(--foreground); text-decoration: none; }
+  .rp .ms { font-size: 16px; color: var(--primary); font-variation-settings: "FILL" 1; }
+  .rp:hover { box-shadow: var(--quiet-hover); color: var(--primary); }
+  .rp small { color: var(--muted-foreground); font-family: "Google Sans Flex", sans-serif; }
+
+  /* Inset empty state */
+  .inset-label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .05em; padding: 18px 22px 0; }
+  .inset-label .ms { font-size: 16px; }
+  .empty { margin: 12px 16px 16px; border-radius: var(--radius-xl); padding: 22px 20px 20px; text-align: center; display: grid; justify-items: center; gap: 8px;
+    background: radial-gradient(120% 80% at 50% 0%, var(--pri-soft), transparent 70%), var(--surface-box); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent); }
+  .empty h4 { font-size: 15px; font-weight: 600; margin-top: 4px; }
+  .empty p { color: var(--muted-foreground); font-size: 13px; max-width: 280px; }
+  .ghost-f { display: flex; align-items: flex-end; gap: 6px; height: 56px; }
+  .ghost-f i { width: 26px; border-radius: 7px; background: color-mix(in srgb, var(--primary) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 25%, transparent); }
+  .ghost-f i:nth-child(1) { height: 100%; } .ghost-f i:nth-child(2) { height: 68%; opacity: .8; } .ghost-f i:nth-child(3) { height: 44%; opacity: .6; } .ghost-f i:nth-child(4) { height: 24%; opacity: .45; }
+  .starter { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; }
+  .starter button { height: 30px; padding: 0 12px; border-radius: 999px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); font-size: 12.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+  .starter button:hover { box-shadow: var(--quiet-hover); color: var(--primary); }
+  .starter .mono { font-size: 11.5px; color: var(--muted-foreground); }
+
+  /* Click map */
+  .cm { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  .cm-main { display: grid; gap: 16px; }
+  .cm-side { display: grid; gap: 16px; align-content: start; }
+  .browser { margin: 16px 22px 0; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 12px 32px -16px rgb(0 0 0 / .3); background: var(--surface-1); }
+  .chrome { height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--surface-2); border-bottom: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .chrome .dots { display: flex; gap: 6px; }
+  .chrome .dots i { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--foreground) 16%, transparent); }
+  .chrome .addr { flex: 1; max-width: 420px; margin: 0 auto; height: 24px; border-radius: 999px; background: var(--surface-1); display: flex; align-items: center; gap: 6px; padding: 0 10px; font: 12px "Geist Mono", monospace; color: var(--muted-foreground); }
+  .chrome .addr b { color: var(--foreground); font-weight: 500; }
+  .chrome .addr .ms { font-size: 14px; }
+  .stage { position: relative; aspect-ratio: 5 / 3; }
+  /* wireframe of /cart, laid out on the same 20x12 grid the API returns */
+  .wf { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(20, 1fr); grid-template-rows: repeat(12, 1fr); --ink: color-mix(in srgb, var(--foreground) 11%, transparent); --ink2: color-mix(in srgb, var(--foreground) 6%, transparent); transition: opacity .2s; }
+  .wf > * { border-radius: 6px; }
+  .wf .hdr { grid-area: 1 / 1 / 2 / 21; border-radius: 0; border-bottom: 1px solid var(--ink2); display: flex; align-items: center; gap: 18px; padding: 0 3%; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--foreground) 55%, transparent); }
+  .wf .hdr .logo { display: flex; align-items: center; gap: 6px; color: var(--foreground); font-size: 13px; }
+  .wf .hdr .logo i { width: 18px; height: 18px; border-radius: 6px; background: #14b8a6; }
+  .wf .hdr span.nav { font-weight: 500; }
+  .wf .hdr .cart { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  .wf .hdr .cart .ms { font-size: 18px; }
+  .wf .title { grid-area: 2 / 2 / 3 / 12; align-self: end; font-size: 20px; font-weight: 600; letter-spacing: -.02em; color: var(--foreground); }
+  .wf .title small { font-size: 13px; color: var(--muted-foreground); font-weight: 500; margin-left: 6px; }
+  .wf .item { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 14px; align-items: center; padding: 0 12px; background: var(--ink2); margin: 6px 0; }
+  .wf .item .img { width: 52px; height: 52px; border-radius: 10px; background: linear-gradient(135deg, color-mix(in srgb, #f59e0b 45%, transparent), color-mix(in srgb, #ec4899 35%, transparent)); }
+  .wf .item:nth-of-type(3) .img { background: linear-gradient(135deg, color-mix(in srgb, #0ea5e9 45%, transparent), color-mix(in srgb, #8b5cf6 35%, transparent)); }
+  .wf .item b { display: block; font-size: 13px; font-weight: 600; color: var(--foreground); }
+  .wf .item small { font-size: 11.5px; color: var(--muted-foreground); }
+  .wf .qty { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--ink); font-size: 12px; color: var(--foreground); }
+  .wf .price { font-size: 13px; font-weight: 600; color: var(--foreground); font-variant-numeric: tabular-nums; }
+  .wf .rm { color: var(--muted-foreground); font-size: 16px; }
+  .wf .i1 { grid-area: 3 / 2 / 6 / 14; }
+  .wf .i2 { grid-area: 6 / 2 / 9 / 14; }
+  .wf .sum { grid-area: 3 / 15 / 11 / 20; background: var(--ink2); padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--muted-foreground); }
+  .wf .sum b { color: var(--foreground); font-size: 13px; }
+  .wf .sum .row { display: flex; justify-content: space-between; }
+  .wf .sum .row span:last-child { color: var(--foreground); font-variant-numeric: tabular-nums; }
+  .wf .sum .promo { display: flex; gap: 6px; margin-top: 4px; }
+  .wf .sum .promo i { flex: 1; height: 28px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--ink); font-style: normal; display: flex; align-items: center; padding: 0 8px; }
+  .wf .sum .promo u { text-decoration: none; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--ink); display: flex; align-items: center; color: var(--foreground); font-weight: 600; }
+  .wf .sum .tot { border-top: 1px solid var(--ink); padding-top: 8px; margin-top: auto; }
+  .wf .sum .tot span:last-child { font-weight: 700; font-size: 14px; }
+  .wf .sum .cta { height: 36px; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 82%, transparent); color: var(--background); display: grid; place-items: center; font-weight: 600; font-size: 12.5px; }
+  .wf .sum .cont { text-align: center; text-decoration: underline; }
+  .wf .ftr { grid-area: 12 / 1 / 13 / 21; border-radius: 0; border-top: 1px solid var(--ink2); }
+  .heat { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: normal; transition: opacity .2s; }
+  .cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(20, 1fr); grid-template-rows: repeat(12, 1fr); gap: 1px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .cells span { display: grid; place-items: center; font: 600 10px "Geist Mono", monospace; color: #fff; border-radius: 3px; }
+  .stage.grid .cells { opacity: 1; pointer-events: auto; }
+  .stage.grid .heat { opacity: 0; }
+  .stage.grid .wf { opacity: .55; }
+  .marker { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #fff; color: #111; font: 700 11px "Google Sans Flex", sans-serif; display: grid; place-items: center; box-shadow: 0 0 0 2px rgb(0 0 0 / .55), 0 2px 6px rgb(0 0 0 / .35); }
+  .stage.grid .marker { display: none; }
+  .scale { display: flex; align-items: center; gap: 10px; padding: 14px 22px 18px; color: var(--muted-foreground); font-size: 12.5px; }
+  .scale .ramp { width: 160px; height: 8px; border-radius: 99px; background: linear-gradient(to right, rgb(59 130 246 / .5), #22c55e, #facc15, #f97316, #ef4444); }
+  .scale .r { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+  .scale .ms { font-size: 16px; }
+  .spots { padding: 8px 10px 10px; display: grid; gap: 2px; }
+  .spot { display: grid; grid-template-columns: 26px 46px 1fr auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 14px; cursor: pointer; }
+  .spot:hover, .spot.hl { background: var(--surface-box); }
+  .spot .rk { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; background: var(--surface-2); }
+  .spot:first-child .rk { background: #ef4444; color: #fff; }
+  .spot .loc { width: 46px; aspect-ratio: 5/3; border-radius: 5px; background: var(--surface-2); position: relative; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .spot .loc i { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 3px rgb(239 68 68 / .25); }
+  .spot b { font-weight: 600; display: block; font-size: 13.5px; }
+  .spot small { color: var(--muted-foreground); font-family: "Geist Mono", monospace; font-size: 11.5px; }
+  .spot .ct { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .spot .ct small { display: block; font-family: inherit; font-weight: 500; }
+  .frus { padding: 10px 12px 14px; display: grid; gap: 8px; }
+  .fl { display: grid; grid-template-columns: 40px 1fr auto; gap: 2px 12px; align-items: center; padding: 12px; border-radius: var(--radius-xl); background: var(--surface-box); text-decoration: none; color: inherit; transition: background .15s, box-shadow .15s; }
+  .fl:hover { background: var(--surface-1); box-shadow: var(--quiet-hover); }
+  .fl b { font-weight: 600; display: block; }
+  .fl small { color: var(--muted-foreground); font-size: 12.5px; }
+  .fl > .ms { color: var(--primary); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); padding: 14px 8px 16px; }
+  .stats > div { padding: 0 14px; border-left: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .stats > div:first-child { border-left: 0; }
+  .stats b { display: block; font-size: 22px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stats small { color: var(--muted-foreground); font-size: 12px; }
+  .note { display: flex; gap: 8px; align-items: flex-start; margin: 0 12px 12px; padding: 10px 12px; border-radius: 12px; background: var(--warn-soft); color: color-mix(in srgb, var(--warn) 70%, var(--foreground)); font-size: 12.5px; }
+  .note .ms { font-size: 17px; color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ========== Sidebar ========== -->
+  <aside>
+    <div class="s-top">
+      <div class="avatar" style="background:color-mix(in srgb,var(--foreground) 14%,transparent);color:var(--foreground)">O</div>
+      <b>owner</b><span class="ms s-chev">unfold_more</span>
+      <button class="s-collapse" title="Collapse sidebar"><span class="ms">dock_to_right</span></button>
+    </div>
+    <div class="s-search"><span class="ms">search</span>Quick Search<span class="kbd">⌘K</span></div>
+    <nav class="s-nav">
+      <a class="s-item" href="#"><span class="ms">home</span>Overview</a>
+      <a class="s-item" href="#"><span class="ms">smart_display</span>Sessions</a>
+      <a class="s-item" href="#"><span class="ms">warning</span>Errors</a>
+      <a class="s-item" href="#"><span class="ms">bug_report</span>Issues</a>
+      <a class="s-item on" href="#" aria-current="page"><span class="ms">monitoring</span>Analytics</a>
+      <a class="s-item" href="#"><span class="ms">lan</span>Network</a>
+      <a class="s-item" href="#"><span class="ms">folder_open</span>Projects</a>
+    </nav>
+    <div class="s-foot">
+      <a class="s-item" href="#"><span class="ms">admin_panel_settings</span>Administration</a>
+      <a class="s-item" href="#"><span class="ms">account_circle</span>Account</a>
+      <div class="s-ws">
+        <span class="tile md t-primary"><span class="ms fill">storefront</span></span>
+        <div><b>01 · Storefront demo</b><small>Kept 30 days</small></div>
+        <span class="ms">expand_more</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========== Main ========== -->
+  <main>
+    <div class="topbar">
+      <div class="crumbs"><span class="muted">Storefront demo</span><span class="ms muted">chevron_right</span><b>Analytics</b></div>
+      <div class="r">
+        <div class="theme" role="radiogroup" aria-label="Theme">
+          <button data-theme="light" title="Light"><span class="ms">light_mode</span></button>
+          <button data-theme="dark" title="Dark"><span class="ms">dark_mode</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-h">
+      <div>
+        <h1>Behavior analytics</h1>
+        <p>Follow page journeys and see where visitors click.</p>
+      </div>
+      <div class="r">
+        <div class="tabs" role="tablist" aria-label="Analytics views">
+          <button class="on" data-view="funnel" role="tab"><span class="ms">filter_alt</span>Funnels</button>
+          <button data-view="clicks" role="tab"><span class="ms">ads_click</span>Click maps</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== FUNNELS ===================== -->
+    <section class="view" id="v-funnel">
+      <div class="card builder">
+        <div class="card-h">
+          <div><h3>Funnel steps</h3><p>Sessions that visit these pages in this order</p></div>
+          <div class="r">
+            <div class="dd">
+              <button class="btn quiet" aria-expanded="false"><span class="ms">calendar_today</span><span class="val">Last 7 days</span><span class="mono muted" style="font-size:12.5px">Dec 3 – 10</span><span class="ms">expand_more</span></button>
+              <div class="menu right" role="listbox">
+                <h6>Date range</h6>
+                <button class="mi"><span class="ms">schedule</span>Last 24 hours</button>
+                <button class="mi sel"><span class="ms">date_range</span>Last 7 days<span class="ms check">check</span></button>
+                <button class="mi"><span class="ms">calendar_month</span>Last 30 days</button>
+              </div>
+            </div>
+            <button class="btn primary"><span class="ms fill">play_arrow</span>Run funnel</button>
+          </div>
+        </div>
+        <div class="steps">
+          <span class="step"><span class="n">1</span><span class="p">/products</span><button class="x" title="Remove step"><span class="ms">close</span></button></span>
+          <span class="ms link-arrow">arrow_forward</span>
+          <span class="step"><span class="n">2</span><span class="p">/products/studio-tote</span><button class="x" title="Remove step"><span class="ms">close</span></button></span>
+          <span class="ms link-arrow">arrow_forward</span>
+          <span class="step"><span class="n">3</span><span class="p">/cart</span><button class="x" title="Remove step"><span class="ms">close</span></button></span>
+          <span class="ms link-arrow">arrow_forward</span>
+          <span class="step"><span class="n">4</span><span class="p">/checkout</span><button class="x" title="Remove step"><span class="ms">close</span></button></span>
+          <span class="ms link-arrow">arrow_forward</span>
+          <span class="step"><span class="n">5</span><span class="p">/order-received</span><button class="x" title="Remove step"><span class="ms">close</span></button></span>
+          <button class="add-step" title="Add step (up to 8)" aria-label="Add step"><span class="ms">add</span></button>
+        </div>
+        <div class="meta">
+          <span class="ran"><span class="ms">info</span>Paths match exactly, query strings ignored · 2 to 8 steps</span>
+          <div class="r">
+            <span class="ran"><span class="ms">history</span>Ran 2 min ago</span>
+            <a href="#"><span class="ms">link</span>Copy link</a>
+          </div>
+        </div>
+      </div>
+
+      <section class="kpis">
+        <div class="card kpi">
+          <div class="top"><span class="tile t-primary"><span class="ms fill">login</span></span><span>Entered funnel</span></div>
+          <div class="v">4,812</div>
+          <div class="sub">sessions viewed <span class="mono">/products</span></div>
+        </div>
+        <div class="card kpi" style="animation-delay:.05s">
+          <div class="top"><span class="tile t-emerald"><span class="ms fill">task_alt</span></span><span>Completed</span></div>
+          <div class="v">486</div>
+          <div class="sub">reached <span class="mono">/order-received</span></div>
+        </div>
+        <div class="card kpi" style="animation-delay:.1s">
+          <div class="top"><span class="tile t-violet"><span class="ms fill">percent</span></span><span>Overall conversion</span></div>
+          <div class="v">10.1<small>%</small></div>
+          <div class="sub">from step 1 to step 5</div>
+        </div>
+        <div class="card kpi" style="animation-delay:.15s">
+          <div class="top"><span class="tile t-red"><span class="ms fill">trending_down</span></span><span>Biggest drop-off</span></div>
+          <div class="v">56.5<small>%</small></div>
+          <div class="sub"><span class="badge destructive">632 left</span>at <span class="mono">/checkout</span></div>
+        </div>
+      </section>
+
+      <div class="card" style="animation-delay:.18s">
+        <div class="card-h">
+          <div><h3>Conversion funnel</h3><p>Last 7 days · 5 steps · counted per session</p></div>
+          <div class="r">
+            <div class="legend" style="padding:0"><span><i style="background:var(--chart-1)"></i>Reached step</span><span><i style="background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--foreground) 25%,transparent) 0 2px,transparent 2px 4px)"></i>Dropped before step</span></div>
+          </div>
+        </div>
+        <div class="fchart" id="fchart">
+          <div class="grid-lines"><i data-l="4.8k"></i><i data-l="3.6k"></i><i data-l="2.4k"></i><i data-l="1.2k"></i></div>
+        </div>
+        <div class="fdrops" id="fdrops"></div>
+      </div>
+
+      <div class="split">
+        <div class="card" style="animation-delay:.22s">
+          <div class="card-h"><div><h3>Drop-off by step</h3><p>Open a step to watch recordings of people who left there</p></div></div>
+          <table style="margin-top:12px">
+            <thead><tr><th style="width:52px"></th><th>Left after</th><th class="num">Reached</th><th class="num">Continued</th><th class="num">Dropped</th><th class="num">Drop rate</th><th style="text-align:right">Replays</th></tr></thead>
+            <tbody id="drows"></tbody>
+          </table>
+        </div>
+
+        <div class="card" style="animation-delay:.26s;align-self:start">
+          <div class="inset-label"><span class="ms">visibility</span>Before running · empty state</div>
+          <div class="empty">
+            <div class="ghost-f"><i></i><i></i><i></i><i></i></div>
+            <h4>Map a journey to see where people leave</h4>
+            <p>Add at least two page paths in the order visitors take them, then run the funnel.</p>
+            <div class="starter">
+              <button><span class="mono">/products</span><span class="ms" style="font-size:14px">arrow_forward</span><span class="mono">/cart</span></button>
+              <button><span class="mono">/cart</span><span class="ms" style="font-size:14px">arrow_forward</span><span class="mono">/checkout</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CLICK MAPS ===================== -->
+    <section class="view" id="v-clicks" hidden>
+      <div class="card builder">
+        <div class="card-h" style="padding-bottom:20px">
+          <div class="dd open" id="url-dd">
+            <button class="btn quiet" aria-expanded="true" style="height:44px;padding-left:12px"><span class="ms">web</span><span class="muted">Page</span><span class="mono" style="font-weight:600">/cart</span><span class="ms">expand_more</span></button>
+            <div class="menu" style="width:380px">
+              <div class="search"><div class="field"><span class="ms">search</span><span class="mono">/ca</span><span class="caret"></span></div></div>
+              <h6>Most viewed pages · last 7 days</h6>
+              <button class="mi sel hl"><span class="ms">web</span><span class="mono">/cart</span><small>6,140</small><span class="ms check" style="margin-left:8px">check</span></button>
+              <button class="mi"><span class="ms">web</span><span class="mono">/products</span><small>18,902</small></button>
+              <button class="mi"><span class="ms">web</span><span class="mono">/products/studio-tote</span><small>7,355</small></button>
+              <button class="mi"><span class="ms">web</span><span class="mono">/checkout</span><small>3,284</small></button>
+              <button class="mi"><span class="ms">web</span><span class="mono">/order-received</span><small>1,197</small></button>
+              <div class="foot"><span class="kbd">↵</span> use typed path <span class="kbd">esc</span> close</div>
+            </div>
+          </div>
+          <div class="dd">
+            <button class="btn quiet" aria-expanded="false" style="height:44px"><span class="ms">calendar_today</span><span class="val">Last 7 days</span><span class="ms">expand_more</span></button>
+            <div class="menu" role="listbox">
+              <h6>Date range</h6>
+              <button class="mi"><span class="ms">schedule</span>Last 24 hours</button>
+              <button class="mi sel"><span class="ms">date_range</span>Last 7 days<span class="ms check">check</span></button>
+              <button class="mi"><span class="ms">calendar_month</span>Last 30 days</button>
+            </div>
+          </div>
+          <div class="r">
+            <span class="muted" style="font-size:12.5px">Built from the 12 most recent recordings of this page</span>
+            <button class="btn primary"><span class="ms fill">ads_click</span>Show clicks</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cm">
+        <div class="cm-main">
+        <div class="card" style="animation-delay:.05s">
+          <div class="card-h">
+            <div><h3>Clicks on <span class="mono" style="font-weight:600">/cart</span></h3><p><b id="tot" style="color:var(--foreground)"></b> clicks from 11 readable recordings in a sample of 12 recent sessions</p></div>
+            <div class="r"><div class="tabs" id="mode"><button class="on" data-m="heat"><span class="ms">blur_on</span>Heat</button><button data-m="grid"><span class="ms">grid_on</span>Grid</button></div></div>
+          </div>
+          <div class="browser">
+            <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="addr"><span class="ms">lock</span>shop.example.com<b>/cart</b></div></div>
+            <div class="stage" id="stage">
+              <div class="wf" aria-hidden="true">
+                <div class="hdr"><span class="logo"><i></i>Studio Supply</span><span class="nav">Shop</span><span class="nav">Bags</span><span class="nav">Journal</span><span class="cart"><span class="ms">shopping_bag</span>2</span></div>
+                <div class="title">Your cart<small>2 items</small></div>
+                <div class="item i1"><span class="img"></span><div><b>Studio Tote · Sand</b><small>Waxed canvas · One size</small></div><span class="qty">−&nbsp;&nbsp;1&nbsp;&nbsp;+</span><span class="price">$128.00</span><span class="ms rm">close</span></div>
+                <div class="item i2"><span class="img"></span><div><b>Field Notebook, 3-pack</b><small>Dot grid · A5</small></div><span class="qty">−&nbsp;&nbsp;1&nbsp;&nbsp;+</span><span class="price">$24.00</span><span class="ms rm">close</span></div>
+                <div class="sum">
+                  <b>Order summary</b>
+                  <div class="row"><span>Subtotal</span><span>$152.00</span></div>
+                  <div class="row"><span>Shipping</span><span>Free</span></div>
+                  <div class="promo"><i>Promo code</i><u>Apply</u></div>
+                  <div class="row tot"><span>Total</span><span>$152.00</span></div>
+                  <div class="cta">Proceed to checkout</div>
+                  <div class="cont">Continue shopping</div>
+                </div>
+                <div class="ftr"></div>
+              </div>
+              <canvas class="heat" id="heat" width="1000" height="600"></canvas>
+              <div class="cells" id="cells"></div>
+            </div>
+          </div>
+          <div class="scale"><span>Fewer</span><span class="ramp"></span><span>More clicks</span><span class="r"><span class="ms">info</span>Positions are relative to each visitor’s viewport, in a 20 × 12 grid</span></div>
+        </div>
+
+        <div class="card" style="animation-delay:.22s">
+          <div class="inset-label"><span class="ms">visibility</span>Before running · empty state</div>
+          <div class="empty">
+            <span class="tile md t-primary"><span class="ms fill">ads_click</span></span>
+            <h4>Pick a page to see where people click</h4>
+            <p>Choose a page path. We read its most recent recordings and plot every click.</p>
+          </div>
+        </div>
+        </div>
+
+        <div class="cm-side">
+          <div class="card" style="animation-delay:.1s">
+            <div class="stats">
+              <div><b id="tot2"></b><small>Clicks</small></div>
+              <div><b>11<span class="muted" style="font-size:15px"> / 12</span></b><small>Readable</small></div>
+              <div><b id="pc"></b><small>Per session</small></div>
+            </div>
+          </div>
+
+          <div class="card" style="animation-delay:.14s">
+            <div class="card-h"><div><h3>Hot spots</h3><p>Busiest areas of the viewport</p></div></div>
+            <div class="spots" id="spots"></div>
+          </div>
+
+          <div class="card" style="animation-delay:.18s">
+            <div class="card-h"><div><h3>Frustration on this page</h3><p>Open matching recordings in Sessions</p></div></div>
+            <div class="frus">
+              <a class="fl" href="#/sessions?url=/cart&amp;rage_clicks=true"><span class="tile md t-pink"><span class="ms fill">ads_click</span></span><div><b>Rage clicks</b><small>Sessions on <span class="mono">/cart</span> with rage clicks</small></div><span class="ms">arrow_forward</span></a>
+              <a class="fl" href="#/sessions?url=/cart&amp;dead_clicks=true"><span class="tile md t-amber"><span class="ms fill">touch_app</span></span><div><b>Dead clicks</b><small>Clicks that changed nothing</small></div><span class="ms">arrow_forward</span></a>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  // Theme switch
+  const root = document.documentElement;
+  const btns = document.querySelectorAll(".theme button");
+  const paint = () => btns.forEach(b => b.classList.toggle("on", (b.dataset.theme === "dark") === root.classList.contains("dark")));
+  btns.forEach(b => b.addEventListener("click", () => {
+    root.classList.toggle("dark", b.dataset.theme === "dark");
+    localStorage.setItem("wr-theme", b.dataset.theme);
+    paint();
+  }));
+  paint();
+
+  // Views (Funnels / Click maps); ?view=clicks opens the second tab
+  const views = document.querySelectorAll("[data-view]");
+  const show = v => {
+    views.forEach(b => b.classList.toggle("on", b.dataset.view === v));
+    document.getElementById("v-funnel").hidden = v !== "funnel";
+    document.getElementById("v-clicks").hidden = v !== "clicks";
+  };
+  views.forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
+  if (location.search.includes("view=clicks")) show("clicks");
+
+  // Dropdowns
+  document.querySelectorAll(".dd > .btn").forEach(b => b.addEventListener("click", e => {
+    e.stopPropagation();
+    const dd = b.parentElement, open = !dd.classList.contains("open");
+    document.querySelectorAll(".dd.open").forEach(d => { d.classList.remove("open"); d.firstElementChild.setAttribute("aria-expanded", "false"); });
+    dd.classList.toggle("open", open); b.setAttribute("aria-expanded", open);
+  }));
+  document.addEventListener("click", e => { if (!e.target.closest(".menu")) document.querySelectorAll(".dd.open").forEach(d => { d.classList.remove("open"); d.firstElementChild.setAttribute("aria-expanded", "false"); }); });
+
+  // ---------- Funnel (shape of GET /api/analytics/funnel) ----------
+  const steps = [
+    { path: "/products", reached: 4812, dropped: 2576, replays: 30 },
+    { path: "/products/studio-tote", reached: 2236, dropped: 834, replays: 30 },
+    { path: "/cart", reached: 1402, dropped: 284, replays: 30 },
+    { path: "/checkout", reached: 1118, dropped: 632, replays: 30 },
+    { path: "/order-received", reached: 486, dropped: 0, replays: 0 },
+  ];
+  const fmt = n => n.toLocaleString("en");
+  const pct = (a, b) => (b ? 100 * a / b : 0).toFixed(1) + "%";
+  const first = steps[0].reached;
+  const worst = steps.slice(0, -1).reduce((w, s, i) => s.dropped / s.reached > steps[w].dropped / steps[w].reached ? i : w, 0);
+  const fc = document.getElementById("fchart"), fd = document.getElementById("fdrops");
+  steps.forEach((s, i) => {
+    const prev = i ? steps[i - 1].reached : s.reached, last = i === steps.length - 1;
+    const col = document.createElement("div");
+    col.className = "fcol" + (last ? " last" : "");
+    const conv = i ? `<div class="conv" style="top:${260 - 260 * prev / first * .5 - 40}px"><span class="pill${i - 1 === worst ? " bad" : ""}"><span class="ms">${i - 1 === worst ? "south_east" : "east"}</span>${pct(s.reached, prev)}</span></div>` : "";
+    col.innerHTML = `${conv}
+      <div class="fbar-wrap"><div class="fbar-stack">
+        ${i ? `<div class="fdrop${i - 1 === worst ? " bad" : ""}" style="height:${100 * (prev - s.reached) / first}%"></div>` : ""}
+        <div class="ffill" style="height:${100 * s.reached / first}%;animation-delay:${.1 + i * .08}s"><b>${pct(s.reached, first)}</b></div>
+      </div></div>
+      <div class="flabel"><span class="sn">Step ${i + 1}</span><span class="p" title="${s.path}">${s.path}</span><span class="c">${fmt(s.reached)}</span><span class="s">sessions</span></div>`;
+    fc.appendChild(col);
+    const d = document.createElement("div");
+    if (last) d.innerHTML = `<span class="done"><span class="ms fill">flag</span>Completed</span><span class="d"><b>${pct(s.reached, first)}</b> of starters</span>`;
+    else {
+      d.className = i === worst ? "bad" : "";
+      d.innerHTML = `${i === worst ? `<span class="badge destructive"><span class="ms">priority_high</span>Biggest drop-off</span>` : ""}<span class="d"><b>${fmt(s.dropped)}</b> left here · ${pct(s.dropped, s.reached)}</span><a href="#"><span class="ms fill">play_circle</span>Watch drop-offs</a>`;
+    }
+    fd.appendChild(d);
+  });
+
+  const ids = ["9f2c41ab", "e07d6c13", "4ab8f0e2", "c1d95a77", "71e3b0fd", "b85a2c90", "0d4fe6a1", "a3c7719e"];
+  const tb = document.getElementById("drows");
+  steps.slice(0, -1).forEach((s, i) => {
+    const tr = document.createElement("tr");
+    tr.className = (i === worst ? "bad open" : "");
+    tr.innerHTML = `<td><span class="sn-dot">${i + 1}</span></td>
+      <td><span class="pathc">${s.path}</span></td>
+      <td class="num">${fmt(s.reached)}</td><td class="num">${fmt(s.reached - s.dropped)}</td><td class="num">${fmt(s.dropped)}</td>
+      <td class="num"><div class="rate"><div class="bar"><i style="width:${100 * s.dropped / s.reached}%"></i></div><b>${pct(s.dropped, s.reached)}</b></div></td>
+      <td style="text-align:right"><button class="btn ${i === worst ? "tonal" : "ghost"} sm"><span class="ms">${i === worst ? "expand_less" : "expand_more"}</span>${s.replays}</button></td>`;
+    tb.appendChild(tr);
+    if (i === worst) {
+      const r = document.createElement("tr");
+      r.innerHTML = `<td colspan="7" style="padding:0;border-bottom:1px solid color-mix(in srgb,var(--foreground) 6%,transparent)"><div class="replays">
+        <span class="muted" style="font-size:12.5px;margin-right:4px">Latest sessions that left after <span class="mono">/checkout</span>:</span>
+        ${ids.map((id, k) => `<a class="rp" href="#"><span class="ms">play_circle</span>${id}<small>${["2m", "9m", "14m", "31m", "1h", "1h", "2h", "3h"][k]}</small></a>`).join("")}
+        <a class="rp" href="#" style="font-family:inherit;padding-left:10px;color:var(--primary);font-weight:600">+22 more</a></div></td>`;
+      tb.appendChild(r);
+    }
+  });
+
+  // ---------- Click map (shape of GET /api/analytics/click-map: 20x12 grid) ----------
+  const COLS = 20, ROWS = 12;
+  const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  // [row, col, clicks] — sparse; everything else is 0
+  [[0,1,3],[0,2,1],[0,6,2],[0,7,3],[0,18,6],[0,19,2],
+   [3,9,7],[3,10,4],[4,9,5],[4,10,3],[3,12,4],[4,12,2],[3,5,2],[4,5,1],
+   [6,9,9],[6,10,6],[7,9,4],[7,10,3],[6,12,3],[6,6,1],
+   [4,15,2],[4,16,3],[5,15,1],[5,16,5],[5,17,4],[5,18,9],[4,18,3],
+   [8,15,6],[8,16,13],[8,17,15],[8,18,8],[9,16,6],[9,17,4],[7,16,2],[7,17,3],
+   [9,15,1],[10,16,2],[10,17,1],[2,3,1],[1,2,1]].forEach(([r, c, v]) => grid[r][c] = v);
+  const flat = grid.flat(), max = Math.max(...flat), total = flat.reduce((a, b) => a + b, 0);
+  document.getElementById("tot").textContent = fmt(total);
+  document.getElementById("tot2").textContent = fmt(total);
+  document.getElementById("pc").textContent = (total / 11).toFixed(1);
+
+  const ramp = t => { // blue → green → yellow → orange → red
+    const stops = [[59,130,246],[34,197,94],[250,204,21],[249,115,22],[239,68,68]];
+    const x = Math.min(.999, t) * (stops.length - 1), i = Math.floor(x), f = x - i;
+    return stops[i].map((c, k) => Math.round(c + (stops[i + 1][k] - c) * f));
+  };
+  // Heat: blur each cell's count into an intensity layer, then colour it
+  const cv = document.getElementById("heat"), ctx = cv.getContext("2d");
+  const cw = cv.width / COLS, ch = cv.height / ROWS;
+  grid.forEach((row, r) => row.forEach((v, c) => {
+    if (!v) return;
+    const x = (c + .5) * cw, y = (r + .5) * ch, rad = cw * 1.5;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(0,0,0,${.25 + .75 * v / max})`); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }));
+  const img = ctx.getImageData(0, 0, cv.width, cv.height), px = img.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3] / 255; if (!a) continue;
+    const [R, G, B] = ramp(Math.min(1, a * 1.1));
+    px[i] = R; px[i + 1] = G; px[i + 2] = B; px[i + 3] = Math.round(Math.min(.82, a * 1.15) * 255);
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // Grid mode: the raw cells
+  const cells = document.getElementById("cells");
+  flat.forEach(v => {
+    const s = document.createElement("span");
+    if (v) { const [R, G, B] = ramp(v / max); s.style.background = `rgb(${R} ${G} ${B} / ${.55 + .4 * v / max})`; s.textContent = v; s.title = v + (v === 1 ? " click" : " clicks"); }
+    cells.appendChild(s);
+  });
+  document.querySelectorAll("#mode button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x === b));
+    document.getElementById("stage").classList.toggle("grid", b.dataset.m === "grid");
+  }));
+
+  // Hot spots: neighbouring busy cells summed into areas (derived client-side from the grid)
+  const areas = [
+    { name: "Right column, lower", cells: [[8,15],[8,16],[8,17],[8,18],[9,16],[9,17],[7,16],[7,17],[9,15],[10,16],[10,17]] },
+    { name: "Right column, middle", cells: [[4,15],[4,16],[5,15],[5,16],[5,17],[5,18],[4,18]] },
+    { name: "Centre, lower row", cells: [[6,9],[6,10],[7,9],[7,10],[6,12],[6,6]] },
+    { name: "Centre, upper row", cells: [[3,9],[3,10],[4,9],[4,10],[3,12],[4,12],[3,5],[4,5]] },
+    { name: "Top bar, right", cells: [[0,18],[0,19]] },
+    { name: "Top bar, left", cells: [[0,1],[0,2],[0,6],[0,7],[1,2],[2,3]] },
+  ].map(a => {
+    const n = a.cells.reduce((s, [r, c]) => s + grid[r][c], 0);
+    const w = a.cells.reduce((s, [r, c]) => s + grid[r][c] * (c + .5), 0) / n, h = a.cells.reduce((s, [r, c]) => s + grid[r][c] * (r + .5), 0) / n;
+    return { ...a, n, x: 100 * w / COLS, y: 100 * h / ROWS };
+  }).sort((a, b) => b.n - a.n);
+  const stage = document.getElementById("stage"), spots = document.getElementById("spots");
+  areas.forEach((a, i) => {
+    const m = document.createElement("span");
+    m.className = "marker"; m.textContent = i + 1; m.style.left = a.x + "%"; m.style.top = a.y + "%";
+    stage.appendChild(m);
+    const d = document.createElement("div");
+    d.className = "spot" + (i === 0 ? " hl" : "");
+    d.innerHTML = `<span class="rk">${i + 1}</span><span class="loc"><i style="left:${a.x}%;top:${a.y}%"></i></span>
+      <div><b>${a.name}</b><small>x ${Math.round(a.x)}% · y ${Math.round(a.y)}%</small></div>
+      <div class="ct">${a.n}<small>${Math.round(100 * a.n / total)}%</small></div>`;
+    spots.appendChild(d);
+  });
+</script>
+</body>
+</html>

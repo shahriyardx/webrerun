@@ -1,6 +1,6 @@
 const keys = [
   "project", "user", "from", "to", "url", "log", "browser", "os", "errors", "failed", "min_seconds",
-  "rage_clicks", "dead_clicks", "slow", "event",
+  "rage_clicks", "dead_clicks", "slow", "event", "q",
 ] as const;
 export type SessionFilters = Partial<Record<(typeof keys)[number], string>>;
 

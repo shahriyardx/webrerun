@@ -1,7 +1,7 @@
 name: webrerun
 services:
   webrerun:
-    image: ghcr.io/shahriyardx/webrerun:${WR_VERSION:-v0.1.0}
+    image: ghcr.io/shahriyardx/webrerun:${WR_VERSION:-v0.2.0}
     restart: unless-stopped
     depends_on:
       - nats
@@ -34,7 +34,7 @@ services:
     stop_grace_period: 25s
 
   webrerun-ui:
-    image: ghcr.io/shahriyardx/webrerun-ui:${WR_VERSION:-v0.1.0}
+    image: ghcr.io/shahriyardx/webrerun-ui:${WR_VERSION:-v0.2.0}
     restart: unless-stopped
     depends_on:
       webrerun:

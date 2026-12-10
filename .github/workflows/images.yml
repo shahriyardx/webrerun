@@ -1,7 +1,7 @@
 name: Publish release images
+# Release images are built and pushed from a maintainer machine. Run this by hand,
+# on a tag, only when a CI-built image is wanted.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:

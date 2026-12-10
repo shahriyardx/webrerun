@@ -2,9 +2,12 @@ package api
 
 import (
 	"encoding/json"
+	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"webrerun/internal/ch"
 )
@@ -127,4 +130,92 @@ func TestQueryClauseRejects(t *testing.T) {
 func strconvQuote(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+func TestSessionSearchUsesQuery(t *testing.T) {
+	q := url.Values{"project": {"aabb00112233"}, "errors": {"true"}, "q": {`{"m":"any","c":[{"f":"browser","o":"is","v":"Safari"},{"f":"has_failed","o":"did"}]}`}}
+	sql, p, err := sessionSearch(q, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sql, "errors > 0 AND (lowerUTF8(browser) = lowerUTF8({q0:String}) OR failed > 0)") || p["q0"] != "Safari" {
+		t.Fatalf("%s %v", sql, p)
+	}
+	q.Set("q", `{"m":"all","c":[]}`)
+	if _, _, err := sessionSearch(q, time.Now()); err == nil {
+		t.Fatal("empty query accepted")
+	}
+}
+
+func TestQueryClickHouse(t *testing.T) {
+	address := os.Getenv("WR_TEST_CLICKHOUSE")
+	if address == "" {
+		t.Skip("WR_TEST_CLICKHOUSE is unset")
+	}
+	ctx := t.Context()
+	c, err := ch.Open(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Migrate(ctx, 30); err != nil {
+		t.Fatal(err)
+	}
+	project := "aabbffff0042"
+	now := time.Now()
+	start := ch.Date(now.Add(-time.Minute))
+	at := ch.Date(now.Add(-30 * time.Second))
+	key := func(sid string) ch.Key { return ch.Key{Project: project, SID: sid} }
+	a, b, c3 := "query_session_a", "query_session_b", "query_session_c"
+	rows := map[string][]any{
+		"sessions": {
+			ch.Session{Key: key(a), Start: start, LastSeen: ch.Date(now), Browser: "Chrome", Errors: 1, URLs: []string{"https://shop.test/checkout"}},
+			ch.Session{Key: key(b), Start: start, LastSeen: ch.Date(now), Browser: "Safari", URLs: []string{"https://shop.test/products"}},
+			ch.Session{Key: key(c3), Start: start, LastSeen: ch.Date(now), Browser: "Safari", Failed: 1, URLs: []string{"https://shop.test/checkout"}},
+		},
+		"logs": {ch.Log{Key: key(a), TS: at, Level: "error", Message: "TypeError: orderId is missing"}},
+		"network": {
+			ch.Network{Key: key(a), TS: at, Method: "POST", URL: "https://shop.test/api/orders", Status: 500},
+			ch.Network{Key: key(b), TS: at, Method: "GET", URL: "https://shop.test/api/products", Status: 200},
+			ch.Network{Key: key(c3), TS: at, Method: "POST", URL: "https://shop.test/api/orders", Status: 503},
+		},
+		"signals": {
+			ch.Signal{Key: key(a), Start: start, TS: at, Kind: "custom_event", Name: "checkout_started", Properties: `{"plan":"pro","items":3}`},
+			ch.Signal{Key: key(a), Start: start, TS: at, Kind: "rage_click", Value: 4, URL: "https://shop.test/cart"},
+		},
+	}
+	for table, list := range rows {
+		if err := c.Insert(ctx, table, list); err != nil {
+			t.Fatal(err)
+		}
+		defer c.Exec(ctx, "ALTER TABLE "+table+" DELETE WHERE project_id = {project:String} SETTINGS mutations_sync=1", ch.Params{"project": project})
+	}
+	for _, check := range []struct {
+		query string
+		want  []string
+	}{
+		{`{"m":"all","c":[{"f":"url","o":"starts_with","v":"/checkout"},{"m":"any","c":[{"f":"console_error","o":"contains","v":"orderid"},{"f":"request_status","o":"gte","v":500}]},{"f":"browser","o":"is_not","v":"Safari"}]}`, []string{a}},
+		{`{"m":"any","c":[{"f":"browser","o":"is","v":"safari"},{"f":"event","o":"did","v":"checkout_started"}]}`, []string{a, b, c3}},
+		{`{"m":"all","c":[{"m":"any","not":true,"c":[{"f":"has_errors","o":"did"},{"f":"has_failed","o":"did"}]}]}`, []string{b}},
+		{`{"m":"all","c":[{"f":"event_property","o":"is","k":"plan","v":"PRO"}]}`, []string{a}},
+		{`{"m":"all","c":[{"f":"event_property","o":"is","k":"items","v":"3"}]}`, []string{a}},
+		{`{"m":"all","c":[{"f":"rage_click","o":"on_page","v":"/cart"}]}`, []string{a}},
+		{`{"m":"all","c":[{"f":"request_url","o":"not_contains","v":"/orders"}]}`, []string{b}},
+		{`{"m":"all","c":[{"f":"request_method","o":"is","v":"POST"},{"f":"slow_page","o":"did_not"}]}`, []string{a, c3}},
+	} {
+		sql, p, err := sessionSearch(url.Values{"project": {project}, "q": {check.query}}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var found []Session
+		if err := c.Query(ctx, sql, p, &found); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, s := range found {
+			got = append(got, s.SID)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, check.want) {
+			t.Errorf("%s\ngot %v, want %v", check.query, got, check.want)
+		}
+	}
 }

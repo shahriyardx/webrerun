@@ -202,6 +202,13 @@ func sessionSearch(q url.Values, now time.Time) (string, ch.Params, error) {
 		p["min_seconds"] = strconv.FormatUint(n, 10)
 		filters = append(filters, `last_seen_ms - started_at_ms >= toInt64({min_seconds:UInt32}) * 1000`)
 	}
+	if raw := q.Get("q"); raw != "" {
+		clause, err := queryClause(raw, p)
+		if err != nil {
+			return "", nil, err
+		}
+		filters = append(filters, clause)
+	}
 	sql := sessionBase + where + groupSessions
 	if len(filters) > 0 {
 		sql += " WHERE " + strings.Join(filters, " AND ")

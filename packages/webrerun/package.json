@@ -3,9 +3,25 @@
   "version": "0.1.0",
   "description": "Load the WebRerun session recorder in React, Next.js, Vue, Svelte, and other web apps.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shahriyardx/webrerun.git",
+    "directory": "packages/webrerun"
+  },
+  "homepage": "https://github.com/shahriyardx/webrerun/tree/main/packages/webrerun#readme",
+  "bugs": "https://github.com/shahriyardx/webrerun/issues",
+  "keywords": [
+    "session-replay",
+    "session-recording",
+    "rrweb",
+    "webrerun",
+    "react"
+  ],
   "type": "module",
   "sideEffects": false,
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

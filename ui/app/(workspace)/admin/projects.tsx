@@ -32,18 +32,18 @@ export function ProjectsPanel({ projects, owner, stats, ingest, children }: {
 
   return (
     // Bleeds into the page padding so the project list sits flush against the main sidebar.
-    <div id="projects" className="flex items-start max-lg:flex-col max-lg:gap-3 lg:-mx-8 lg:-mt-2 lg:-mb-12">
-      {/* The top bar already says "Projects"; the heading is for screen readers. */}
-      <h1 className="sr-only">Projects</h1>
+    <div id="projects" className="lg:-mx-8 lg:-mt-2 lg:-mb-12">
+      {/* Page header across the list and the editor: title left, main action right. */}
+      <div className="flex items-center justify-between gap-3 pb-3 lg:pt-2 lg:pr-8 lg:pl-[23px]">
+        <h1 className="text-xl font-semibold tracking-[-0.02em]">Projects</h1>
+        {owner && projects.length > 0 && <Button size="sm" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New project</Button>}
+      </div>
+      <div className="flex items-start max-lg:flex-col max-lg:gap-3">
       {/* Phones and narrow windows: a dropdown switcher instead of the side list. */}
-      {projects.length > 0 && <div className="flex w-full items-center gap-2 lg:hidden">
-        <Select aria-label="Project" className="min-w-0 flex-1" value={current?.id ?? ""} placeholder="New project"
-          options={projects.map((project) => ({ value: project.id, label: project.name }))} onValueChange={setSelected} />
-        {owner && <Button variant="outline" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New</Button>}
-      </div>}
-      <nav aria-label="Projects" className={cn("sticky top-16 flex h-[calc(100vh-4rem)] w-60 shrink-0 flex-col overflow-y-auto px-3 pt-2 pb-4",
+      {projects.length > 0 && <Select aria-label="Project" className="w-full lg:hidden" value={current?.id ?? ""} placeholder="New project"
+        options={projects.map((project) => ({ value: project.id, label: project.name }))} onValueChange={setSelected} />}
+      <nav aria-label="Projects" className={cn("sticky top-16 flex h-[calc(100vh-4rem)] w-60 shrink-0 flex-col overflow-y-auto px-3 pb-4",
         projects.length ? "max-lg:hidden" : "max-lg:static max-lg:h-auto max-lg:w-full max-lg:p-0")}>
-        {owner && projects.length > 0 && <Button variant="outline" className="mb-3 w-full" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New project</Button>}
         {projects.length ? (
           <ul className="grid gap-0.5">
             {projects.map((project) => {
@@ -74,6 +74,7 @@ export function ProjectsPanel({ projects, owner, stats, ingest, children }: {
           <SourceMapCard key={"maps-" + current.id} project={current} />
         </>}
         {children}
+      </div>
       </div>
     </div>
   );

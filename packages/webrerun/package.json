@@ -2,7 +2,7 @@
   "name": "webrerun",
   "version": "0.1.0",
   "description": "Load the WebRerun session recorder in React, Next.js, Vue, Svelte, and other web apps.",
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "files": ["dist"],

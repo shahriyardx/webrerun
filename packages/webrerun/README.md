@@ -90,3 +90,7 @@ export default defineNuxtPlugin(() => {
 
 <slot />
 ```
+
+## License
+
+MIT. The WebRerun server and the `r.js` recorder it serves are AGPL-3.0-only.

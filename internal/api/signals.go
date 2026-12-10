@@ -13,6 +13,9 @@ import (
 
 const signalStart = ` FROM signals WHERE project_id = {project:String} AND started_at >= ` + fromMS + ` AND started_at < ` + toMS
 
+// slowSignals matches Web Vitals rated poor by web.dev thresholds.
+const slowSignals = `(kind = 'lcp' AND value > 4000) OR (kind = 'cls' AND value > 0.25) OR (kind = 'inp' AND value > 500)`
+
 func signalFilters(query url.Values, params ch.Params) (string, error) {
 	where := ""
 	predicate := func(condition string) {
@@ -21,7 +24,7 @@ func signalFilters(query url.Values, params ch.Params) (string, error) {
 	for _, filter := range []struct{ key, condition string }{
 		{"rage_clicks", `kind = 'rage_click'`},
 		{"dead_clicks", `kind = 'dead_click'`},
-		{"slow", `(kind = 'lcp' AND value > 4000) OR (kind = 'cls' AND value > 0.25) OR (kind = 'inp' AND value > 500)`},
+		{"slow", slowSignals},
 	} {
 		if value := query.Get(filter.key); value != "" {
 			on, err := strconv.ParseBool(value)

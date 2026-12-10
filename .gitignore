@@ -11,3 +11,5 @@ ui/next-env.d.ts
 ui/playwright-report/
 ui/.env.*
 deploy/.env.test.*
+packages/webrerun/node_modules/
+packages/webrerun/dist/

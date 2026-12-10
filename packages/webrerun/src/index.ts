@@ -35,8 +35,11 @@ function run([method, args]: Call): void {
 
 function call(next: Call): void {
   if (typeof window === "undefined") return;
-  if (window.webrerun) run(next);
-  else if (queue.length < maxQueue) queue.push(next);
+  if (window.webrerun) {
+    // The recorder can appear without our load event (plain tag on the page): replay older calls first.
+    flush();
+    run(next);
+  } else if (queue.length < maxQueue) queue.push(next);
 }
 
 function flush(): void {
@@ -47,7 +50,14 @@ function flush(): void {
 
 export function init(options: InitOptions): void {
   if (typeof window === "undefined" || started) return;
-  const src = new URL("/r.js", options.host).href;
+  let src: string;
+  try {
+    src = new URL("/r.js", options.host).href;
+  } catch {
+    // A bad host must not break the page; leave started false so a fixed call can retry.
+    console.warn(`webrerun: invalid host ${JSON.stringify(options.host)}; expected a URL like "https://rec.example.com".`);
+    return;
+  }
   started = true;
   if (window.webrerun) return flush();
   if (options.user) window.webrerunUser = options.user;

@@ -79,11 +79,14 @@ describe("init", () => {
     expect(window.webrerun).toBeUndefined();
   });
 
-  it("throws on an invalid host and allows a retry", () => {
-    expect(() => api.init({ ...options, host: "not a url" })).toThrow();
+  it("warns instead of throwing on an invalid host and allows a retry", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => api.init({ ...options, host: "rec.example.com" })).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(1);
     expect(scripts()).toHaveLength(0);
     api.init(options);
     expect(scripts()).toHaveLength(1);
+    warn.mockRestore();
   });
 
   it("adds no tag when the recorder is already on the page and replays the queue", () => {
@@ -137,6 +140,14 @@ describe("queue", () => {
     window.webrerun = recorder;
     api.track("later");
     expect(recorder.track).toHaveBeenCalledTimes(1);
+  });
+
+  it("replays older queued calls first when the recorder appears without init", () => {
+    const log: string[] = [];
+    api.identify({ id: "u1" });
+    window.webrerun = fakeRecorder(log);
+    api.identify({ id: "u2" });
+    expect(log).toEqual(['identify:{"id":"u1"}', 'identify:{"id":"u2"}']);
   });
 
   it("keeps at most 100 queued calls", () => {

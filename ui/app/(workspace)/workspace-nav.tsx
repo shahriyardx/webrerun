@@ -151,7 +151,6 @@ export function WorkspaceNav({
                 <DropdownMenuRadioGroup value={project.id} onValueChange={switchProject}>
                   {projects.map((p) => (
                     <DropdownMenuRadioItem key={p.id} value={p.id}>
-                      <IconTile tone={p.id === project.id ? "primary" : "plain"} className="size-6 rounded-lg text-[11px] font-bold">{initial(p.name)}</IconTile>
                       <span className="truncate">{p.name}</span>
                     </DropdownMenuRadioItem>
                   ))}

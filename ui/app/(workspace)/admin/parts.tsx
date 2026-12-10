@@ -6,10 +6,7 @@ import { cn } from "cn";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { Switch } from "@/components/ui/switch";
-import { initial } from "@/lib/format";
-import type { Project } from "@/lib/models";
 import type { FormState } from "./actions";
 
 // Shared pieces of the Administration page, sized from docs/mockups/11-admin.html.
@@ -61,10 +58,10 @@ export function Row({ title, description, htmlFor, icon, className, children }: 
   );
 }
 
-/** Save bar: sticks to the bottom of the window while its card is on screen, so long forms always show their save button. */
+/** Save bar: on wide screens it sticks to the bottom of the window while its card is on screen; on phones it stays in place. */
 export function SectionFooter({ actions, children }: { actions: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2.5 rounded-b-2xl border-t border-foreground/7 bg-surface-box px-6 py-3.5 text-[13px] text-muted-foreground [&>svg]:size-[18px] [&>svg]:shrink-0">
+    <div className="z-10 flex lg:sticky lg:bottom-0 flex-wrap items-center gap-2.5 rounded-b-2xl border-t border-foreground/7 bg-surface-box px-6 py-3.5 text-[13px] text-muted-foreground [&>svg]:size-[18px] [&>svg]:shrink-0">
       {children}
       <div className="ml-auto flex gap-2">{actions}</div>
     </div>
@@ -97,14 +94,15 @@ export function IconInput({ icon, className, inputClassName, children, ...props 
 }
 
 /** Pill segmented control over native radios, so it posts with the form. */
+/** One-of-many pill; stacks one option per line when its row is narrower than 32rem. */
 export function Segmented({ name, label, options, defaultValue, onValueChange }: {
   name: string; label: string; defaultValue: string; onValueChange?: (value: string) => void;
   options: { value: string; label: string; icon?: React.ReactNode }[];
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex h-10 w-fit max-w-full shrink-0 rounded-full bg-field p-1 shadow-[inset_0_1px_1px_rgb(0_0_0/0.04),0_0_0_1px_color-mix(in_srgb,var(--border)_50%,transparent)]">
+    <div role="radiogroup" aria-label={label} className="inline-flex h-10 w-fit max-w-full shrink-0 rounded-full @max-lg:h-auto @max-lg:w-full @max-lg:flex-col @max-lg:rounded-[18px] bg-field p-1 shadow-[inset_0_1px_1px_rgb(0_0_0/0.04),0_0_0_1px_color-mix(in_srgb,var(--border)_50%,transparent)]">
       {options.map((option) => (
-        <label key={option.value} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-foreground/60 transition hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-[0_1px_2px_rgb(0_0_0/0.12),inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_color-mix(in_srgb,var(--border)_60%,transparent)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 dark:has-checked:bg-background [&_svg]:size-[18px]">
+        <label key={option.value} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 @max-lg:h-9 @max-lg:rounded-[14px] text-sm font-medium whitespace-nowrap text-foreground/60 transition hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-[0_1px_2px_rgb(0_0_0/0.12),inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_color-mix(in_srgb,var(--border)_60%,transparent)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 dark:has-checked:bg-background [&_svg]:size-[18px]">
           <input type="radio" className="sr-only" name={name} value={option.value} defaultChecked={option.value === defaultValue}
             onChange={(event) => onValueChange?.(event.target.value)} />
           {option.icon}{option.label}
@@ -174,22 +172,10 @@ export function CodeBlock({ icon, title, note, code }: { icon: React.ReactNode; 
   return (
     <div className="overflow-hidden rounded-xl bg-surface-box shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_6%,transparent)]">
       <div className="flex h-[42px] items-center gap-2 border-b border-foreground/6 pr-1.5 pl-3.5 text-[12.5px] font-medium text-muted-foreground [&>svg]:size-[17px]">
-        {icon}{title}{note && <span className="font-normal">· {note}</span>}
+        {icon}<span className="whitespace-nowrap">{title}</span>{note && <span className="min-w-0 truncate font-normal">· {note}</span>}
         <CopyButton text={code} label={"Copy " + title.toLowerCase()} className="ml-auto h-[30px]" />
       </div>
       <pre className="px-3.5 py-3 font-mono text-[12.5px] leading-[1.65] break-all whitespace-pre-wrap select-all">{highlight(code)}</pre>
     </div>
-  );
-}
-
-const TONES: TileTone[] = ["primary", "violet", "teal", "amber", "pink", "emerald", "sky", "red"];
-
-/** A project's letter tile; the colour is stable per project. */
-export function ProjectTile({ project, size, className }: { project: Pick<Project, "id" | "name">; size?: "sm" | "md"; className?: string }) {
-  const tone = TONES[[...project.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % TONES.length];
-  return (
-    <IconTile tone={tone} size={size} className={cn(size === "md" && "rounded-[12px]", className)}>
-      <span className="font-bold">{initial(project.name)}</span>
-    </IconTile>
   );
 }

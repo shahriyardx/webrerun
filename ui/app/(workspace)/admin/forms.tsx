@@ -17,7 +17,7 @@ import { roleLabels, type Member, type Project, type Role, type Settings } from 
 import { addMember, deleteUser, removeMember, saveMemberAccess, saveSettings, type FormState } from "./actions";
 import { settingFields } from "./form-data";
 import {
-  Feedback, FooterStatus, IconInput, ProjectTile, Row, Section, SectionFooter, SectionHeader, Segmented,
+  Feedback, FooterStatus, IconInput, Row, Section, SectionFooter, SectionHeader, Segmented,
   fieldLabel, fieldSurface, hint, noSpinner, smallTile,
 } from "./parts";
 
@@ -116,11 +116,6 @@ function ProjectAccess({ projects, value, onChange }: { projects: ProjectOption[
     <Popover>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="max-w-full">
-          {chosen.length > 0 && <span className="flex">
-            {chosen.slice(0, 3).map((project, index) => (
-              <ProjectTile key={project.id} project={project} className={cn("size-5 rounded-md text-[10px]", index > 0 && "-ml-2.5 ring-2 ring-(--quiet-bg)")} />
-            ))}
-          </span>}
           <span className="truncate">{chosen.length === 0 ? "No projects" : chosen.length === 1 ? chosen[0].name : chosen.length + " projects"}</span>
           <ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded/button:rotate-180" />
         </Button>
@@ -302,7 +297,7 @@ export function UserDeleteForm({ projects }: { projects: ProjectOption[] }) {
               <Select id={id + "-project"} name="project" defaultValue={projects[0].id} className="w-fit max-w-full" contentClassName="w-[280px]"
                 options={projects.map((project) => ({
                   value: project.id,
-                  label: <span className="flex min-w-0 items-center gap-2"><ProjectTile project={project} className="size-[22px] rounded-[7px] text-[11px]" /><span className="truncate">{project.name}</span></span>,
+                  label: <span className="truncate">{project.name}</span>,
                 }))} />
             </div>
             <div>

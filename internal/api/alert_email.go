@@ -28,6 +28,18 @@ func exactEmail(value string) bool {
 	return err == nil && address.Address == value && !strings.ContainsAny(value, "\r\n")
 }
 
+// emailText drops control characters other than newline and tab from visitor-supplied
+// text. A bare CR passes through net/smtp's dot-stuffing, and some receivers treat it
+// as a line end, which would let recorded error text end the DATA section early.
+func emailText(value string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\t' || (r >= 0x20 && r != 0x7f && (r < 0x80 || r > 0x9f)) {
+			return r
+		}
+		return -1
+	}, value)
+}
+
 func ConfigureAlertEmail(alerts *Alerts, store *kv.Store, index Index, origin, raw, smtpURL, from string) (*Alerts, error) {
 	if strings.TrimSpace(raw) == "" {
 		return alerts, nil
@@ -123,7 +135,7 @@ func (a *emailAlerts) send(ctx context.Context, recipient string, payload alertP
 		subject = "Recorded error spike"
 	}
 	_, writeErr := fmt.Fprintf(body, "From: %s\r\nTo: %s\r\nSubject: WebRerun - %s\r\nMessage-ID: <%s@webrerun.local>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\nProject %s\r\n%s\r\n\r\nOpen replay: %s\r\n",
-		a.from, recipient, subject, deliveryID, payload.Project, payload.Message, payload.ReplayURL)
+		a.from, recipient, subject, deliveryID, payload.Project, emailText(payload.Message), payload.ReplayURL)
 	if err := errors.Join(writeErr, body.Close()); err != nil {
 		return errors.New("alert SMTP delivery failed")
 	}

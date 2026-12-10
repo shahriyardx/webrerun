@@ -59,3 +59,10 @@ func TestAlertEmailUsesLocalSMTP(t *testing.T) {
 		t.Fatal("the local SMTP receiver did not get the alert")
 	}
 }
+
+func TestAlertEmailTextDropsControlCharacters(t *testing.T) {
+	got := emailText("boom\r.\r\nMAIL FROM:<x@evil.test>\x00\u0085\tok\nnext")
+	if want := "boom.\nMAIL FROM:<x@evil.test>\tok\nnext"; got != want {
+		t.Fatalf("emailText = %q, want %q", got, want)
+	}
+}

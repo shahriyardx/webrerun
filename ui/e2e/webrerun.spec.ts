@@ -53,7 +53,9 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await page.goto("/projects");
     await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
     const project = page.locator("#projects");
-    await project.getByRole("button", { name: "New project" }).click();
+    // With no projects yet the page opens the new-project form itself and hides this button.
+    const newProject = project.getByRole("button", { name: "New project" });
+    if (await newProject.isVisible()) await newProject.click();
     await project.getByLabel("Project name").fill(projectName);
     for (const origin of [demo, "http://localhost:8080"]) {
       await project.getByLabel("Allowed websites").fill(origin);
@@ -77,6 +79,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await firstParty.goto("http://localhost:8080/");
     expect(await firstParty.evaluate(async (key) => (await fetch("/v1/config?k=" + key)).status, key)).toBe(200);
     await firstParty.close();
+    await page.goto("/admin");
     await page.getByRole("tab", { name: "Workspace settings" }).click();
     await page.getByLabel("Idle timeout (minutes)").fill("1");
     await page.getByRole("button", { name: "Save settings" }).click();
@@ -203,6 +206,10 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await page.getByRole("tab", { name: "Console" }).click();
     const error = page.getByRole("button", { name: /Synthetic demo error/ });
     await expect(error).toContainText("<strong>as text</strong>");
+    // The stack folds under the message until the row is opened.
+    await expect(error).toContainText("1 stack line");
+    await error.click();
+    await expect(error).toHaveAttribute("aria-expanded", "true");
     await expect(error).toContainText("src/demo.ts:5:3");
     await expect(error.locator("strong")).toHaveCount(0);
     const errorGroup = timeline.getByRole("button", { name: /markers in Errors/ });

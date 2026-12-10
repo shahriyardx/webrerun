@@ -108,3 +108,14 @@ test("session rows show signals, device, and a watch link to the replay", () => 
   expect(second.textContent).toContain("Ended 1 min ago");
   expect(screen.getByText("Load more", { exact: false })).toBeTruthy();
 });
+
+test("a form inside a child popup submits on its own, not as a filter search", async () => {
+  const { createPortal } = await import("react-dom");
+  const own = vi.fn((event: React.FormEvent) => event.defaultPrevented);
+  render(<Filters filters={{ project: project.id }}>
+    {createPortal(<form aria-label="Child" onSubmit={own}><button>Go</button></form>, document.body)}
+  </Filters>);
+  fireEvent.submit(screen.getByRole("form", { name: "Child" }));
+  expect(push).not.toHaveBeenCalled();
+  expect(own).toHaveReturnedWith(false);
+});

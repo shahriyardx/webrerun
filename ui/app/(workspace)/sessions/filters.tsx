@@ -103,6 +103,8 @@ export function Filters({ filters, children }: { filters: SessionFilters; childr
 
   // Fields in the form (user search, and More filters while open) replace their keys; the rest stay as they are.
   function submit(event: FormEvent<HTMLFormElement>) {
+    // React bubbles submits from portaled child forms (the saved-search popup) through this form; let those run.
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const next = { ...filters };

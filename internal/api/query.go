@@ -88,8 +88,9 @@ func anyText(list, op, arg string, item func(string) string) string {
 func itself(x string) string { return x }
 
 // likeText keeps the LIKE form so the logs n-gram index can help; it escapes \ % and _.
+// Both sides use lower (ASCII only) so text in other scripts still matches in its own case.
 func likeText(column, arg string) string {
-	return "lower(" + column + ") LIKE concat('%', replaceAll(replaceAll(replaceAll(lowerUTF8(" + arg +
+	return "lower(" + column + ") LIKE concat('%', replaceAll(replaceAll(replaceAll(lower(" + arg +
 		"), char(92), concat(char(92), char(92))), '%', concat(char(92), '%')), '_', concat(char(92), '_')), '%')"
 }
 

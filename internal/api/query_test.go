@@ -171,7 +171,11 @@ func TestQueryClickHouse(t *testing.T) {
 			ch.Session{Key: key(b), Start: start, LastSeen: ch.Date(now), Browser: "Safari", URLs: []string{"https://shop.test/products"}},
 			ch.Session{Key: key(c3), Start: start, LastSeen: ch.Date(now), Browser: "Safari", Failed: 1, URLs: []string{"https://shop.test/checkout"}},
 		},
-		"logs": {ch.Log{Key: key(a), TS: at, Level: "error", Message: "TypeError: orderId is missing"}},
+		"logs": {
+			ch.Log{Key: key(a), TS: at, Level: "error", Message: "TypeError: orderId is missing"},
+			ch.Log{Key: key(b), TS: at, Level: "warn", Message: `Saved C:\temp\new.txt, trailing\`},
+			ch.Log{Key: key(c3), TS: at, Level: "error", Message: "Ошибка заказа"},
+		},
 		"network": {
 			ch.Network{Key: key(a), TS: at, Method: "POST", URL: "https://shop.test/api/orders", Status: 500},
 			ch.Network{Key: key(b), TS: at, Method: "GET", URL: "https://shop.test/api/products", Status: 200},
@@ -200,6 +204,9 @@ func TestQueryClickHouse(t *testing.T) {
 		{`{"m":"all","c":[{"f":"rage_click","o":"on_page","v":"/cart"}]}`, []string{a}},
 		{`{"m":"all","c":[{"f":"request_url","o":"not_contains","v":"/orders"}]}`, []string{b}},
 		{`{"m":"all","c":[{"f":"request_method","o":"is","v":"POST"},{"f":"slow_page","o":"did_not"}]}`, []string{a, c3}},
+		{`{"m":"all","c":[{"f":"console_text","o":"contains","v":"C:\\temp\\new"}]}`, []string{b}},
+		{`{"m":"all","c":[{"f":"console_text","o":"contains","v":"trailing\\"}]}`, []string{b}},
+		{`{"m":"all","c":[{"f":"console_error","o":"contains","v":"Ошибка"}]}`, []string{c3}},
 	} {
 		sql, p, err := sessionSearch(url.Values{"project": {project}, "q": {check.query}}, now)
 		if err != nil {

@@ -48,6 +48,10 @@ func Open(address string) (*Client, error) {
 	}}, nil
 }
 
+// ClickHouse reads HTTP query parameters in its escaped text format, so a raw
+// backslash, tab or newline would change the value or fail to parse.
+var paramEscaper = strings.NewReplacer(`\`, `\\`, "\t", `\t`, "\n", `\n`, "\r", `\r`)
+
 func (c *Client) request(ctx context.Context, sql string, params Params, data io.Reader) (io.ReadCloser, error) {
 	u := c.base
 	query := u.Query()
@@ -55,7 +59,7 @@ func (c *Client) request(ctx context.Context, sql string, params Params, data io
 	query.Set("wait_end_of_query", "1")
 	query.Set("output_format_json_quote_64bit_integers", "0")
 	for k, v := range params {
-		query.Set("param_"+k, v)
+		query.Set("param_"+k, paramEscaper.Replace(v))
 	}
 	if token, ok := ctx.Value(dedupKey{}).(string); ok && data != nil {
 		query.Set("insert_deduplication_token", token)

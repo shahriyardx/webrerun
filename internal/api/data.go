@@ -180,8 +180,7 @@ func sessionSearch(q url.Values, now time.Time) (string, ch.Params, error) {
 		}
 		p["log"] = value
 		// Escape LIKE metacharacters on the server so the n-gram index can use literal text.
-		filters = append(filters, `session_id IN (SELECT session_id FROM logs WHERE project_id = {project:String} AND ts >= `+fromMS+
-			` AND lower(msg) LIKE concat('%', replaceAll(replaceAll(replaceAll(lowerUTF8({log:String}), char(92), concat(char(92), char(92))), '%', concat(char(92), '%')), '_', concat(char(92), '_')), '%'))`)
+		filters = append(filters, `session_id IN (SELECT session_id FROM logs WHERE project_id = {project:String} AND ts >= `+fromMS+` AND `+likeText("msg", "{log:String}")+`)`)
 	}
 	for _, field := range []string{"errors", "failed"} {
 		if raw := q.Get(field); raw != "" {

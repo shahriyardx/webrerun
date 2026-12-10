@@ -1,12 +1,9 @@
 package api
 
 import (
-	"compress/gzip"
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -113,54 +110,26 @@ func (d *Data) funnel(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, 200, results)
 }
 
-const mapColumns, mapRows = 20, 12
+// clickDevices maps the click map's device switch to sessions.device values.
+var clickDevices = map[string]string{"desktop": `device = 'desktop'`, "mobile": `device IN ('mobile', 'tablet')`}
 
-type clickGrid [mapRows][mapColumns]int
-
-type clickEvent struct {
-	Type int   `json:"type"`
-	TS   int64 `json:"timestamp"`
-	Data struct {
-		Source int     `json:"source"`
-		Type   int     `json:"type"`
-		X      float64 `json:"x"`
-		Y      float64 `json:"y"`
-		Width  float64 `json:"width"`
-		Height float64 `json:"height"`
-	} `json:"data"`
+type clickPoint struct {
+	Kind string  `json:"kind"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	N    int     `json:"n"`
 }
 
-func accumulateClicks(events []clickEvent, pages []model.Page, path string, width, height float64, grid *clickGrid) int {
-	if len(pages) == 0 {
-		return 0
-	}
-	clicks, page := 0, -1
-	for _, event := range events {
-		for page+1 < len(pages) && pages[page+1].TS <= event.TS {
-			page++
-		}
-		data := event.Data
-		if event.Type == 4 || (event.Type == 3 && data.Source == 4) {
-			width, height = data.Width, data.Height
-		}
-		if page < 0 || event.Type != 3 || data.Source != 2 || data.Type != 2 || width <= 0 || height <= 0 {
-			continue
-		}
-		pageURL, err := url.Parse(pages[page].URL)
-		if err != nil || (pageURL.EscapedPath() != path && !(path == "/" && pageURL.Path == "")) {
-			continue
-		}
-		if data.X < 0 || data.Y < 0 || data.X > width || data.Y > height {
-			continue
-		}
-		x := min(mapColumns-1, int(float64(mapColumns)*data.X/width))
-		y := min(mapRows-1, int(float64(mapRows)*data.Y/height))
-		grid[y][x]++
-		clicks++
-	}
-	return clicks
+type clickElement struct {
+	Text     string `json:"text"`
+	Selector string `json:"selector"`
+	Tag      string `json:"tag"`
+	Clicks   int    `json:"clicks"`
+	Rage     int    `json:"rage"`
+	Dead     int    `json:"dead"`
 }
 
+// clickMap reads the click, rage click and dead click rows recorded on one page path.
 func (d *Data) clickMap(w http.ResponseWriter, r *http.Request) {
 	params, _, err := analyticsScope(r)
 	if err != nil {
@@ -172,57 +141,72 @@ func (d *Data) clickMap(w http.ResponseWriter, r *http.Request) {
 		reply(w, fault{400, "provide a page path"})
 		return
 	}
+	device := r.URL.Query().Get("device")
+	if device == "" {
+		device = "desktop"
+	}
+	sessions, ok := clickDevices[device]
+	if !ok {
+		reply(w, fault{400, "choose desktop or mobile"})
+		return
+	}
 	params["path"] = path
-	var sessions []Session
-	const where = `project_id = {project:String} AND started_at >= ` + fromMS + ` AND started_at < ` + toMS
-	sql := sessionBase + where + groupSessions + ` WHERE arrayExists(url -> ` + pagePathSQL + ` = {path:String}, urls)` + sessionOrder + ` LIMIT 12`
+	where := signalStart + ` AND kind IN ('click', 'rage_click', 'dead_click') AND x >= 0 AND url != ''
+		AND ` + pagePathSQL + ` = {path:String}
+		AND session_id IN (SELECT session_id FROM sessions WHERE project_id = {project:String}
+			AND started_at >= ` + fromMS + ` AND started_at < ` + toMS + ` AND ` + sessions + `)`
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	if err := d.index.Query(ctx, sql, params, &sessions); err != nil {
+
+	var totals []struct {
+		Clicks   int    `json:"clicks"`
+		Sessions int    `json:"sessions"`
+		Rage     int    `json:"rage"`
+		Dead     int    `json:"dead"`
+		Latest   string `json:"latest"`
+		LatestTS int64  `json:"latest_ts"`
+	}
+	if err := d.index.Query(ctx, `SELECT countIf(kind = 'click') AS clicks, uniqExactIf(session_id, kind = 'click') AS sessions,
+		countIf(kind = 'rage_click') AS rage, countIf(kind = 'dead_click') AS dead,
+		argMaxIf(session_id, ts, kind = 'click') AS latest, toUnixTimestamp64Milli(maxIf(ts, kind = 'click')) AS latest_ts`+where, params, &totals); err != nil {
 		reply(w, err)
 		return
 	}
 	result := struct {
-		Grid     clickGrid `json:"grid"`
-		Clicks   int       `json:"clicks"`
-		Sessions int       `json:"sessions"`
-		Sample   int       `json:"sample"`
-	}{Sample: len(sessions)}
-	for _, session := range sessions {
-		var pages []model.Page
-		p, _ := sessionParams(session.Project, session.SID)
-		if err := d.index.Query(ctx, `SELECT toUnixTimestamp64Milli(ts) AS ts, url FROM pageviews WHERE `+
-			sessionKey+` ORDER BY ts LIMIT 2000`, p, &pages); err != nil || len(pages) == 0 {
-			continue
-		}
-		parts, err := d.replayParts(ctx, session)
-		if err != nil || len(parts) == 0 {
-			continue
-		}
-		var events []clickEvent
-		for _, part := range parts[:min(len(parts), 2)] {
-			reader, err := d.openPart(ctx, part)
-			if err != nil {
-				continue
-			}
-			compressed, err := gzip.NewReader(io.LimitReader(reader, 2<<20))
-			if err == nil {
-				decoder := json.NewDecoder(io.LimitReader(compressed, 8<<20))
-				for len(events) < 50_000 {
-					var segment []clickEvent
-					if err := decoder.Decode(&segment); err != nil {
-						break
-					}
-					events = append(events, segment...)
-				}
-				compressed.Close()
-			}
-			reader.Close()
-		}
-		if len(events) > 0 {
-			result.Sessions++
-			result.Clicks += accumulateClicks(events, pages, path, float64(session.Width), float64(session.Height), &result.Grid)
-		}
+		Clicks   int            `json:"clicks"`
+		Sessions int            `json:"sessions"`
+		Rage     int            `json:"rage"`
+		Dead     int            `json:"dead"`
+		Points   []clickPoint   `json:"points"`
+		Elements []clickElement `json:"elements"`
+		// Snapshot is the session whose latest click on the page gives the page picture.
+		Snapshot *struct {
+			Session string `json:"session"`
+			TS      int64  `json:"ts"`
+		} `json:"snapshot,omitempty"`
+	}{Points: []clickPoint{}, Elements: []clickElement{}}
+	if len(totals) == 0 || totals[0].Clicks+totals[0].Rage+totals[0].Dead == 0 {
+		httpx.JSON(w, 200, result)
+		return
+	}
+	t := totals[0]
+	result.Clicks, result.Sessions, result.Rage, result.Dead = t.Clicks, t.Sessions, t.Rage, t.Dead
+	if t.Clicks > 0 {
+		result.Snapshot = &struct {
+			Session string `json:"session"`
+			TS      int64  `json:"ts"`
+		}{t.Latest, t.LatestTS}
+	}
+	if err := d.index.Query(ctx, `SELECT kind, round(x, 3) AS x, round(y, 3) AS y, count() AS n`+where+`
+		GROUP BY kind, x, y ORDER BY n DESC LIMIT 20000`, params, &result.Points); err != nil {
+		reply(w, err)
+		return
+	}
+	if err := d.index.Query(ctx, `SELECT name AS text, selector, tag, countIf(kind = 'click') AS clicks,
+		countIf(kind = 'rage_click') AS rage, countIf(kind = 'dead_click') AS dead`+where+`
+		GROUP BY text, selector, tag ORDER BY clicks DESC, rage + dead DESC, text LIMIT 15`, params, &result.Elements); err != nil {
+		reply(w, err)
+		return
 	}
 	httpx.JSON(w, 200, result)
 }

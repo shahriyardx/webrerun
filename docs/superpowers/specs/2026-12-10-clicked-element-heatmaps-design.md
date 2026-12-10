@@ -114,8 +114,9 @@ Response:
 - `points`: grouped by kind and position rounded to 3 decimals, at most
   20,000 rows.
 - `elements`: grouped by text, selector and tag, ordered by clicks, top 15.
-- `snapshot`: the most recent session of that device type with a click on the
-  page, and the time of its first click there. Absent when there are no clicks.
+- `snapshot`: the session with the latest click on the page (same device
+  type), and the time of that click. The picture shows the page just before
+  it. Absent when there are no clicks.
 
 ## 6. Click maps tab (UI)
 
@@ -127,7 +128,7 @@ Built exactly as mockup 17:
   with its count; Dead off by default) and a Heat / Dots switch.
 - Page picture: the client loads `/replay/{project}/{sid}` for the snapshot
   session, builds an `rrweb-player` (already a dependency) with no controller,
-  pauses it at the snapshot time, then sizes the replay frame to the full page
+  pauses it just before the snapshot time, then sizes the replay frame to the full page
   height and scales it to the card width. The overlay (canvas for heat, small
   dots for Dots) sits on top at `x * width`, `y * height`. The view scrolls
   inside a box of at most 620px.

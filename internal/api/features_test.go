@@ -87,7 +87,7 @@ func TestClickMapClickHouse(t *testing.T) {
 	key := func(sid string) ch.Key { return ch.Key{Project: project, SID: sid} }
 	sessions := []any{
 		ch.Session{Key: key("desktop_one"), Start: start, LastSeen: start, Device: "desktop"},
-		ch.Session{Key: key("desktop_two"), Start: start, LastSeen: start, Device: "desktop"},
+		ch.Session{Key: key("desktop_two"), Start: start, LastSeen: start, Device: "bot"},
 		ch.Session{Key: key("phone_one"), Start: start, LastSeen: start, Device: "mobile"},
 	}
 	click := func(sid, kind, page, text, selector string, x, y float64, ms int) ch.Signal {

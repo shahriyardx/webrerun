@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { COLS, ROWS, funnelSummary, hotSpots, percent } from "./metrics";
+import { clickedElementLink, funnelSummary, percent, pictureTime } from "./metrics";
 
 test("funnel summary picks the step with the highest drop rate", () => {
   const steps = [
@@ -15,14 +15,23 @@ test("funnel summary picks the step with the highest drop rate", () => {
   expect(percent(1, 0)).toBe("0.0");
 });
 
-test("hot spots merge neighbouring cells and rank areas by clicks", () => {
-  const grid = Array.from({ length: ROWS }, () => Array<number>(COLS).fill(0));
-  grid[10][18] = 6; grid[10][19] = 2; grid[11][18] = 2; // bottom right, 10 clicks
-  grid[0][0] = 3; // top left
-  grid[5][9] = 4; grid[5][11] = 1; // centre: not neighbours, two spots
-  const spots = hotSpots(grid);
-  expect(spots.map(({ name, clicks }) => [name, clicks])).toEqual([
-    ["Bottom right", 10], ["Centre", 4], ["Top left", 3], ["Centre", 1],
-  ]);
-  expect(spots[2]).toMatchObject({ x: 2.5, y: 100 / 24 });
+test("an element row opens Sessions filtered by that element on the same page", () => {
+  const link = clickedElementLink({ project: "123456789abc", from: "2026-12-09" }, "/cart",
+    { text: "Apply", selector: "form.promo > button", tag: "button", clicks: 2, rage: 0, dead: 0 });
+  const params = new URL(link, "https://x.test").searchParams;
+  expect(link.startsWith("/sessions?")).toBe(true);
+  expect(params.get("project")).toBe("123456789abc");
+  expect(params.get("from")).toBe("2026-12-09");
+  expect(JSON.parse(params.get("q")!)).toEqual({ m: "all", c: [
+    { f: "clicked_element", o: "is", v: "form.promo > button" }, { f: "url", o: "contains", v: "/cart" },
+  ] });
+  const textOnly = clickedElementLink({ project: "p" }, "/", { text: "Buy", selector: "", tag: "", clicks: 1, rage: 0, dead: 0 });
+  expect(JSON.parse(new URL(textOnly, "https://x.test").searchParams.get("q")!).c[0].v).toBe("Buy");
+  expect(clickedElementLink({ project: "p" }, "/", { text: "", selector: "", tag: "", clicks: 1, rage: 0, dead: 0 })).toBe("");
+});
+
+test("the page picture is taken just before the snapshot click", () => {
+  expect(pictureTime(1_000, 6_000, 10_000)).toBe(4_999);
+  expect(pictureTime(1_000, 500, 10_000)).toBe(0);
+  expect(pictureTime(1_000, 90_000, 10_000)).toBe(10_000);
 });

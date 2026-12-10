@@ -381,24 +381,26 @@
 }
 .replay-player .rr-player__frame { background: #fff; }
 
-/* Replay stage: the recorded page sits in a browser-like frame on a dotted stage that follows the theme. */
-.replay-stage {
-  --replay-stage: color-mix(in srgb, var(--surface-tint) 6%, #fff);
-  --replay-bar: #fff;
-  --replay-addr: color-mix(in srgb, var(--surface-tint) 7%, #fff);
-  border-radius: calc(var(--radius-2xl) - 4px);
-  background-color: var(--replay-stage);
-  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1.2px);
-  background-size: 14px 14px;
+/* Click map page picture: the rebuilt page fills the stage; the overlay draws on top. */
+.click-picture .rr-player, .click-picture .rr-player__frame {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  float: none;
+  overflow: hidden;
 }
-.dark .replay-stage { --replay-stage: oklch(0.172 0 0); --replay-bar: oklch(0.235 0 0); --replay-addr: oklch(0.285 0 0); }
-.replay-frame {
-  @apply overflow-hidden rounded-xl;
-  background: var(--replay-bar);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 20px 40px -20px rgb(0 0 0 / .35);
+/* The player re-centres its wrapper when the window resizes; these rules win over its inline styles. */
+.click-picture .replayer-wrapper {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  transform: scale(var(--picture-scale)) !important;
+  transform-origin: 0 0 !important;
 }
-.dark .replay-frame { box-shadow: 0 0 0 1px oklch(1 0 0 / 9%), 0 22px 44px -18px rgb(0 0 0 / .75); }
-.replay-address { background: var(--replay-addr); }
+.click-picture .replayer-mouse, .click-picture .replayer-mouse-tail { display: none; }
+.click-picture iframe { pointer-events: none; background: #fff; }
 
 /* Timeline markers; --c is the lane colour. */
 .replay-marker {

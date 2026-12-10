@@ -40,9 +40,11 @@
   <script>
     const status = document.getElementById("status");
     const projectKey = new URLSearchParams(location.search).get("key");
+    // Tests can point the demo at another local ingest port with ?ingest=http://localhost:8180.
+    const ingest = new URLSearchParams(location.search).get("ingest");
     if (/^[a-f0-9]{24}$/.test(projectKey || "")) {
       const recorder = document.createElement("script");
-      recorder.src = "http://localhost:8080/r.js";
+      recorder.src = (/^http:\/\/localhost:\d+$/.test(ingest || "") ? ingest : "http://localhost:8080") + "/r.js";
       recorder.dataset.key = projectKey;
       recorder.onload = () => { status.value = "Recorder loaded"; };
       document.head.appendChild(recorder);

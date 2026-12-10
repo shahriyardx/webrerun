@@ -17,7 +17,8 @@ Decisions taken with the user:
   No new navigation item.
 - The old reader that opened recording files for 12 sessions is deleted.
   Recordings made before this change show no clicks on the map.
-- The map has a Desktop / Mobile switch. Desktop is `device = 'desktop'`.
+- The map has a Desktop / Mobile switch. Desktop is `device IN ('desktop', 'bot')`
+  (headless browsers draw the desktop layout).
   Mobile is `device IN ('mobile', 'tablet')`.
 - Click rows live in the existing `signals` table (no new table).
 

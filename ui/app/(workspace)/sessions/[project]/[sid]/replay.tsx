@@ -10,29 +10,15 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { clock, duration as formatDuration, formatBytes } from "@/lib/format";
 import type { Log, NetworkRequest, PageView, Signal } from "@/lib/models";
+import { replayEvents } from "@/lib/replay-events";
 import { cn } from "@/lib/utils";
 import { isWebVital, pageVisits, PageWebVitals, vitalGood, vitalValue } from "./replay-vitals";
 import { ReplayTimeline, type Marker } from "./replay-timeline";
 import { ReplayNotes, type ReplayNote } from "./replay-notes";
 import { PlayerControls } from "./player-controls";
 
-type Events = ConstructorParameters<typeof Player>[0]["props"]["events"];
-
 // Tallest the recorded page may be drawn; tall (mobile) recordings get a narrower frame instead.
 const MAX_HEIGHT = 650;
-
-function replayEvents(value: unknown): Events {
-  if (!Array.isArray(value)) return [];
-  const sorted = value.filter((event) => event && typeof event === "object" &&
-    Number.isFinite(event.timestamp) && Number.isInteger(event.type) &&
-    event.type >= 0 && event.type <= 6 && "data" in event)
-    .sort((a, b) => a.timestamp - b.timestamp) as Events;
-  const start = sorted.findIndex((event) => event.type === 2);
-  if (start < 0) return [];
-  let beginning = start;
-  while (beginning > 0 && [0, 1, 4].includes(sorted[beginning - 1].type)) beginning--;
-  return sorted.slice(beginning);
-}
 
 function failed(request: NetworkRequest) {
   return request.status === 0 || request.status >= 400;
@@ -271,20 +257,15 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
 
       <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_384px]">
         <section aria-label="Session playback" className="flex min-w-0 flex-col rounded-2xl bg-surface shadow-(--hairline)">
-          <div className="replay-stage mx-3 mt-3 px-6 pt-[18px] pb-5">
-            <div className="replay-frame mx-auto" style={ratio ? { maxWidth: Math.round(MAX_HEIGHT / ratio) } : undefined}>
-              <div className="flex h-9 items-center gap-3 border-b border-foreground/8 px-3">
-                <span className="flex w-[62px] shrink-0 gap-1.5" aria-hidden>
-                  <i className="size-2.5 rounded-full bg-foreground/15" /><i className="size-2.5 rounded-full bg-foreground/15" /><i className="size-2.5 rounded-full bg-foreground/15" />
-                </span>
-                <div className="replay-address mx-auto flex h-6 max-w-[400px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground">
-                  {location?.secure && <Lock className="size-[13px] shrink-0" aria-hidden />}
-                  <span className="truncate font-mono">{location ? <>{location.host}<b className="font-medium text-foreground">{location.path}</b></> : "—"}</span>
-                </div>
-                <span className="w-[62px] shrink-0 text-right font-mono text-[11px] text-muted-foreground" title="Drawn at this share of the recorded size">
-                  {ready && scale > 0 && Math.round(scale * 100) + "%"}
-                </span>
-              </div>
+          <div className="flex h-10 items-center gap-1.5 px-4 text-xs text-muted-foreground">
+            {location?.secure && <Lock className="size-[13px] shrink-0" aria-hidden />}
+            <span className="min-w-0 truncate font-mono">{location ? <>{location.host}<b className="font-medium text-foreground">{location.path}</b></> : "—"}</span>
+            <span className="ml-auto shrink-0 font-mono text-[11px]" title="Drawn at this share of the recorded size">
+              {ready && scale > 0 && Math.round(scale * 100) + "%"}
+            </span>
+          </div>
+          <div className="mx-3 overflow-hidden rounded-xl bg-surface-box">
+            <div className="mx-auto overflow-hidden" style={ratio ? { maxWidth: Math.round(MAX_HEIGHT / ratio) } : undefined}>
               <div ref={target} data-replay-player className="replay-player bg-white" hidden={!ready} />
               {!ready && (
                 <div className="grid aspect-[16/10] place-items-center bg-surface-box p-4 text-center text-sm text-muted-foreground" role="status">

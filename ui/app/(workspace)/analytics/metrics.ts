@@ -1,12 +1,22 @@
+import { sessionQuery } from "@/lib/filters";
+
 // Shapes of GET /api/analytics/funnel and /api/analytics/click-map, and what the page derives from them.
 export type FunnelStep = { path: string; reached: number; dropped: number; replays: string[] };
-export type ClickMap = { grid: number[][]; clicks: number; sessions: number; sample: number };
-export type Spot = { name: string; clicks: number; x: number; y: number };
-
-export const COLS = 20, ROWS = 12;
+export type ClickKind = "click" | "rage_click" | "dead_click";
+/** Recorded clicks of one kind at one spot; x and y are fractions of the page width and height. */
+export type ClickPoint = { kind: ClickKind; x: number; y: number; n: number };
+export type ClickElement = { text: string; selector: string; tag: string; clicks: number; rage: number; dead: number };
+export type ClickMap = {
+  clicks: number; sessions: number; rage: number; dead: number;
+  points: ClickPoint[]; elements: ClickElement[];
+  /** The session and click time the page picture is rebuilt from. */
+  snapshot?: { session: string; ts: number };
+};
 
 const decimal = new Intl.NumberFormat("en", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const integer = new Intl.NumberFormat("en");
+// Lives here, not in the client controls, so server components can read the labels.
+export const DAY_LABELS: Record<string, string> = { "1": "Last 24 hours", "7": "Last 7 days", "30": "Last 30 days" };
 /** "56.5" / "100.0" — a share as a percentage number, without the sign. */
 export const percent = (part: number, whole: number) => decimal.format(whole ? (100 * part) / whole : 0);
 
@@ -19,34 +29,17 @@ export function funnelSummary(steps: FunnelStep[]) {
   return { entered: steps[0]?.reached ?? 0, completed: steps.at(-1)?.reached ?? 0, worst };
 }
 
-/**
- * Busiest areas of the 20 x 12 grid: each busiest unclaimed cell absorbs its unclaimed
- * neighbours. x / y are the click-weighted centre in percent of the viewport.
- */
-export function hotSpots(grid: number[][], limit = 5): Spot[] {
-  const cells = grid.flatMap((row, r) => row.map((v, c) => ({ r, c, v }))).filter(({ v }) => v > 0).sort((a, b) => b.v - a.v);
-  const taken = new Set<(typeof cells)[number]>();
-  const spots: Spot[] = [];
-  for (const seed of cells) {
-    if (taken.has(seed)) continue;
-    let clicks = 0, sx = 0, sy = 0;
-    for (const cell of cells) {
-      if (taken.has(cell) || Math.abs(cell.r - seed.r) > 1 || Math.abs(cell.c - seed.c) > 1) continue;
-      taken.add(cell);
-      clicks += cell.v;
-      sx += cell.v * (cell.c + 0.5);
-      sy += cell.v * (cell.r + 0.5);
-    }
-    const x = (100 * sx) / clicks / COLS, y = (100 * sy) / clicks / ROWS;
-    spots.push({ name: areaName(x, y), clicks, x, y });
-  }
-  return spots.sort((a, b) => b.clicks - a.clicks).slice(0, limit);
+/** Sessions where this element was clicked on this page, or "" when the element has nothing to match. */
+export function clickedElementLink(filters: { project: string; from?: string }, path: string, element: ClickElement) {
+  const value = element.selector || element.text;
+  if (!value) return "";
+  const q = { m: "all", c: [{ f: "clicked_element", o: "is", v: value }, { f: "url", o: "contains", v: path }] };
+  return "/sessions?" + sessionQuery({ ...filters, q: JSON.stringify(q) });
 }
 
-function areaName(x: number, y: number) {
-  const row = ["Top", "Middle", "Bottom"][Math.min(2, Math.floor(y / (100 / 3)))];
-  const column = ["left", "centre", "right"][Math.min(2, Math.floor(x / (100 / 3)))];
-  return row === "Middle" && column === "centre" ? "Centre" : row + " " + column;
+/** Replay offset just before the snapshot click, so the picture shows the page as it was clicked. */
+export function pictureTime(start: number, ts: number, total: number) {
+  return Math.min(total, Math.max(0, ts - start - 1));
 }
 
 /** Blue → green → yellow → orange → red, for t in 0..1. */

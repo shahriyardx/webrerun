@@ -7,7 +7,16 @@ const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api, ApiError: class extends Error {} }));
 
 const project = { id: "123456789abc", name: "Shop", origins: ["https://shop.example.test"] };
-const grid = Array.from({ length: 12 }, (_, r) => Array.from({ length: 20 }, (_, c) => (r === 8 && c === 16 ? 9 : 0)));
+const clickMap = {
+  clicks: 9, sessions: 3, rage: 2, dead: 1,
+  points: [{ kind: "click", x: 0.5, y: 0.25, n: 9 }, { kind: "rage_click", x: 0.5, y: 0.25, n: 2 }],
+  elements: [
+    { text: "Apply", selector: "form.promo > button", tag: "button", clicks: 6, rage: 2, dead: 0 },
+    { text: "", selector: "input#promo", tag: "input", clicks: 3, rage: 0, dead: 1 },
+  ],
+  snapshot: { session: "aaaaaaaaaaaaaaaa", ts: 1765375320000 },
+};
+const noClicks = { clicks: 0, sessions: 0, rage: 0, dead: 0, points: [], elements: [] };
 
 async function renderAnalytics(searchParams: Record<string, string | string[]>) {
   api.mockReset();
@@ -18,7 +27,7 @@ async function renderAnalytics(searchParams: Record<string, string | string[]>) 
       { path: "/cart", reached: 60, dropped: 45, replays: ["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"] },
       { path: "/thanks", reached: 15, dropped: 0, replays: [] },
     ];
-    if (path.startsWith("/api/analytics/click-map?")) return { grid, clicks: 9, sessions: 3, sample: 4 };
+    if (path.startsWith("/api/analytics/click-map?")) return path.includes("path=%2Fnowhere") ? noClicks : clickMap;
     if (path.startsWith("/api/overview?")) return { pages: [{ url: "/cart", views: 12 }] };
     throw new Error("Unexpected API request " + path);
   });
@@ -34,12 +43,23 @@ test("funnel results show KPIs, the worst step and drop-off replays", async () =
   expect(html.match(/name="step"/g)).toHaveLength(3);
 });
 
-test("click map links frustration filters to Sessions for the same page", async () => {
-  const html = await renderAnalytics({ project: project.id, view: "click-map", path: "/cart", days: "1" });
-  expect(html).toContain('aria-label="Click density across the viewport for /cart"');
-  expect(html).toContain("/sessions?project=123456789abc&amp;from=");
-  expect(html).toMatch(/url=%2Fcart&amp;rage_clicks=true/);
+test("click map lists the most clicked elements and links them to Sessions", async () => {
+  const html = await renderAnalytics({ project: project.id, view: "click-map", path: "/cart", days: "1", device: "mobile" });
+  expect(api).toHaveBeenCalledWith("/api/analytics/click-map?project=123456789abc&days=1&path=%2Fcart&device=mobile");
+  expect(html).toContain("Most clicked elements");
+  expect(html).toContain("form.promo &gt; button");
+  expect(html).toContain("No text (form field)");
+  expect(html).toContain("2 rage");
+  expect(html).toContain("from 3 mobile sessions");
+  expect(html).toMatch(/href="\/sessions\?project=123456789abc&amp;from=[0-9-]+&amp;q=[^"]*clicked_element/);
+  expect(html).toContain('value="mobile"');
   expect(html).toContain("shop.example.test");
+});
+
+test("click map explains when a page has no clicks", async () => {
+  const html = await renderAnalytics({ project: project.id, view: "click-map", path: "/nowhere" });
+  expect(api).toHaveBeenCalledWith("/api/analytics/click-map?project=123456789abc&days=7&path=%2Fnowhere&device=desktop");
+  expect(html).toContain("No desktop clicks on");
 });
 
 test("empty funnel invites building a journey without calling the API", async () => {

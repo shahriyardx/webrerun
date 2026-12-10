@@ -1,16 +1,15 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, CircleAlert, Flag, Funnel, LogIn, MousePointerClick, Percent, Pointer, SearchX, TrendingDown, CircleCheck } from "lucide-react";
+import { ArrowDownRight, ArrowRight, CircleAlert, Flag, Funnel, LogIn, MousePointerClick, Percent, SearchX, TrendingDown, CircleCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { api, ApiError } from "@/lib/api";
-import { sessionQuery } from "@/lib/filters";
 import type { Project } from "@/lib/models";
 import { cn } from "@/lib/utils";
 import { ClickMapView } from "./click-map";
-import { ClickMapForm, DAY_LABELS, FunnelBuilder } from "./controls";
+import { ClickMapForm, FunnelBuilder } from "./controls";
 import { DropoffTable } from "./dropoff-table";
-import { funnelSummary, hotSpots, integer, percent, type ClickMap, type FunnelStep, type Spot } from "./metrics";
+import { DAY_LABELS, funnelSummary, integer, percent, type ClickMap, type FunnelStep } from "./metrics";
 import { CardHead, EmptyBox, GhostFunnel, PlayDot } from "./parts";
 
 const card = "overflow-hidden rounded-2xl bg-surface shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500 fill-mode-backwards";
@@ -24,10 +23,14 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
   const view = params.view === "click-map" ? "click-map" : "funnel";
   const days = params.days === "1" || params.days === "30" ? params.days : "7";
   const path = typeof params.path === "string" ? params.path.trim() : "";
+  const device = params.device === "mobile" ? "mobile" : "desktop";
   const steps = (Array.isArray(params.step) ? params.step : typeof params.step === "string" ? [params.step] : [])
     .map((s) => s.trim()).filter(Boolean).slice(0, 8);
   const query = new URLSearchParams({ project: project?.id ?? "", days });
-  if (view === "click-map" && path) query.set("path", path);
+  if (view === "click-map" && path) {
+    query.set("path", path);
+    query.set("device", device);
+  }
   if (view === "funnel") steps.forEach((step) => query.append("step", step));
 
   let funnel: FunnelStep[] | undefined;
@@ -84,12 +87,12 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
         </>
       ) : (
         <>
-          <ClickMapForm key={query.toString()} project={project.id} days={days} path={path} pages={pages} />
+          <ClickMapForm key={query.toString()} project={project.id} days={days} path={path} device={device} pages={pages} />
           {error && <ErrorNote message={error} />}
-          {clickMap ? <ClickMapResults data={clickMap} path={path} project={project} days={days} now={now} /> : !error && (
+          {clickMap ? <ClickMapResults data={clickMap} path={path} project={project} days={days} device={device} now={now} /> : !error && (
             <section className={card}>
               <EmptyBox art={<IconTile tone="primary" size="md"><MousePointerClick /></IconTile>} title="Pick a page to see where people click">
-                Choose a page path. We read its most recent recordings and plot every click.
+                Choose a page path and a device type. We plot every recorded click on that page.
               </EmptyBox>
             </section>
           )}
@@ -247,76 +250,17 @@ function FunnelResults({ steps, project, days }: { steps: FunnelStep[]; project:
   );
 }
 
-function ClickMapResults({ data, path, project, days, now }: { data: ClickMap; path: string; project: Project; days: string; now: number }) {
-  if (!data.clicks) {
+function ClickMapResults({ data, path, project, days, device, now }: { data: ClickMap; path: string; project: Project; days: string; device: string; now: number }) {
+  if (!data.clicks && !data.rage && !data.dead) {
     return (
       <section className={card}>
-        <EmptyBox art={<IconTile size="md"><MousePointerClick /></IconTile>} title={<>No clicks on <span className="font-mono">{path}</span> yet</>}>
-          {data.sample ? `We read ${data.sample} recent ${data.sample === 1 ? "recording" : "recordings"} of this page and found no clicks.`
-            : `No recordings visited this page in the ${DAY_LABELS[days].toLowerCase()}.`} Check the path or pick a longer range.
+        <EmptyBox art={<IconTile size="md"><SearchX /></IconTile>} title={<>No {device} clicks on <span className="font-mono">{path}</span> yet</>}>
+          No recorded clicks match this page and device in the {DAY_LABELS[days].toLowerCase()}. Check the path, switch device, or pick a longer range.
         </EmptyBox>
       </section>
     );
   }
-  const spots: Spot[] = hotSpots(data.grid);
   const host = project.origins.map((origin) => (URL.canParse(origin) ? new URL(origin).host : "")).find(Boolean) ?? "";
   const from = days === "7" ? undefined : new Date(now - Number(days) * DAY).toISOString().slice(0, 10);
-  const sessions = (flag: "rage_clicks" | "dead_clicks") => "/sessions?" + sessionQuery({ project: project.id, url: path, from, [flag]: "true" });
-  return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <ClickMapView data={data} path={path} host={host} spots={spots} />
-      <div className="grid content-start gap-4">
-        <section className={cn(card, "grid grid-cols-3 px-2 pt-3.5 pb-4")} style={{ animationDelay: "0.1s" }}>
-          {([
-            [integer.format(data.clicks), null, "Clicks"],
-            [String(data.sessions), " / " + data.sample, "Readable"],
-            [(data.clicks / Math.max(1, data.sessions)).toFixed(1), null, "Per session"],
-          ] as const).map(([value, extra, label]) => (
-            <div key={label} className="border-l border-foreground/8 px-3.5 first:border-l-0">
-              <b className="block text-[22px] font-semibold tracking-[-0.02em] tabular-nums">{value}{extra && <span className="text-[15px] font-medium text-muted-foreground">{extra}</span>}</b>
-              <small className="text-xs text-muted-foreground">{label}</small>
-            </div>
-          ))}
-        </section>
-
-        <section className={card} style={{ animationDelay: "0.14s" }}>
-          <CardHead title="Hot spots" sub="Busiest areas of the viewport" />
-          <ol className="grid gap-0.5 px-2.5 pt-2 pb-2.5">
-            {spots.map((spot, i) => (
-              <li key={i} className="grid grid-cols-[26px_46px_1fr_auto] items-center gap-3 rounded-[14px] px-2.5 py-2 transition-colors hover:bg-surface-box">
-                <span className={cn("grid size-6 place-items-center rounded-full bg-surface-high text-[11.5px] font-bold", i === 0 && "bg-red-500 text-white")}>{i + 1}</span>
-                <span aria-hidden className="relative aspect-[5/3] w-[46px] rounded-[5px] bg-surface-high shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent)]">
-                  <i className="absolute -mt-1 -ml-1 size-2 rounded-full bg-red-500 shadow-[0_0_0_3px_rgb(239_68_68/0.25)]" style={{ left: spot.x + "%", top: spot.y + "%" }} />
-                </span>
-                <div className="min-w-0">
-                  <b className="block text-[13.5px] font-semibold">{spot.name}</b>
-                  <small className="font-mono text-[11.5px] text-muted-foreground">x {Math.round(spot.x)}% · y {Math.round(spot.y)}%</small>
-                </div>
-                <div className="text-right font-semibold tabular-nums">
-                  {integer.format(spot.clicks)}<small className="block text-xs font-medium text-muted-foreground">{percent(spot.clicks, data.clicks)}%</small>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className={card} style={{ animationDelay: "0.18s" }}>
-          <CardHead title="Frustration on this page" sub="Open matching recordings in Sessions" />
-          <div className="grid gap-2 px-3 pt-2.5 pb-3.5">
-            {([
-              ["rage_clicks", "pink", MousePointerClick, "Rage clicks", <>Sessions on <span className="font-mono">{path}</span> with rage clicks</>],
-              ["dead_clicks", "amber", Pointer, "Dead clicks", "Clicks that changed nothing"],
-            ] as const).map(([flag, tone, Icon, title, sub]) => (
-              <Link key={flag} href={sessions(flag)}
-                className="grid grid-cols-[40px_1fr_auto] items-center gap-x-3 rounded-xl bg-surface-box p-3 transition hover:bg-surface hover:shadow-(--quiet-hover)">
-                <IconTile tone={tone} size="md"><Icon /></IconTile>
-                <div className="min-w-0"><b className="block font-semibold">{title}</b><small className="text-[12.5px] text-muted-foreground">{sub}</small></div>
-                <ArrowRight className="size-5 text-primary" />
-              </Link>
-            ))}
-          </div>
-        </section>
-      </div>
-    </div>
-  );
+  return <ClickMapView data={data} path={path} host={host} project={project.id} device={device} from={from} />;
 }

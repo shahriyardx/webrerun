@@ -494,6 +494,7 @@
   .layer[aria-pressed="true"] { color: var(--foreground); }
   .layer[aria-pressed="true"] i { opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
   .layer:hover { box-shadow: var(--quiet-hover); }
+  .browser { box-shadow: none; background: var(--surface-box); border-radius: 12px; }
   .viewport { max-height: 620px; overflow: auto; position: relative; overscroll-behavior: contain; }
   .page { position: relative; }
   .snap { position: relative; padding-bottom: 24px; font-size: 13px; color: var(--foreground); --ink: color-mix(in srgb, var(--foreground) 11%, transparent); --ink2: color-mix(in srgb, var(--foreground) 5%, transparent); }
@@ -645,7 +646,7 @@
         <div class="cm-main">
           <div class="card" style="animation-delay:.05s">
             <div class="card-h" style="flex-wrap:wrap">
-              <div><h3>Clicks on <span class="mono" style="font-weight:600">/cart</span></h3><p><b style="color:var(--foreground)">1,284</b> clicks from 342 desktop sessions</p></div>
+              <div><h3>Clicks on <span class="mono" style="font-weight:600">/cart</span></h3><p><b style="color:var(--foreground)">1,284</b> clicks from 342 desktop sessions · <span class="mono">shop.example.com</span></p></div>
               <div class="r" style="flex-wrap:wrap">
                 <div class="layers" role="group" aria-label="Layers">
                   <button class="layer" aria-pressed="true" data-layer="click" style="--c:#3b82f6"><i></i>Clicks<small>1,284</small></button>
@@ -656,7 +657,6 @@
               </div>
             </div>
             <div class="browser">
-              <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="addr"><span class="ms">lock</span>shop.example.com<b>/cart</b></div></div>
               <div class="viewport" id="viewport">
                 <div class="page" id="page">
                   <div class="snap" aria-hidden="true">

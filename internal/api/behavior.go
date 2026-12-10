@@ -111,7 +111,8 @@ func (d *Data) funnel(w http.ResponseWriter, r *http.Request) {
 }
 
 // clickDevices maps the click map's device switch to sessions.device values.
-var clickDevices = map[string]string{"desktop": `device = 'desktop'`, "mobile": `device IN ('mobile', 'tablet')`}
+// Headless browsers ("bot") draw the desktop layout, so they count as desktop.
+var clickDevices = map[string]string{"desktop": `device IN ('desktop', 'bot')`, "mobile": `device IN ('mobile', 'tablet')`}
 
 type clickPoint struct {
 	Kind string  `json:"kind"`

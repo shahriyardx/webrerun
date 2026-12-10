@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { AppWindow, ArrowRight, Calendar, CalendarDays, CalendarRange, Check, ChevronDown, Clock, Info, Link2, MousePointerClick, Play, Plus, X } from "lucide-react";
+import { AppWindow, ArrowRight, Calendar, CalendarDays, CalendarRange, Check, ChevronDown, Clock, Info, Link2, Monitor, MousePointerClick, Play, Plus, Smartphone, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -10,9 +10,9 @@ import { menuItem } from "@/components/ui/menu-styles";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { DAY_LABELS } from "./metrics";
 import { CardHead } from "./parts";
 
-export const DAY_LABELS: Record<string, string> = { "1": "Last 24 hours", "7": "Last 7 days", "30": "Last 30 days" };
 const DAY_ICONS: Record<string, React.ReactNode> = { "1": <Clock />, "7": <CalendarRange />, "30": <CalendarDays /> };
 const PATH_PATTERN = "/[^?#\\s\\\\]*";
 
@@ -92,10 +92,11 @@ export function FunnelBuilder({ project, days, steps: initial, ranges, ran }: {
   );
 }
 
-export function ClickMapForm({ project, days, path, pages }: {
-  project: string; days: string; path: string; pages: { url: string; views: number }[];
+export function ClickMapForm({ project, days, path, device: initialDevice, pages }: {
+  project: string; days: string; path: string; device: string; pages: { url: string; views: number }[];
 }) {
   const [value, setValue] = useState(path);
+  const [device, setDevice] = useState(initialDevice);
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLLabelElement>(null);
   const matches = pages.filter(({ url }) => value === path || url.includes(value));
@@ -103,6 +104,7 @@ export function ClickMapForm({ project, days, path, pages }: {
     <form action="/analytics" className="relative z-[5] rounded-2xl bg-surface shadow-(--hairline)">
       <input type="hidden" name="project" value={project} />
       <input type="hidden" name="view" value="click-map" />
+      <input type="hidden" name="device" value={device} />
       <div className="flex flex-wrap items-center gap-3 px-[22px] py-5">
         <Popover open={open && pages.length > 0} onOpenChange={setOpen}>
           <PopoverAnchor asChild>
@@ -136,8 +138,16 @@ export function ClickMapForm({ project, days, path, pages }: {
           </PopoverContent>
         </Popover>
         <DaysSelect days={days} className="h-11" />
+        <div className="tabs-pill h-11" role="radiogroup" aria-label="Device">
+          {([["desktop", "Desktop", Monitor], ["mobile", "Mobile", Smartphone]] as const).map(([id, label, Icon]) => (
+            <button key={id} type="button" role="radio" aria-checked={device === id} className="tabs-pill-item"
+              data-active={device === id ? "" : undefined} onClick={() => setDevice(id)}>
+              <Icon className="size-4" /><span>{label}</span>
+            </button>
+          ))}
+        </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] text-muted-foreground">Built from the 12 most recent recordings of this page</span>
+          <span className="text-[12.5px] text-muted-foreground">Every recorded click on this page</span>
           <Button type="submit"><MousePointerClick />Show clicks</Button>
         </div>
       </div>

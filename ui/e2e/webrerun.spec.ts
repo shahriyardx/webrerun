@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 const demo = "http://localhost:8090";
+const ingest = process.env.WR_TEST_INGEST_URL ?? "http://localhost:8080";
 const adminEmail = process.env.WR_TEST_ADMIN_EMAIL;
 const adminPassword = process.env.WR_TEST_ADMIN_PASSWORD;
 const nextEmail = process.env.WR_TEST_NEXT_EMAIL;
@@ -16,12 +17,16 @@ function compose(service: string, command: string) {
   ], { cwd: resolve(".."), encoding: "utf8", timeout: 10_000 });
 }
 
-async function login(page: Page, email: string, password: string) {
+async function signIn(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.locator('input[name="identifier"]').first().fill(email);
   await page.locator('input[name="password"]').first().fill(password);
   await page.getByRole("button", { name: /sign in with password/i }).click();
-  await expect(page).toHaveURL(/\/sessions/);
+  return page.waitForURL(/\/sessions/, { timeout: 5000 }).then(() => true, () => false);
+}
+
+async function login(page: Page, email: string, password: string) {
+  expect(await signIn(page, email, password), "sign in as " + email).toBe(true);
 }
 
 async function sessionID(page: Page, key: string) {
@@ -42,7 +47,26 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
       await page.getByRole("button", { name: "Create owner account" }).click();
       await expect(page).toHaveURL(/\/login$/);
     }
-    await login(page, adminEmail, adminPassword);
+    if (!(await signIn(page, adminEmail, adminPassword))) {
+      // A finished run leaves the second account as the only owner. Bring the first owner back
+      // instead of wiping the stack, so the test can run again on a stack people are using.
+      await login(page, nextEmail, nextPassword);
+      await page.goto("/admin#team");
+      await page.getByLabel("Member email").fill(adminEmail);
+      await page.getByLabel("Initial password").fill(adminPassword);
+      await page.getByRole("button", { name: "Add member" }).click();
+      const owner = page.getByRole("listitem").filter({ hasText: adminEmail });
+      await owner.getByLabel("Role", { exact: true }).click();
+      await page.getByRole("option", { name: /^Owner/ }).click();
+      await owner.getByRole("button", { name: "Save access" }).click();
+      await expect(owner.getByLabel("Role", { exact: true })).toContainText("Owner");
+      await page.context().clearCookies();
+      await login(page, adminEmail, adminPassword);
+      await page.goto("/admin#team");
+      const previous = page.getByRole("listitem").filter({ hasText: nextEmail });
+      await previous.getByRole("button", { name: "Remove member" }).click();
+      await expect(previous).toHaveCount(0);
+    }
     await expect(page.context().cookies()).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ name: "ory_kratos_session" })]));
   });
 
@@ -57,7 +81,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     const newProject = project.getByRole("button", { name: "New project" });
     if (await newProject.isVisible()) await newProject.click();
     await project.getByLabel("Project name").fill(projectName);
-    for (const origin of [demo, "http://localhost:8080"]) {
+    for (const origin of [demo, ingest]) {
       await project.getByLabel("Allowed websites").fill(origin);
       await project.getByLabel("Allowed websites").press("Enter");
     }
@@ -76,7 +100,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await project.getByRole("button", { name: "Upload map" }).click();
     await expect(project.getByText("Source map saved.")).toBeVisible();
     const firstParty = await page.context().newPage();
-    await firstParty.goto("http://localhost:8080/");
+    await firstParty.goto(ingest + "/");
     expect(await firstParty.evaluate(async (key) => (await fetch("/v1/config?k=" + key)).status, key)).toBe(200);
     await firstParty.close();
     await page.goto("/admin");
@@ -87,7 +111,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
   });
 
   const recorded = await page.context().newPage();
-  const demoURL = demo + "/?key=" + key + "&token=snapshot-url-secret";
+  const demoURL = demo + "/?key=" + key + "&ingest=" + encodeURIComponent(ingest) + "&token=snapshot-url-secret";
   const startingTime = Date.now() - 95_000;
   await recorded.clock.install({ time: new Date(startingTime) });
   let sid = "";
@@ -141,12 +165,24 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(issue.getByRole("button", { name: "Resolve", exact: true })).toBeVisible();
   });
 
-  await test.step("visualize existing replay clicks", async () => {
+  await test.step("map recorded clicks on a picture of the page", async () => {
     await page.getByRole("link", { name: "Analytics", exact: true }).click();
     await page.getByRole("link", { name: "Click maps" }).click();
     await page.getByLabel("Page path", { exact: true }).fill("/");
+    await page.getByRole("radio", { name: "Desktop" }).click();
     await page.getByRole("button", { name: "Show clicks" }).click();
-    await expect(page.getByRole("img", { name: "Click density across the viewport for /" })).toBeVisible();
+    await expect(page).toHaveURL(/device=desktop/);
+    await expect(page.getByRole("img", { name: "Clicks on the page /" })).toBeVisible();
+    await expect(page.getByText(/Page from a session on/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.frameLocator(".click-picture iframe").getByRole("button", { name: "Track checkout" })).toBeAttached();
+    const elements = page.getByRole("list").filter({ has: page.getByRole("link", { name: /Track checkout/ }) });
+    await expect(elements.getByRole("link", { name: /Unresponsive retry/ })).toContainText("rage");
+    await expect(elements).not.toContainText("value-must-not-be-recorded");
+    await page.screenshot({ path: testInfo.outputPath("click-map.png"), fullPage: true });
+    await elements.getByRole("link", { name: /Track checkout/ }).click();
+    await expect(page).toHaveURL(/clicked_element/);
+    await expect(page.getByRole("button", { name: /^Edit query: Clicked element is button#checkout AND Visited URL contains \/$/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Demo Visitor/ })).toBeVisible();
   });
 
   await test.step("search and play back the captured session", async () => {
@@ -182,9 +218,14 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await status.getByRole("button", { name: "Visited URL" }).click();
     await page.getByRole("option", { name: "Request status" }).click();
     await status.getByLabel("Value").fill("404");
+    await builder.getByRole("button", { name: "Add condition" }).last().click();
+    const clicked = builder.getByRole("group", { name: "Condition", exact: true }).last();
+    await clicked.getByRole("button", { name: "Visited URL" }).click();
+    await page.getByRole("option", { name: "Clicked element" }).click();
+    await clicked.getByLabel("Value").fill("Track checkout");
     await builder.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/[?&]q=/);
-    await expect(page.getByRole("button", { name: /^Edit query: Event checkout_started AND \(Had console errors OR Request status is 404\)$/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Edit query: Event checkout_started AND \(Had console errors OR Request status is 404\) AND Clicked element contains Track checkout$/ })).toBeVisible();
     await expect(row).toBeVisible();
     await page.getByRole("button", { name: "Saved searches", exact: true }).click();
     await page.getByRole("button", { name: "Save current search…" }).click();

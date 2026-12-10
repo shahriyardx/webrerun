@@ -76,11 +76,20 @@ export function depth(group: Group): number {
   return 1 + Math.max(0, ...group.c.filter(isGroup).map(depth));
 }
 
+// The page renders whatever is in the link, so check the shape before trusting it; the server checks values.
+function wellFormed(node: unknown): node is QueryNode {
+  if (!node || typeof node !== "object") return false;
+  const n = node as Record<string, unknown>;
+  if ("m" in n) return (n.m === "all" || n.m === "any") && Array.isArray(n.c) && n.c.length > 0 && n.c.every(wellFormed);
+  const field = typeof n.f === "string" ? fieldById.get(n.f) : undefined;
+  return !!field && field.ops.includes(n.o as string) && ["undefined", "string", "number"].includes(typeof n.v);
+}
+
 export function decodeQuery(raw: string | undefined): Group | null {
   if (!raw) return null;
   try {
     const value = JSON.parse(raw);
-    return value && (value.m === "all" || value.m === "any") && Array.isArray(value.c) ? value as Group : null;
+    return wellFormed(value) && isGroup(value) ? value : null;
   } catch {
     return null;
   }

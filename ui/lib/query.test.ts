@@ -73,3 +73,12 @@ test("fromFlat turns the old flat keys into conditions and keeps the rest", () =
   expect(fromFlat({ q: encodeQuery(any), log: "boom" }).group).toEqual({ m: "all", c: [any, { f: "console_text", o: "contains", v: "boom" }] });
   expect(fromFlat({ project: "aabbccddeeff" }).group).toBeNull();
 });
+
+test("decodeQuery rejects malformed trees instead of crashing later", () => {
+  for (const raw of [
+    '{"m":"all","c":[null]}', '{"m":"all","c":[1]}', '{"m":"all","c":[{"m":"any"}]}',
+    '{"m":"all","c":[{"f":"secret","o":"is","v":"a"}]}', '{"m":"all","c":[{"f":"user","o":"nope","v":"a"}]}',
+    '{"m":"all","c":[]}', '{"m":"all","c":[{"f":"user","o":"is","v":{"x":1}}]}',
+  ]) expect(decodeQuery(raw), raw).toBeNull();
+  expect(decodeQuery('{"m":"all","c":[{"f":"has_errors","o":"did"}]}')).not.toBeNull();
+});

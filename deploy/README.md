@@ -214,37 +214,6 @@ from the higher-concurrency benchmarks.
   set `WR_VERSION` to the new release tag and run `docker compose pull && docker compose up -d`.
   ClickHouse migrations run at startup.
 
-## Upgrade from v0.2.0
-
-v0.3.0 removes Kratos, Postgres and the separate `webrerun-ui` container.
-Sign-in is now built into `webrerun`, and the dashboard is on port 8080.
-Projects, settings, issues, saved searches and recordings stay. User accounts
-do not move over: you create the owner again and add the team again.
-
-1. Back up your data (see above).
-2. Replace `docker-compose.yml` with the one from v0.3.0.
-3. In `.env`, keep `WR_CH_PASSWORD`. Remove `POSTGRES_PASSWORD`,
-   `KRATOS_COOKIE_SECRET`, `KRATOS_CIPHER_SECRET`, `WR_KRATOS_RP_ID`,
-   `WR_SMTP_URI`, `WR_SMTP_FROM`, `WR_UI_PORT` and `WR_INGEST_PORT`. Keep
-   `WR_UI_ORIGIN` as your dashboard origin. If recorded sites use a separate
-   ingest hostname, set `WR_PUBLIC_INGEST_URL` to it. Set `WR_VERSION=v0.3.0`
-   if you pin it.
-4. Run `docker compose up -d --remove-orphans`. This also removes the old
-   `webrerun-ui`, `kratos` and `postgres` containers.
-5. Delete the Postgres volume: `docker volume rm webrerun_postgres`. The
-   prefix is your Compose project name.
-6. Point your proxy at port 8080 only. The dashboard hostname and any ingest
-   hostname both go to 8080. Port 3000 is no longer used.
-7. Create the owner from the command line. Web setup stays closed on an
-   upgraded install, so nobody else can claim it first:
-
-   ```sh
-   docker compose exec webrerun webrerun reset-password you@example.com
-   ```
-
-   It creates the owner and prints a password. Sign in, change the password on
-   the **Account** page, then add the team under **Administration → Team**.
-
 ## Development
 
 Run these commands from the repository root.

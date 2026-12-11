@@ -86,7 +86,9 @@ func (a *API) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
 		reply(w, a.webauthnErr)
 		return
 	}
-	options, session, err := a.webauthn.BeginDiscoverableLogin()
+	options, session, err := a.webauthn.BeginDiscoverableLogin(
+		// A passkey replaces the password, so it must prove the user (PIN or biometric), not just a touch.
+		webauthn.WithUserVerification(protocol.VerificationRequired))
 	if err != nil {
 		reply(w, err)
 		return
@@ -223,6 +225,7 @@ func (a *API) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	options, session, err := a.webauthn.BeginRegistration(p,
+		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{UserVerification: protocol.VerificationRequired}),
 		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
 		webauthn.WithExclusions(webauthn.Credentials(p.creds).CredentialDescriptors()))
 	if err != nil {
@@ -249,15 +252,16 @@ func (a *API) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
+	// Check the name first, so a typo does not use up the ceremony.
+	name := strings.TrimSpace(r.URL.Query().Get("name"))
+	if name == "" || utf8.RuneCountInString(name) > 64 {
+		reply(w, fault{400, "passkey name must be 1 to 64 characters"})
+		return
+	}
 	session, ok := a.takeChallenge(w, r, "passkey-register:"+u.ID)
 	rejected := fault{400, errPasskey.message}
 	if !ok || a.webauthnErr != nil {
 		reply(w, rejected)
-		return
-	}
-	name := strings.TrimSpace(r.URL.Query().Get("name"))
-	if name == "" || utf8.RuneCountInString(name) > 64 {
-		reply(w, fault{400, "passkey name must be 1 to 64 characters"})
 		return
 	}
 	p, _, err := a.passkeyUser(r, u)
@@ -299,21 +303,24 @@ func (a *API) listPasskeys(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) deletePasskey(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.users.Passkeys(r.Context(), actor(r.Context()).ID)
+	// The same lease as the sign-count update in passkeyLoginFinish, so a sign-in
+	// that is finishing cannot write the removed passkey back.
+	err := a.store.WithLease(r.Context(), "admins", func(ctx context.Context) error {
+		rows, err := a.users.Passkeys(ctx, actor(ctx).ID)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if row.CredentialID == r.PathValue("id") {
+				row.Deleted, row.UpdatedAt = true, later(row.UpdatedAt)
+				return a.users.PutPasskey(ctx, row)
+			}
+		}
+		return kv.ErrNotFound
+	})
 	if err != nil {
 		reply(w, err)
 		return
 	}
-	for _, row := range rows {
-		if row.CredentialID == r.PathValue("id") {
-			row.Deleted, row.UpdatedAt = true, later(row.UpdatedAt)
-			if err := a.users.PutPasskey(r.Context(), row); err != nil {
-				reply(w, err)
-				return
-			}
-			w.WriteHeader(204)
-			return
-		}
-	}
-	reply(w, kv.ErrNotFound)
+	w.WriteHeader(204)
 }

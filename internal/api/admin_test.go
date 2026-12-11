@@ -80,6 +80,7 @@ func send(t *testing.T, h http.Handler, method, path, cookie, body string, want 
 
 const first = `{"email":"first@example.test","password":"test-password-1"}`
 const second = `{"email":"second@example.test","password":"test-password-2"}`
+const secondOwner = `{"email":"second@example.test","password":"test-password-2","role":"owner"}`
 
 func TestUsersCached(t *testing.T) {
 	h, _, count := testAPI(t)
@@ -103,8 +104,8 @@ func TestAdmins(t *testing.T) {
 	h, _, _ := testAPI(t)
 	call(t, h, "POST", "/auth/setup", "", first, 201)
 	call(t, h, "DELETE", "/api/admins/first", "first", "", 409)
-	call(t, h, "POST", "/api/admins", "first", second, 201)
-	call(t, h, "POST", "/api/admins", "first", second, 409)
+	call(t, h, "POST", "/api/admins", "first", secondOwner, 201)
+	call(t, h, "POST", "/api/admins", "first", secondOwner, 409)
 	call(t, h, "DELETE", "/api/admins/first", "second", "", 204)
 	call(t, h, "GET", "/api/me", "first", "", 401)
 	call(t, h, "DELETE", "/api/admins/second", "second", "", 409)
@@ -122,4 +123,12 @@ func TestPutSettingsChangesRetention(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 	call(t, h, "POST", "/api/projects", "first", `{"name":"Example","origins":["https://example.com/path"]}`, 400)
+}
+
+func TestNewMemberNeedsRole(t *testing.T) {
+	h, _, _ := testAPI(t)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	// A body without a role must not quietly create an owner.
+	call(t, h, "POST", "/api/admins", "first", second, 400)
+	call(t, h, "POST", "/api/admins", "first", secondOwner, 201)
 }

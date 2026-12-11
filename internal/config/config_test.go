@@ -22,7 +22,9 @@ func TestIngestURLFollowsOrigin(t *testing.T) {
 }
 
 func TestBadOrigin(t *testing.T) {
-	for _, origin := range []string{"https://rerun.example.com/app", "https://rerun.example.com/", "ftp://rerun.example.com", "rerun.example.com", "https://rerun.example.com?x=1"} {
+	for _, origin := range []string{"https://rerun.example.com/app", "https://rerun.example.com/", "ftp://rerun.example.com", "rerun.example.com", "https://rerun.example.com?x=1",
+		// Browsers drop default ports and lower-case the host in the Origin header.
+		"https://rerun.example.com:443", "http://localhost:80", "https://Rerun.example.com"} {
 		t.Setenv("WR_UI_ORIGIN", origin)
 		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "WR_UI_ORIGIN") {
 			t.Errorf("%q: %v", origin, err)

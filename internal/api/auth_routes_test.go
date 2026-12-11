@@ -136,7 +136,7 @@ func TestLogoutEverywhere(t *testing.T) {
 func TestForgedAndStaleCookies(t *testing.T) {
 	h, _, _ := testAPI(t)
 	call(t, h, "POST", "/auth/setup", "", first, 201)
-	call(t, h, "POST", "/api/admins", "first", second, 201)
+	call(t, h, "POST", "/api/admins", "first", secondOwner, 201)
 	cookie := sessionCookie(t, call(t, h, "POST", "/auth/login", "", second, 200))
 	payload, _, _ := strings.Cut(cookie, ".")
 	expired := testSigner.Encode(auth.Session{UserID: "first", Expires: time.Now().Add(-time.Second)})

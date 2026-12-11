@@ -149,10 +149,6 @@ func (a *API) createAdmin(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
-	// Older callers of the administrator endpoint granted global access.
-	if in.Role == "" && len(in.ProjectIDs) == 0 {
-		in.Access = ownerAccess()
-	}
 	access, err := a.validateAccess(in.Access)
 	if err != nil {
 		reply(w, err)

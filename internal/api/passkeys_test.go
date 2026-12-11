@@ -85,7 +85,7 @@ func TestPasskeyLoginChallenge(t *testing.T) {
 func TestPasskeyRegisterChallenge(t *testing.T) {
 	h, _, _ := testAPI(t)
 	call(t, h, "POST", "/auth/setup", "", first, 201)
-	call(t, h, "POST", "/api/admins", "first", second, 201)
+	call(t, h, "POST", "/api/admins", "first", secondOwner, 201)
 	ceremony(t, h, "/auth/passkey/register/begin", "", "", "", 401)
 	w := ceremony(t, h, "/auth/passkey/register/begin", "first", "", "", 200)
 	var options struct {
@@ -120,7 +120,7 @@ func TestListAndDeletePasskeys(t *testing.T) {
 	a, _, _ := testAPIInstance(t)
 	h := a.Handler()
 	call(t, h, "POST", "/auth/setup", "", first, 201)
-	call(t, h, "POST", "/api/admins", "first", second, 201)
+	call(t, h, "POST", "/api/admins", "first", secondOwner, 201)
 	store := a.users.(*memUsers)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	for _, p := range []ch.Passkey{
@@ -181,10 +181,16 @@ func newSoftKey(t *testing.T, store *memUsers, user string) softKey {
 // assert signs the login challenge the way a browser authenticator would.
 func (k softKey) assert(t *testing.T, challenge string, counter uint32) string {
 	t.Helper()
+	return k.assertFlags(t, challenge, counter, 0x05) // user present and verified
+}
+
+// assertFlags signs with the given authenticator data flags.
+func (k softKey) assertFlags(t *testing.T, challenge string, counter uint32, flags byte) string {
+	t.Helper()
 	b64 := base64.RawURLEncoding.EncodeToString
 	client, _ := json.Marshal(map[string]string{"type": "webauthn.get", "challenge": challenge, "origin": testOrigin})
 	rp := sha256.Sum256([]byte("rerun.test"))
-	authData := append(rp[:], 0x05) // user present and verified
+	authData := append(rp[:], flags)
 	authData = binary.BigEndian.AppendUint32(authData, counter)
 	clientHash := sha256.Sum256(client)
 	digest := sha256.Sum256(append(slices.Clone(authData), clientHash[:]...))
@@ -232,7 +238,7 @@ func TestRemovedPasskeyCannotSignIn(t *testing.T) {
 	a, _, _ := testAPIInstance(t)
 	h := a.Handler()
 	call(t, h, "POST", "/auth/setup", "", first, 201)
-	call(t, h, "POST", "/api/admins", "first", second, 201)
+	call(t, h, "POST", "/api/admins", "first", secondOwner, 201)
 	store := a.users.(*memUsers)
 	k := newSoftKey(t, store, "first")
 	challenge, cookie := beginPasskeyLogin(t, h)
@@ -271,11 +277,41 @@ func TestOwnerResetRemovesPasskeys(t *testing.T) {
 	a, _, _ := testAPIInstance(t)
 	h := a.Handler()
 	call(t, h, "POST", "/auth/setup", "", first, 201)
-	call(t, h, "POST", "/api/admins", "first", second, 201)
+	call(t, h, "POST", "/api/admins", "first", secondOwner, 201)
 	store := a.users.(*memUsers)
 	newSoftKey(t, store, "second")
 	call(t, h, "PUT", "/api/admins/second/password", "first", `{"password":"new-password-9"}`, 204)
 	if keys, _ := store.Passkeys(t.Context(), "second"); len(keys) != 0 {
 		t.Fatalf("passkeys survived the reset: %+v", keys)
+	}
+}
+
+func TestPasskeysRequireUserVerification(t *testing.T) {
+	a, _, _ := testAPIInstance(t)
+	h, store := a.Handler(), a.users.(*memUsers)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	w := ceremony(t, h, "/auth/passkey/login/begin", "", "", "", 200)
+	if !strings.Contains(w.Body.String(), `"userVerification":"required"`) {
+		t.Fatalf("login options do not require user verification: %s", w.Body.String())
+	}
+	w = ceremony(t, h, "/auth/passkey/register/begin", "first", "", "", 200)
+	if !strings.Contains(w.Body.String(), `"userVerification":"required"`) {
+		t.Fatalf("register options do not require user verification: %s", w.Body.String())
+	}
+	key := newSoftKey(t, store, "first")
+	challenge, cookie := beginPasskeyLogin(t, h)
+	// A touch without a PIN or biometric (user present, not verified) is refused.
+	ceremony(t, h, "/auth/passkey/login/finish", "", cookie, key.assertFlags(t, challenge, 1, 0x01), 401)
+}
+
+func TestBadPasskeyNameKeepsTheCeremony(t *testing.T) {
+	h, _, _ := testAPI(t)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	mine := challengeCookie(t, ceremony(t, h, "/auth/passkey/register/begin", "first", "", "", 200)).Value
+	w := ceremony(t, h, "/auth/passkey/register/finish?name=", "first", mine, "{}", 400)
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "wr_webauthn" {
+			t.Fatalf("a bad name cleared the ceremony cookie: %+v", c)
+		}
 	}
 }

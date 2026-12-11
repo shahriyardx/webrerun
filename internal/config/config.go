@@ -79,8 +79,9 @@ func Load() (Config, error) {
 	// The dashboard origin is compared byte for byte with the Origin header and
 	// gives the passkey relying party ID, so it must be a bare origin.
 	if u, err := url.Parse(c.UIOrigin); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") ||
-		u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || u.Opaque != "" {
-		return c, fmt.Errorf("WR_UI_ORIGIN must be an http(s) origin such as https://rerun.example.com, with no path")
+		u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || u.Opaque != "" ||
+		u.Host != strings.ToLower(u.Host) || (u.Scheme == "https" && u.Port() == "443") || (u.Scheme == "http" && u.Port() == "80") {
+		return c, fmt.Errorf("WR_UI_ORIGIN must be an http(s) origin such as https://rerun.example.com, with no path, no default port and a lower-case host")
 	}
 	if u, err := url.Parse(c.PublicIngestURL); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return c, fmt.Errorf("WR_PUBLIC_INGEST_URL must be an HTTP URL")

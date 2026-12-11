@@ -15,8 +15,9 @@ import (
 func (a *API) secure() bool { return strings.HasPrefix(a.opt.Origin, "https://") }
 
 func (a *API) startSession(w http.ResponseWriter, u ch.User) {
-	expires := time.Now().Add(auth.SessionLifetime)
-	auth.SetSession(w, a.opt.Signer.Encode(auth.Session{UserID: u.ID, Epoch: u.SessionEpoch, Expires: expires}), expires, a.secure())
+	now := time.Now()
+	expires := now.Add(auth.SessionLifetime)
+	auth.SetSession(w, a.opt.Signer.Encode(auth.Session{UserID: u.ID, Epoch: u.SessionEpoch, IssuedAt: now, Expires: expires}), expires, a.secure())
 }
 
 // signedIn returns the caller from a valid wr_session cookie. A cookie for a

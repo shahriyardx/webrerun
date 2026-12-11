@@ -280,12 +280,18 @@ func (a *API) resetPassword(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
-	_, err = a.changeUser(r.Context(), r.PathValue("id"), true, func(_ []ch.User, u *ch.User) error {
+	u, err := a.changeUser(r.Context(), r.PathValue("id"), true, func(_ []ch.User, u *ch.User) error {
 		u.PasswordHash = hash
 		u.SessionEpoch++
 		return nil
 	})
 	if err != nil {
+		reply(w, err)
+		return
+	}
+	// A reset recovers a taken-over account, so passkeys an intruder may have
+	// added go too.
+	if err := a.removePasskeys(r.Context(), u.ID); err != nil {
 		reply(w, err)
 		return
 	}

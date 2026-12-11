@@ -46,7 +46,7 @@ var testSigner = auth.NewSigner([]byte("test-session-key"))
 
 // testCookie signs a session for a user whose epoch was never raised.
 func testCookie(id string) string {
-	return testSigner.Encode(auth.Session{UserID: id, Expires: time.Now().Add(time.Hour)})
+	return testSigner.Encode(auth.Session{UserID: id, IssuedAt: time.Now(), Expires: time.Now().Add(time.Hour)})
 }
 
 func call(t *testing.T, h http.Handler, method, path, identity, body string, want int) *httptest.ResponseRecorder {

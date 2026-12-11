@@ -20,9 +20,10 @@ const (
 var ErrInvalid = errors.New("invalid or expired token")
 
 type Session struct {
-	UserID  string
-	Epoch   uint32
-	Expires time.Time
+	UserID   string
+	Epoch    uint32
+	IssuedAt time.Time // when the user last proved who they are
+	Expires  time.Time
 }
 
 type Signer struct{ key []byte }

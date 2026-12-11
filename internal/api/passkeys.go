@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -105,40 +106,61 @@ func (a *API) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 		reply(w, errTooMany)
 		return
 	}
-	users, err := a.cachedUsers(r.Context())
+	// Read users and passkeys fresh, not from the cache, so a removal that
+	// just happened is honored.
+	users, err := a.users.Users(r.Context())
 	if err != nil {
 		refund(ip)
 		reply(w, err)
 		return
 	}
-	var rows []ch.Passkey
 	found, credential, err := a.webauthn.FinishPasskeyLogin(func(_, userHandle []byte) (webauthn.User, error) {
 		u, ok := findUser(users, string(userHandle))
 		if !ok {
 			return nil, kv.ErrNotFound
 		}
-		p, stored, err := a.passkeyUser(r, u)
-		rows = stored
+		p, _, err := a.passkeyUser(r, u)
 		return p, err
 	}, session, r)
 	if err != nil {
 		reply(w, errPasskey)
 		return
 	}
-	refund(ip)
 	u := found.(passkeyUser).user
-	// Keep the sign count and flags the authenticator just reported.
+	// Save the sign count and flags the authenticator reported. Under the lease,
+	// re-read the user and passkey: if either was removed during the ceremony,
+	// refuse the sign-in rather than write the row back to life.
 	id := base64.RawURLEncoding.EncodeToString(credential.ID)
-	for _, row := range rows {
-		if row.CredentialID == id {
-			data, _ := json.Marshal(credential)
-			row.Credential, row.UpdatedAt = string(data), later(row.UpdatedAt)
-			if err := a.users.PutPasskey(r.Context(), row); err != nil {
-				reply(w, err)
-				return
+	data, err := json.Marshal(credential)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	err = a.store.WithLease(r.Context(), "admins", func(ctx context.Context) error {
+		users, err := a.users.Users(ctx)
+		if err != nil {
+			return err
+		}
+		if current, ok := findUser(users, u.ID); !ok || current.SessionEpoch != u.SessionEpoch {
+			return errPasskey
+		}
+		rows, err := a.users.Passkeys(ctx, u.ID)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if row.CredentialID == id {
+				row.Credential, row.UpdatedAt = string(data), later(row.UpdatedAt)
+				return a.users.PutPasskey(ctx, row)
 			}
 		}
+		return errPasskey
+	})
+	if err != nil {
+		reply(w, err)
+		return
 	}
+	refund(ip)
 	m := toMember(u)
 	if m.Access, err = a.access(u); err != nil {
 		reply(w, err)
@@ -160,9 +182,34 @@ func (a *API) currentUser(r *http.Request) (ch.User, error) {
 	return u, nil
 }
 
+var errStaleSession = fault{401, "sign in again to add a passkey"}
+
+// recentSignIn limits adding a passkey to a session that signed in within the
+// last 10 minutes, so a stolen or long-lived cookie cannot plant a passkey.
+func (a *API) recentSignIn(r *http.Request) error {
+	c, err := r.Cookie(auth.CookieName)
+	if err != nil {
+		return errUnauthorized
+	}
+	s, err := a.opt.Signer.Decode(c.Value, time.Now())
+	if err != nil {
+		return errUnauthorized
+	}
+	if time.Since(s.IssuedAt) > recentSignInWindow {
+		return errStaleSession
+	}
+	return nil
+}
+
+const recentSignInWindow = 10 * time.Minute
+
 func (a *API) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) {
 	if a.webauthnErr != nil {
 		reply(w, a.webauthnErr)
+		return
+	}
+	if err := a.recentSignIn(r); err != nil {
+		reply(w, err)
 		return
 	}
 	u, err := a.currentUser(r)
@@ -193,6 +240,10 @@ type passkeyView struct {
 }
 
 func (a *API) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) {
+	if err := a.recentSignIn(r); err != nil {
+		reply(w, err)
+		return
+	}
 	u, err := a.currentUser(r)
 	if err != nil {
 		reply(w, err)

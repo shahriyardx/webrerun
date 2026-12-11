@@ -1,12 +1,23 @@
 package api
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
+	"github.com/go-webauthn/webauthn/protocol/webauthncose"
+	"github.com/go-webauthn/webauthn/webauthn"
 
 	"webrerun/internal/auth"
 	"webrerun/internal/ch"
@@ -135,5 +146,136 @@ func TestListAndDeletePasskeys(t *testing.T) {
 	call(t, h, "DELETE", "/api/admins/second", "first", "", 204)
 	if keys, _ := store.Passkeys(t.Context(), "second"); len(keys) != 0 {
 		t.Fatalf("removed user kept passkeys %+v", keys)
+	}
+}
+
+// softKey is a software authenticator holding one discoverable P-256 credential.
+type softKey struct {
+	id   []byte
+	user string
+	key  *ecdsa.PrivateKey
+}
+
+func newSoftKey(t *testing.T, store *memUsers, user string) softKey {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	point, _ := key.PublicKey.Bytes() // 0x04 || X || Y
+	cose, err := webauthncbor.Marshal(webauthncose.EC2PublicKeyData{
+		PublicKeyData: webauthncose.PublicKeyData{KeyType: int64(webauthncose.EllipticKey), Algorithm: int64(webauthncose.AlgES256)},
+		Curve:         int64(webauthncose.P256), XCoord: point[1:33], YCoord: point[33:],
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := softKey{id: []byte("credential-" + user), user: user, key: key}
+	data, _ := json.Marshal(webauthn.Credential{ID: k.id, PublicKey: cose, AttestationType: "none"})
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	store.PutPasskey(t.Context(), ch.Passkey{UserID: user, CredentialID: base64.RawURLEncoding.EncodeToString(k.id),
+		Credential: string(data), Name: "Soft key", CreatedAt: now, UpdatedAt: now})
+	return k
+}
+
+// assert signs the login challenge the way a browser authenticator would.
+func (k softKey) assert(t *testing.T, challenge string, counter uint32) string {
+	t.Helper()
+	b64 := base64.RawURLEncoding.EncodeToString
+	client, _ := json.Marshal(map[string]string{"type": "webauthn.get", "challenge": challenge, "origin": testOrigin})
+	rp := sha256.Sum256([]byte("rerun.test"))
+	authData := append(rp[:], 0x05) // user present and verified
+	authData = binary.BigEndian.AppendUint32(authData, counter)
+	clientHash := sha256.Sum256(client)
+	digest := sha256.Sum256(append(slices.Clone(authData), clientHash[:]...))
+	sig, err := ecdsa.SignASN1(rand.Reader, k.key, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]any{"id": b64(k.id), "rawId": b64(k.id), "type": "public-key",
+		"response": map[string]string{"clientDataJSON": b64(client), "authenticatorData": b64(authData), "signature": b64(sig), "userHandle": b64([]byte(k.user))}})
+	return string(body)
+}
+
+func beginPasskeyLogin(t *testing.T, h http.Handler) (challenge, cookie string) {
+	t.Helper()
+	w := ceremony(t, h, "/auth/passkey/login/begin", "", "", "", 200)
+	var options struct {
+		PublicKey struct{ Challenge string } `json:"publicKey"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &options)
+	return options.PublicKey.Challenge, challengeCookie(t, w).Value
+}
+
+func TestPasskeyLogin(t *testing.T) {
+	a, _, _ := testAPIInstance(t)
+	h := a.Handler()
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	store := a.users.(*memUsers)
+	k := newSoftKey(t, store, "first")
+	challenge, cookie := beginPasskeyLogin(t, h)
+	w := ceremony(t, h, "/auth/passkey/login/finish", "", cookie, k.assert(t, challenge, 7), 200)
+	if !strings.Contains(w.Body.String(), `"email":"first@example.test"`) {
+		t.Fatal(w.Body.String())
+	}
+	send(t, h, "GET", "/api/me", sessionCookie(t, w), "", 200)
+	keys, _ := store.Passkeys(t.Context(), "first")
+	var saved webauthn.Credential
+	if json.Unmarshal([]byte(keys[0].Credential), &saved); saved.Authenticator.SignCount != 7 {
+		t.Fatalf("sign count not saved: %+v", saved.Authenticator)
+	}
+	// The same challenge cannot be used twice: the cookie was cleared.
+	ceremony(t, h, "/auth/passkey/login/finish", "", "", k.assert(t, challenge, 8), 401)
+}
+
+func TestRemovedPasskeyCannotSignIn(t *testing.T) {
+	a, _, _ := testAPIInstance(t)
+	h := a.Handler()
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	call(t, h, "POST", "/api/admins", "first", second, 201)
+	store := a.users.(*memUsers)
+	k := newSoftKey(t, store, "first")
+	challenge, cookie := beginPasskeyLogin(t, h)
+	// Warm the user cache, then remove the passkey between begin and finish.
+	call(t, h, "GET", "/api/me", "first", "", 200)
+	call(t, h, "DELETE", "/api/me/passkeys/"+base64.RawURLEncoding.EncodeToString(k.id), "first", "", 204)
+	ceremony(t, h, "/auth/passkey/login/finish", "", cookie, k.assert(t, challenge, 1), 401)
+	if keys, _ := store.Passkeys(t.Context(), "first"); len(keys) != 0 {
+		t.Fatalf("removed passkey came back: %+v", keys)
+	}
+
+	// A removed user cannot sign in with their passkey either.
+	other := newSoftKey(t, store, "second")
+	challenge, cookie = beginPasskeyLogin(t, h)
+	call(t, h, "GET", "/api/me", "second", "", 200)
+	call(t, h, "DELETE", "/api/admins/second", "first", "", 204)
+	ceremony(t, h, "/auth/passkey/login/finish", "", cookie, other.assert(t, challenge, 1), 401)
+}
+
+func TestAddingPasskeyNeedsRecentSignIn(t *testing.T) {
+	h, _, _ := testAPI(t)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	old := testSigner.Encode(auth.Session{UserID: "first", IssuedAt: time.Now().Add(-11 * time.Minute), Expires: time.Now().Add(time.Hour)})
+	send(t, h, "GET", "/api/me", old, "", 200)
+	for _, path := range []string{"/auth/passkey/register/begin", "/auth/passkey/register/finish?name=Laptop"} {
+		w := send(t, h, "POST", path, old, "{}", 401)
+		if !strings.Contains(w.Body.String(), "sign in again to add a passkey") {
+			t.Fatal(w.Body.String())
+		}
+	}
+	fresh := sessionCookie(t, call(t, h, "POST", "/auth/login", "", first, 200))
+	send(t, h, "POST", "/auth/passkey/register/begin", fresh, "", 200)
+}
+
+func TestOwnerResetRemovesPasskeys(t *testing.T) {
+	a, _, _ := testAPIInstance(t)
+	h := a.Handler()
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	call(t, h, "POST", "/api/admins", "first", second, 201)
+	store := a.users.(*memUsers)
+	newSoftKey(t, store, "second")
+	call(t, h, "PUT", "/api/admins/second/password", "first", `{"password":"new-password-9"}`, 204)
+	if keys, _ := store.Passkeys(t.Context(), "second"); len(keys) != 0 {
+		t.Fatalf("passkeys survived the reset: %+v", keys)
 	}
 }

@@ -1,12 +1,16 @@
-"use client";
-
 import { useActionState } from "react";
+import { useNavigate } from "react-router";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deleteSession } from "../../actions";
 
 export function DeleteSession({ project, sid, live }: { project: string; sid: string; live: boolean }) {
-  const [error, action, pending] = useActionState(async () => deleteSession(project, sid), "");
+  const navigate = useNavigate();
+  const [error, action, pending] = useActionState(async () => {
+    const message = await deleteSession(project, sid);
+    if (!message) navigate("/sessions?project=" + encodeURIComponent(project));
+    return message;
+  }, "");
   return (
     <form action={action} onSubmit={(event) => {
       if (!window.confirm("Delete this recording and its associated activity?")) event.preventDefault();

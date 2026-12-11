@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderPlain, screen, within } from "@testing-library/react";
+import { useEffect } from "react";
+import { MemoryRouter, useLocation, type Location } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Project, Session } from "@/lib/models";
@@ -18,11 +20,18 @@ const project: Project = {
 
 afterEach(cleanup);
 
-const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-const pushed = () => Object.fromEntries(new URLSearchParams(push.mock.lastCall![0].split("?")[1]));
-
-afterEach(() => push.mockClear());
+// Filters navigate with the router; the probe records where they went.
+const seen: { location?: Location } = {};
+function Probe() {
+  const location = useLocation();
+  useEffect(() => { seen.location = location; });
+  return null;
+}
+const render = (ui: React.ReactElement) => renderPlain(<MemoryRouter initialEntries={["/sessions"]}>{ui}<Probe /></MemoryRouter>);
+const pushed = () => {
+  expect(seen.location!.pathname).toBe("/sessions");
+  return Object.fromEntries(new URLSearchParams(seen.location!.search));
+};
 
 test("quick toggles apply at once and keep the other filters", () => {
   render(<Filters filters={{ project: project.id, errors: "1", url: "/cart" }} />);
@@ -116,6 +125,6 @@ test("a form inside a child popup submits on its own, not as a filter search", a
     {createPortal(<form aria-label="Child" onSubmit={own}><button>Go</button></form>, document.body)}
   </Filters>);
   fireEvent.submit(screen.getByRole("form", { name: "Child" }));
-  expect(push).not.toHaveBeenCalled();
+  expect(seen.location!.key).toBe("default"); // no navigation happened
   expect(own).toHaveReturnedWith(false);
 });

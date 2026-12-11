@@ -1,5 +1,3 @@
-"use client";
-
 import { useActionState } from "react";
 import { Link2, NotebookPen, Pin, Play, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

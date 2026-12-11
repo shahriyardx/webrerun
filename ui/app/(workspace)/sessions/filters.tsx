@@ -1,8 +1,5 @@
-"use client";
-
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useNavigate } from "react-router";
 import { Calendar, Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "cn";
 
@@ -60,7 +57,7 @@ function DateRange({ filters, go }: { filters: SessionFilters; go: (next: Sessio
     <Popover>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" size="sm" className={barButton}>
-          <Calendar /><span suppressHydrationWarning>{label}</span><ChevronDown className="-mr-[3px] -ml-0.5" />
+          <Calendar /><span>{label}</span><ChevronDown className="-mr-[3px] -ml-0.5" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={6} className={cn(barMenu, "grid w-[280px] gap-0.5 p-1.5")}>
@@ -83,9 +80,9 @@ function DateRange({ filters, go }: { filters: SessionFilters; go: (next: Sessio
 }
 
 export function Filters({ filters, children }: { filters: SessionFilters; children?: ReactNode }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const userField = useRef<HTMLInputElement>(null);
-  const go = (next: SessionFilters) => router.push("/sessions?" + sessionQuery(next));
+  const go = (next: SessionFilters) => navigate("/sessions?" + sessionQuery(next));
   const applied = flatChips.filter(({ key }) => filters[key]);
   const [building, setBuilding] = useState(false);
   const query = decodeQuery(filters.q);
@@ -136,7 +133,7 @@ export function Filters({ filters, children }: { filters: SessionFilters; childr
         <span className="inline-flex h-8 max-w-[420px] min-w-0 items-center rounded-[8px] bg-(--quiet-bg) text-[12.5px] shadow-(--quiet-ring)">
           <button type="button" title={summary} aria-label={"Edit query: " + summary} onClick={() => setBuilding(true)}
             className="min-w-0 truncate px-2.5 text-left font-mono text-xs">{summary}</button>
-          <Link href={"/sessions?" + sessionQuery({ ...filters, q: undefined })} aria-label="Clear query"
+          <Link to={"/sessions?" + sessionQuery({ ...filters, q: undefined })} aria-label="Clear query"
             className="grid h-full w-[26px] shrink-0 place-items-center rounded-r-[8px] text-muted-foreground hover:text-destructive">
             <X className="size-[15px]" aria-hidden />
           </Link>
@@ -149,7 +146,7 @@ export function Filters({ filters, children }: { filters: SessionFilters; childr
             <span key={key} title={value} className="inline-flex h-8 max-w-full min-w-0 items-center rounded-[8px] bg-(--quiet-bg) pl-2.5 text-[12.5px] whitespace-nowrap shadow-(--quiet-ring)">
               <span className="mr-[5px] text-muted-foreground">{chip}</span>
               <span className={cn("truncate", (key === "url" || key === "event") && "font-mono text-xs font-medium")}>{shown(key, value)}</span>
-              <Link href={"/sessions?" + sessionQuery({ ...filters, [key]: undefined })} aria-label={"Remove " + label}
+              <Link to={"/sessions?" + sessionQuery({ ...filters, [key]: undefined })} aria-label={"Remove " + label}
                 className="grid h-full w-[26px] shrink-0 place-items-center rounded-r-[8px] text-muted-foreground transition-colors outline-none hover:text-destructive focus-visible:text-destructive">
                 <X className="size-[15px]" aria-hidden />
               </Link>

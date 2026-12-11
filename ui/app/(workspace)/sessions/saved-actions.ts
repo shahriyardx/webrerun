@@ -1,7 +1,5 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
-import { api, ApiError } from "@/lib/api";
+import { api, apiMessage } from "@/lib/http";
+import { refresh } from "@/lib/use-api";
 
 export async function changeSavedSearch(project: string, query: string, _state: string, form: FormData) {
   const path = "/api/saved-searches/" + encodeURIComponent(project);
@@ -12,10 +10,9 @@ export async function changeSavedSearch(project: string, query: string, _state: 
     } else {
       await api(path, { method: "POST", body: JSON.stringify({ name: form.get("name"), query }) });
     }
-    revalidatePath("/sessions");
+    refresh();
     return remove ? "Search removed." : "Search saved.";
   } catch (error) {
-    if (error instanceof ApiError) return error.message;
-    throw error;
+    return apiMessage(error);
   }
 }

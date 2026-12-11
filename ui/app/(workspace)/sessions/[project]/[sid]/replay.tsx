@@ -1,6 +1,4 @@
-"use client";
-
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type Player from "rrweb-player";
 import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CloudOff, Gauge, Link2, Lock, MousePointer2Off, MousePointerClick, Tag } from "lucide-react";
 import "rrweb-player/dist/style.css";

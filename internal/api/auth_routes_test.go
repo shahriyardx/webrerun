@@ -284,3 +284,24 @@ func TestLoginSlowDownPerAddress(t *testing.T) {
 		t.Fatalf("spray results %v", count)
 	}
 }
+
+func TestLoginCapPerAccount(t *testing.T) {
+	h, _, _ := testAPI(t)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	wrong := `{"email":"first@example.test","password":"wrong-password"}`
+	var wg sync.WaitGroup
+	codes := make(chan int, 100)
+	for i := range 100 {
+		wg.Go(func() { codes <- loginFrom(h, "203.0.113."+strconv.Itoa(i), wrong) })
+	}
+	wg.Wait()
+	close(codes)
+	for code := range codes {
+		if code != 401 {
+			t.Fatalf("failure %d", code)
+		}
+	}
+	if code := loginFrom(h, "198.51.100.200", first); code != 429 {
+		t.Fatalf("101st attempt from a new address gave %d", code)
+	}
+}

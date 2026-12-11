@@ -105,13 +105,14 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 	// another address, and per address with a higher limit to slow spraying.
 	ip := a.ipAttempt(r)
 	pair := attempt{a.limiter, "ipemail:" + strings.TrimPrefix(ip.key, "ip:") + "|" + email}
-	if !take(ip, pair) {
+	account := attempt{a.emailLimiter, "email:" + email}
+	if !take(ip, pair, account) {
 		reply(w, errTooMany)
 		return
 	}
 	users, err := a.cachedUsers(r.Context())
 	if err != nil {
-		refund(ip, pair)
+		refund(ip, pair, account)
 		reply(w, err)
 		return
 	}
@@ -129,7 +130,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		reply(w, errWrongLogin)
 		return
 	}
-	refund(ip)
+	refund(ip, account)
 	a.limiter.Reset(pair.key)
 	a.startSession(w, found)
 	m := toMember(found)

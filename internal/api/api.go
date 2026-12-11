@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
@@ -25,8 +26,12 @@ type API struct {
 	opt       Options
 	limiter   *auth.Limiter // per address and email, and per user
 	ipLimiter *auth.Limiter // per address, across emails
-	cache     userCache
-	newID     func(email string) string
+	// Per account, across addresses. The high cap is a deliberate trade: it
+	// stops distributed guessing, while locking a real user out still takes an
+	// attacker 100 tries an hour.
+	emailLimiter *auth.Limiter
+	cache        userCache
+	newID        func(email string) string
 
 	webauthn    *webauthn.WebAuthn
 	webauthnErr error
@@ -34,7 +39,8 @@ type API struct {
 
 func New(store *kv.Store, users Users, retention retention, data *Data, opt Options) *API {
 	a := &API{store: store, users: users, retention: retention, data: data, opt: opt,
-		limiter: auth.NewLimiter(10, signInWindow), ipLimiter: auth.NewLimiter(50, signInWindow), newID: func(string) string { return randomID() }}
+		limiter: auth.NewLimiter(10, signInWindow), ipLimiter: auth.NewLimiter(50, signInWindow),
+		emailLimiter: auth.NewLimiter(100, time.Hour), newID: func(string) string { return randomID() }}
 	a.webauthn, a.webauthnErr = newWebAuthn(opt.Origin)
 	return a
 }

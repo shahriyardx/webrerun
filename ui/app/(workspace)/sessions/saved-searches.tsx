@@ -46,7 +46,7 @@ export function SavedSearches({ project, query, searches }: { project: string; q
   return (
     <Popover onOpenChange={(open) => { if (!open) setSaving(false); }}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon-sm" aria-label="Saved searches" title="Saved searches" className={cn(barButton, "w-8 px-0")}>
+        <Button variant="outline" size="icon-sm" aria-label="Saved searches" title="Saved searches" className={cn(barButton, "w-8 px-0 max-sm:-order-1 max-sm:size-10 max-sm:rounded-full")}>
           <Bookmark />
         </Button>
       </PopoverTrigger>

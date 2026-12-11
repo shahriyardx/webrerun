@@ -121,7 +121,7 @@ function Dashboard({ overview, project, days, owner }: { overview: Overview; pro
               <h2 className="text-base font-semibold">Recent sessions</h2>
               <p className="text-[13px] text-muted-foreground">{numbers.format(overview.current.sessions)} in range · click a row to watch it</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2" aria-label="Explore sessions">
+            <div className="flex flex-wrap items-center gap-2 max-sm:-mx-5 max-sm:w-[calc(100%+2.5rem)] max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-5 max-sm:[scrollbar-width:none]" aria-label="Explore sessions">
               <Button asChild variant="outline" size="sm"><Link to={sessionListHref({ ...filters, rage_clicks: "true" })}><MousePointerClick data-icon="inline-start" />Rage clicks</Link></Button>
               <Button asChild variant="outline" size="sm"><Link to={sessionListHref({ ...filters, dead_clicks: "true" })}><MousePointer2 data-icon="inline-start" />Dead clicks</Link></Button>
               <Button asChild variant="outline" size="sm"><Link to={sessionListHref({ ...filters, errors: "true" })}><Bug data-icon="inline-start" />Has errors</Link></Button>

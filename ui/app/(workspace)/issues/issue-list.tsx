@@ -4,7 +4,7 @@ import { Tabs as TabsPrimitive } from "radix-ui";
 import {
   ArrowDown, ArrowDownWideNarrow, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, BellOff, ChartColumn, Check,
   ChevronDown, Circle, CircleAlert, CircleCheck, Clock, Copy, Ellipsis, History, Link2Off, MonitorPlay, Play,
-  RefreshCw, RotateCcw, Search, SquareTerminal, Users,
+  EllipsisVertical, RefreshCw, RotateCcw, Search, SquareTerminal, Users,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,8 @@ import { ago, shortTime, visibleIssues, type Issue, type IssueSort, type IssueSt
 
 const number = new Intl.NumberFormat("en");
 const COLS = "grid grid-cols-[minmax(0,1fr)_76px_64px_76px_104px_172px]";
+/** "·" before an item of the phone facts line. */
+const DOT = "max-sm:before:mr-1.5 max-sm:before:content-['·']";
 
 const tabs = [
   { status: "open", label: "Open", icon: Circle },
@@ -80,7 +82,7 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
       onValueChange={(value) => { setStatus(value as IssueStatus); setKept(new Set()); setExpanded(""); }}
       className="overflow-hidden rounded-2xl bg-surface shadow-(--hairline)"
     >
-      <TabsPrimitive.List aria-label="Issue status" className="flex gap-[26px] overflow-x-auto border-b border-foreground/9 px-[22px] pt-1.5 [scrollbar-width:none]">
+      <TabsPrimitive.List aria-label="Issue status" className="flex gap-[26px] overflow-x-auto border-b border-foreground/9 px-[22px] pt-1.5 [scrollbar-width:none] max-sm:gap-5 max-sm:px-4">
         {tabs.map(({ status: value, label, icon: Icon }) => {
           const count = issues.filter((issue) => issue.status === value).length;
           return (
@@ -99,8 +101,8 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
       </TabsPrimitive.List>
 
       <TabsPrimitive.Content value={status} className="outline-none">
-        <div className="flex flex-wrap items-center gap-2 border-b border-foreground/9 px-[22px] py-3">
-          <label className="flex h-9 w-[360px] max-w-full items-center gap-2.5 rounded-full bg-field px-3.5 text-muted-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_7%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:shadow-[0_0_0_1px_var(--primary),0_0_0_3px_color-mix(in_srgb,var(--primary)_16%,transparent)]">
+        <div className="flex flex-wrap items-center gap-2 border-b border-foreground/9 px-[22px] py-3 max-sm:flex-nowrap max-sm:px-4">
+          <label className="flex h-9 w-[360px] max-w-full items-center max-sm:h-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 gap-2.5 rounded-full bg-field px-3.5 text-muted-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_7%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:shadow-[0_0_0_1px_var(--primary),0_0_0_3px_color-mix(in_srgb,var(--primary)_16%,transparent)]">
             <Search className="size-[18px] shrink-0" aria-hidden />
             <input
               ref={search}
@@ -111,16 +113,16 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
               aria-label="Search error messages"
               className="min-w-0 flex-1 bg-transparent text-[13.5px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
             />
-            <Kbd className="bg-surface-high font-normal text-muted-foreground shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)]">/</Kbd>
+            <Kbd className="max-sm:hidden bg-surface-high font-normal text-muted-foreground shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)]">/</Kbd>
           </label>
           <div className="ml-auto flex items-center gap-3 text-[13px] text-muted-foreground">
-            <span aria-live="polite"><b className="font-semibold text-foreground tabular-nums">{number.format(shown.length)}</b> {status} {shown.length === 1 ? "issue" : "issues"}</span>
+            <span aria-live="polite" className="max-sm:sr-only"><b className="font-semibold text-foreground tabular-nums">{number.format(shown.length)}</b> {status} {shown.length === 1 ? "issue" : "issues"}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="text-[13.5px]">
-                  <ArrowDownWideNarrow data-icon="inline-start" aria-hidden />
-                  <span className="text-muted-foreground">Sort</span>{sortLabel}
-                  <ChevronDown data-icon="inline-end" aria-hidden />
+                <Button variant="outline" size="sm" className="text-[13.5px] max-sm:size-10 max-sm:p-0!">
+                  <ArrowDownWideNarrow data-icon="inline-start" className="max-sm:m-0" aria-hidden />
+                  <span className="text-muted-foreground max-sm:sr-only">Sort</span><span className="max-sm:sr-only">{sortLabel}</span>
+                  <ChevronDown data-icon="inline-end" className="max-sm:hidden" aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-62">
@@ -141,9 +143,9 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <div className="min-w-[760px]">
-            <div className={COLS + " border-b border-foreground/9 text-xs font-medium whitespace-nowrap text-muted-foreground"} aria-hidden>
+        <div className="relative overflow-x-auto">
+          <div className="min-w-[760px] max-sm:min-w-0">
+            <div className={COLS + " max-sm:hidden border-b border-foreground/9 text-xs font-medium whitespace-nowrap text-muted-foreground"} aria-hidden>
               <span className="py-2.5 pr-3 pl-[22px]">Issue</span>
               {columns.map((column) => (
                 <span key={column.sort} className={"px-3 py-2.5 text-right" + (sort === column.sort ? " text-foreground" : "")}>
@@ -219,38 +221,60 @@ function IssueRow({ issue, project, canManage, now, tab, open, onToggle, onChang
     <li>
       <div
         onClick={onToggle}
-        className={COLS + " group/row cursor-pointer items-center border-b border-foreground/6 transition-colors " + (open ?
+        className={COLS + " group/row cursor-pointer items-center border-b border-foreground/6 transition-colors max-sm:flex max-sm:flex-wrap max-sm:items-start max-sm:gap-x-2.5 max-sm:gap-y-1.5 max-sm:px-4 max-sm:py-3.5 " + (open ?
           "bg-[color-mix(in_srgb,var(--primary)_6%,var(--surface-1))] shadow-[inset_3px_0_0_var(--primary)]" : "hover:bg-surface-box")}
       >
-        <div className="grid min-w-0 grid-cols-[26px_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 py-2.5 pr-3 pl-[22px]">
+        <div className="grid min-w-0 grid-cols-[26px_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 py-2.5 pr-3 pl-[22px] max-sm:flex-1 max-sm:items-start max-sm:p-0">
           <StatusMark status={issue.status} />
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 max-sm:flex-wrap max-sm:gap-y-1">
             <button
               type="button"
               aria-expanded={open}
               title={issue.message}
-              className="min-w-0 truncate rounded-sm text-left font-mono text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="min-w-0 truncate rounded-sm text-left font-mono text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:line-clamp-2 max-sm:leading-[1.35] max-sm:whitespace-normal max-sm:wrap-anywhere"
             >
               {issue.message}
             </button>
             {issue.status !== tab && statusBadge[issue.status]}
-            {isNew && <Badge className="h-[18px] bg-chart-5/12 px-1.5 text-[11px] text-chart-5">New</Badge>}
+            {isNew && <NewBadge className="max-sm:hidden" />}
           </div>
-          <p className="truncate font-mono text-xs text-muted-foreground">First seen {ago(issue.first_seen, now).toLowerCase()}</p>
+          <p className="max-sm:hidden truncate font-mono text-xs text-muted-foreground">First seen {ago(issue.first_seen, now).toLowerCase()}</p>
           {error && <p role="alert" className="col-start-2 text-xs text-destructive">{error}</p>}
         </div>
-        <Count value={issue.occurrences} label="events" />
-        <Count value={issue.affected_users} label="affected users" />
-        <Count value={issue.sessions} label="sessions" />
-        <div className="px-3 py-2.5">
-          <time dateTime={new Date(issue.last_seen).toISOString()} title={dateTime(issue.last_seen)} className="block font-medium tabular-nums">
-            <span className="sr-only">Last seen </span>{ago(issue.last_seen, now)}
-          </time>
-          <small className="block text-xs text-muted-foreground tabular-nums">{shortTime(issue.last_seen, now)}</small>
+        {/* Phones: a ⋮ menu instead of the action buttons; hidden from 640px up, where the buttons show. */}
+        <div onClick={(event) => event.stopPropagation()} className="sm:hidden">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="-my-1 -mr-1.5 size-8 text-muted-foreground" aria-label="Issue actions">
+                <EllipsisVertical aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {replay && <DropdownMenuItem asChild><Link to={replay}><Play aria-hidden />Open replay at {clock(issue.replay_offset)}</Link></DropdownMenuItem>}
+              {canManage && (issue.status === "open" ? <>
+                <DropdownMenuItem disabled={pending} onSelect={() => save("resolved")}><Check aria-hidden />Resolve</DropdownMenuItem>
+                <DropdownMenuItem disabled={pending} onSelect={() => save("ignored")}><BellOff aria-hidden />Ignore</DropdownMenuItem>
+              </> : <DropdownMenuItem disabled={pending} onSelect={() => save("open")}><RotateCcw aria-hidden />Reopen</DropdownMenuItem>)}
+              <DropdownMenuItem onSelect={() => navigator.clipboard?.writeText(issue.message)}><Copy aria-hidden />Copy message</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        {/* Grid cells from 640px up; one facts line under the message on phones. */}
+        <div className="max-sm:flex max-sm:basis-full max-sm:flex-wrap max-sm:items-center max-sm:gap-x-1.5 max-sm:gap-y-1 max-sm:pl-[38px] max-sm:text-[12.5px] max-sm:text-muted-foreground sm:contents">
+          {isNew && <NewBadge className="sm:hidden" />}
+          <Count value={issue.occurrences} label="event" />
+          <Count value={issue.affected_users} label="user" className={DOT} />
+          <Count value={issue.sessions} label="session" className="max-sm:hidden" />
+          <div className={"px-3 py-2.5 max-sm:flex max-sm:items-center max-sm:p-0 max-sm:whitespace-nowrap " + DOT}>
+            <time dateTime={new Date(issue.last_seen).toISOString()} title={dateTime(issue.last_seen)} className="block font-medium tabular-nums max-sm:inline max-sm:font-normal max-sm:lowercase">
+              <span className="sr-only max-sm:not-sr-only">Last seen </span>{ago(issue.last_seen, now)}
+            </time>
+            <small className="block text-xs text-muted-foreground tabular-nums max-sm:hidden">{shortTime(issue.last_seen, now)}</small>
+          </div>
         </div>
         <div
           onClick={(event) => event.stopPropagation()}
-          className={"flex justify-end gap-1 px-3 py-2.5 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100" + (open ? "" : " opacity-0")}
+          className={"max-sm:hidden flex justify-end gap-1 px-3 py-2.5 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100" + (open ? "" : " opacity-0")}
         >
           {replay && (
             <Button variant="outline" size="sm" className="h-[30px]" asChild>
@@ -295,12 +319,17 @@ function StatusMark({ status }: { status: IssueStatus }) {
   return <span className={"row-span-2 grid size-[26px] place-items-center rounded-[8px] " + tone} aria-hidden><Icon className="size-4" /></span>;
 }
 
-function Count({ value, label }: { value: number; label: string }) {
+function NewBadge({ className }: { className: string }) {
+  return <Badge className={"h-[18px] bg-chart-5/12 px-1.5 text-[11px] text-chart-5 " + className}>New</Badge>;
+}
+
+/** A table cell from 640px up; "12 events" in the facts line on phones. */
+function Count({ value, label, className = "" }: { value: number; label: string; className?: string }) {
   return (
-    <div className="px-3 py-2.5 text-right tabular-nums">
-      {value ? <span className="font-medium">{number.format(value)}</span> :
-        <span className="text-muted-foreground" title={label === "affected users" ? "No identified users" : undefined}>—</span>}
-      <span className="sr-only"> {label}</span>
+    <div className={"px-3 py-2.5 text-right tabular-nums max-sm:p-0 " + className}>
+      {value ? <span className="font-medium max-sm:font-normal">{number.format(value)}</span> :
+        <span className="text-muted-foreground" title={label === "user" ? "No identified users" : undefined}>—</span>}
+      <span className="sr-only max-sm:not-sr-only"> {label + (value === 1 ? "" : "s")}</span>
     </div>
   );
 }
@@ -309,11 +338,11 @@ function IssueDetail({ issue, replay, now, canManage, pending, save }: {
   issue: Issue; replay: string; now: number; canManage: boolean; pending: boolean; save: (status: IssueStatus) => void;
 }) {
   return (
-    <div className="grid gap-4 border-b border-foreground/6 bg-[color-mix(in_srgb,var(--primary)_3%,var(--surface-1))] px-[22px] pt-1 pb-5 shadow-[inset_3px_0_0_var(--primary)] md:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="grid gap-4 border-b border-foreground/6 bg-[color-mix(in_srgb,var(--primary)_3%,var(--surface-1))] px-[22px] pt-1 pb-5 shadow-[inset_3px_0_0_var(--primary)] max-sm:px-4 md:grid-cols-[minmax(0,1fr)_300px]">
       <section className="self-start overflow-hidden rounded-xl bg-surface shadow-(--hairline)">
         <header className="flex items-center gap-2 border-b px-3.5 py-2.5 text-[13px] font-semibold">
           <SquareTerminal className="size-4 text-muted-foreground" aria-hidden />Error message
-          <span className="font-normal text-muted-foreground">· latest occurrence</span>
+          <span className="min-w-0 truncate font-normal text-muted-foreground">· latest occurrence</span>
           <Button variant="ghost" size="icon-sm" className="ml-auto size-7" aria-label="Copy message" title="Copy message"
             onClick={() => navigator.clipboard?.writeText(issue.message)}>
             <Copy aria-hidden />

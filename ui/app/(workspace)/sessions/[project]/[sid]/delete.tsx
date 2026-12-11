@@ -22,8 +22,8 @@ export function DeleteSession({ project, sid, live }: { project: string; sid: st
   return (
     <form onSubmit={submit} noValidate className="relative">
       <Button type="submit" variant="outline" disabled={live || pending} title={live ? "Live sessions cannot be deleted" : "Asks for confirmation first"}
-        className="text-destructive hover:text-destructive hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--destructive)_45%,transparent),0_0_0_4px_color-mix(in_srgb,var(--destructive)_10%,transparent)]">
-        <Trash2 className="text-destructive" data-icon="inline-start" /> {pending ? "Deleting…" : "Delete session"}
+        className="text-destructive max-sm:size-11 max-sm:px-0! hover:text-destructive hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--destructive)_45%,transparent),0_0_0_4px_color-mix(in_srgb,var(--destructive)_10%,transparent)]">
+        <Trash2 className="text-destructive" data-icon="inline-start" /> <span className="max-sm:sr-only">{pending ? "Deleting…" : "Delete session"}</span>
       </Button>
       {error && <p role="alert" className="absolute top-full right-0 mt-1 text-xs whitespace-nowrap text-destructive">{error}</p>}
     </form>

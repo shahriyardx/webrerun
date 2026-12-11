@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { ArrowDown, ArrowRight, Bot, CircleAlert, CloudOff, Monitor, Play, Smartphone, Tablet, User } from "lucide-react";
+import { ArrowDown, ArrowRight, Bot, CircleAlert, CloudOff, FileText, Monitor, Play, Smartphone, Tablet, User } from "lucide-react";
 import { Link } from "react-router";
 import { cn } from "cn";
 
@@ -68,36 +68,39 @@ function Row({ session, longest }: { session: Session; longest: number }) {
   const dots = Math.max(1, Math.min(session.pages, 8));
   const urls = session.urls ?? [];
   const DeviceIcon = deviceIcons[session.device] ?? Monitor;
-  const cell = "border-b border-foreground/6 px-3.5 py-[11px] align-middle";
+  // Phones (below sm) restyle the same cells into a stacked row: name and time, then a wrapping line of facts.
+  const cell = "border-b border-foreground/6 px-3.5 py-[11px] align-middle max-sm:border-0 max-sm:p-0";
+  const quiet = !session.errors && !session.failed && !session.live;
 
   return (
-    <tr className="group/row relative transition-colors hover:bg-surface-box has-[:focus-visible]:bg-surface-box dark:hover:bg-[oklch(0.215_0_0)] dark:has-[:focus-visible]:bg-[oklch(0.215_0_0)]">
-      <td className={cn(cell, "pl-[22px]")}>
+    <tr className="group/row relative transition-colors max-sm:flex max-sm:flex-wrap max-sm:items-start max-sm:gap-x-2.5 max-sm:gap-y-1 max-sm:border-b max-sm:border-foreground/6 max-sm:py-3.5 max-sm:pr-4 max-sm:pl-16 max-sm:text-[12.5px] max-sm:text-muted-foreground max-sm:before:order-1 max-sm:before:basis-full hover:bg-surface-box has-[:focus-visible]:bg-surface-box dark:hover:bg-[oklch(0.215_0_0)] dark:has-[:focus-visible]:bg-[oklch(0.215_0_0)]">
+      <td className={cn(cell, "pl-[22px] max-sm:min-w-0 max-sm:flex-1 max-sm:pl-0 max-sm:text-sm max-sm:text-foreground")}>
         <div className="flex items-center gap-3">
           <span aria-hidden style={person.anonymous ? undefined : { background: color }}
-            className={cn("relative grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-white",
+            className={cn("relative grid size-8 shrink-0 max-sm:absolute max-sm:top-3.5 max-sm:left-4 max-sm:size-9 place-items-center rounded-full text-xs font-semibold text-white",
               person.anonymous && "bg-foreground/10 text-muted-foreground",
               session.live && "after:absolute after:-right-px after:-bottom-px after:size-2.5 after:rounded-full after:bg-success after:shadow-[0_0_0_2px_var(--surface-1)]")}>
             {person.anonymous ? <User className="size-[18px]" /> : initials || "?"}
           </span>
           <div className="min-w-0">
             <Link to={href} data-row-link
-              className={cn("block max-w-[190px] truncate font-semibold transition-colors outline-none group-hover/row:text-primary focus-visible:text-primary after:absolute after:inset-0 after:cursor-pointer focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
+              className={cn("block max-w-[190px] truncate font-semibold max-sm:max-w-none transition-colors outline-none group-hover/row:text-primary focus-visible:text-primary after:absolute after:inset-0 after:cursor-pointer focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
                 person.titleMono && "font-mono font-medium")}>
               {person.title}
             </Link>
-            {person.detail && <small className={cn("block max-w-[190px] truncate text-[12.5px] text-muted-foreground", person.detailMono && "font-mono text-[11.5px]")}>{person.detail}</small>}
+            {person.detail && <small className={cn("block max-w-[190px] truncate text-[12.5px] max-sm:max-w-none text-muted-foreground", person.detailMono && "font-mono text-[11.5px]")}>{person.detail}</small>}
           </div>
         </div>
       </td>
-      <td className={cell}>
+      <td className={cn(cell, "max-sm:shrink-0 max-sm:text-right")}>
         <time dateTime={new Date(session.started_at).toISOString()} title={dateTime(session.started_at)}
-          className="block font-medium whitespace-nowrap tabular-nums">{startedLabel(session.started_at)}</time>
+          className="block font-medium whitespace-nowrap tabular-nums max-sm:text-[13.5px] max-sm:text-foreground">{startedLabel(session.started_at)}</time>
         {session.live ?
-          <small className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-success"><Dot />Live now</small> :
-          <small className="text-[12.5px] whitespace-nowrap text-muted-foreground">Ended {ago(session.last_seen)}</small>}
+          <small className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-success max-sm:hidden"><Dot />Live now</small> :
+          <small className="text-[12.5px] whitespace-nowrap text-muted-foreground max-sm:hidden">Ended {ago(session.last_seen)}</small>}
+        <small className="block text-[12.5px] sm:hidden">{duration(length)}</small>
       </td>
-      <td className={cell}>
+      <td className={cn(cell, "max-sm:hidden")}>
         <div className="grid w-24 gap-1.5">
           <b className="font-mono text-[12.5px] font-medium">{duration(length)}</b>
           <div className="h-1 overflow-hidden rounded-full bg-surface-high">
@@ -106,40 +109,42 @@ function Row({ session, longest }: { session: Session; longest: number }) {
           </div>
         </div>
       </td>
-      <td className={cell}>
-        <div className="flex items-center">
+      <td className={cn(cell, "max-sm:order-4 max-sm:flex max-sm:min-w-0 max-sm:items-center max-sm:gap-2.5")}>
+        <div className="flex items-center max-sm:gap-1">
+          <FileText className="size-[15px] sm:hidden" aria-hidden />
           {Array.from({ length: dots }, (_, index) => (
-            <span key={index} className="contents">
+            <span key={index} className="contents max-sm:hidden">
               {index > 0 && <span className="h-[1.5px] w-2 bg-border" />}
               <span className={cn("size-2 rounded-full", index === dots - 1 ? "bg-primary" : "bg-[color-mix(in_srgb,var(--primary)_35%,var(--surface-1))]")} />
             </span>
           ))}
-          <span className="ml-2 text-[12.5px] whitespace-nowrap text-muted-foreground">{session.pages} {session.pages === 1 ? "page" : "pages"}</span>
+          <span className="ml-2 text-[12.5px] whitespace-nowrap text-muted-foreground max-sm:ml-0">{session.pages} {session.pages === 1 ? "page" : "pages"}</span>
         </div>
         {urls.length > 0 && (
-          <span className="mt-[5px] block max-w-[210px] truncate font-mono text-[11.5px] text-muted-foreground" title={urls.map(path).join(" → ")}>
+          <span className="mt-[5px] block max-w-[210px] truncate font-mono text-[11.5px] max-sm:mt-0 max-sm:max-w-40 max-sm:text-xs text-muted-foreground" title={urls.map(path).join(" → ")}>
             {urls.length > 1 && <>{path(urls[0])} → </>}
             <b className="font-medium text-foreground/80">{path(urls[urls.length - 1])}</b>
           </span>
         )}
       </td>
-      <td className={cell}>
+      <td className={cn(cell, "max-sm:order-2", quiet && "max-sm:hidden")}>
         <div className="flex flex-wrap gap-1.5">
+          {session.live && <span className="contents sm:hidden"><LiveBadge /></span>}
           {session.errors > 0 && <Badge variant="destructive"><CircleAlert />{session.errors} {session.errors === 1 ? "error" : "errors"}</Badge>}
           {session.failed > 0 && <Badge variant="warning"><CloudOff />{session.failed} failed</Badge>}
-          {!session.errors && !session.failed && <span className="text-[12.5px] text-muted-foreground/70">None</span>}
+          {!session.errors && !session.failed && <span className="text-[12.5px] text-muted-foreground/70 max-sm:hidden">None</span>}
         </div>
       </td>
-      <td className={cn(cell, "pr-[18px]")}>
-        <div className="flex items-center gap-2.5">
-          <DeviceIcon className="size-[19px] shrink-0 text-muted-foreground" aria-label={session.device || "desktop"} />
+      <td className={cn(cell, "pr-[18px] max-sm:order-3 max-sm:pr-0")}>
+        <div className="flex items-center gap-2.5 max-sm:gap-1">
+          <DeviceIcon className="size-[19px] shrink-0 text-muted-foreground max-sm:size-[15px]" aria-label={session.device || "desktop"} />
           <div className="min-w-0">
-            <b className="block font-medium whitespace-nowrap">{[session.browser, session.os].filter(Boolean).join(" · ") || "Unknown"}</b>
-            {session.width > 0 && <small className="font-mono text-[11.5px] text-muted-foreground">{session.width} × {session.height}</small>}
+            <b className="block font-medium whitespace-nowrap max-sm:font-normal">{[session.browser, session.os].filter(Boolean).join(" · ") || "Unknown"}</b>
+            {session.width > 0 && <small className="font-mono text-[11.5px] text-muted-foreground max-sm:hidden">{session.width} × {session.height}</small>}
           </div>
         </div>
       </td>
-      <td className="relative w-0 border-b border-foreground/6 p-0">
+      <td className="relative w-0 border-b border-foreground/6 p-0 max-sm:hidden">
         <div className="absolute top-1/2 right-[18px] flex -translate-y-1/2 bg-[linear-gradient(to_right,transparent,var(--surface-box)_40px)] pl-10 opacity-0 transition-opacity group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 dark:bg-[linear-gradient(to_right,transparent,oklch(0.215_0_0)_40px)]">
           <Button asChild size="sm" tabIndex={-1}>
             <Link to={href}><Play data-icon="inline-start" className="fill-current" />{session.live ? "Watch live" : "Watch"}</Link>
@@ -195,8 +200,8 @@ export function SessionTable({
       {header}
       {page.sessions.length ?
         <div className="overflow-x-auto">
-          <table ref={table} aria-label="Recorded sessions" className="w-full min-w-[920px] border-collapse text-sm">
-            <thead>
+          <table ref={table} aria-label="Recorded sessions" className="w-full min-w-[920px] border-collapse text-sm max-sm:block max-sm:min-w-0">
+            <thead className="max-sm:hidden">
               <tr>
                 <th scope="col" className={cn(th, "pl-[22px]")}>User</th>
                 <th scope="col" className={cn(th, "text-foreground")} aria-sort="descending">Started <ArrowDown className="inline size-4 align-[-3px]" aria-hidden /></th>
@@ -207,7 +212,7 @@ export function SessionTable({
                 <th scope="col" className={cn(th, "w-0 p-0")}><span className="sr-only">Watch</span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {page.sessions.map((session) => <Row key={session.project_id + "/" + session.session_id + "/" + session.started_at} session={session} longest={longest} />)}
             </tbody>
           </table>

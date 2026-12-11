@@ -338,7 +338,8 @@ function ProjectChips({ member, projects }: { member: Member; projects: ProjectO
   if (!names.length) {
     return <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-warning/14 px-2 text-[12.5px] text-warning"><TriangleAlert className="size-3.5" />No projects</span>;
   }
-  const chip = "inline-flex h-6 max-w-full items-center truncate rounded-md bg-surface-box px-2 text-[12.5px]";
+  // Phones: plain comma-separated names in the row's facts line.
+  const chip = "inline-flex h-6 max-w-full items-center truncate rounded-md bg-surface-box px-2 text-[12.5px] max-sm:h-auto max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground max-sm:not-last:after:content-[',']";
   return (
     <span className="flex min-w-0 flex-wrap gap-1.5">
       {names.slice(0, 3).map((name) => <span key={name} className={chip}>{name}</span>)}
@@ -367,8 +368,9 @@ function MemberRow({ member, projects, me }: { member: Member; projects: Project
   });
 
   return (
-    <li className="col-span-full grid grid-cols-subgrid items-center border-t border-foreground/7 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
+    // Phones (mockup 25): avatar, email and ⋮ on one line; role and projects in a facts line under the email.
+    <li className="col-span-full grid grid-cols-subgrid items-center border-t border-foreground/7 px-4 py-3 max-sm:flex max-sm:flex-wrap max-sm:gap-x-2">
+      <div className="flex min-w-0 items-center gap-3 max-sm:flex-1">
         <Avatar email={member.traits.email} />
         <div className="min-w-0">
           <b className="block truncate text-[13.5px] font-medium">
@@ -377,14 +379,17 @@ function MemberRow({ member, projects, me }: { member: Member; projects: Project
           <small className="block text-xs text-muted-foreground">{role ? added(member.created_at) : "Access revoked"}</small>
         </div>
       </div>
-      <div>
-        {me || !role
-          ? <span className="inline-flex items-center gap-2 text-[13px] font-medium">{role && <span className={cn("size-[7px] rounded-full", ROLES[role].dot)} />}{role ? roleLabels[role] : "—"}</span>
-          : <Select aria-label="Role" value={role} disabled={busy} onValueChange={(value) => changeRole(value as Role)}
-              options={roleOptions} contentClassName="w-[330px] [&_[data-state=checked]]:bg-tonal" className="h-[30px] px-3 text-[13px]"
-              icon={<span className={cn("size-[7px] shrink-0 rounded-full", ROLES[role].dot)} />} />}
+      {/* The facts line on phones; on wider screens its two cells sit in the Role and Projects columns. */}
+      <div className="contents max-sm:order-1 max-sm:mt-1.5 max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1 max-sm:pl-[46px]">
+        <div className="max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:after:text-muted-foreground max-sm:after:content-['·']">
+          {me || !role
+            ? <span className="inline-flex items-center gap-2 text-[13px] font-medium">{role && <span className={cn("size-[7px] rounded-full", ROLES[role].dot)} />}{role ? roleLabels[role] : "—"}</span>
+            : <Select aria-label="Role" value={role} disabled={busy} onValueChange={(value) => changeRole(value as Role)}
+                options={roleOptions} contentClassName="w-[330px] [&_[data-state=checked]]:bg-tonal" className="h-[30px] px-3 text-[13px] max-sm:h-7 max-sm:px-2.5 max-sm:text-[12.5px]"
+                icon={<span className={cn("size-[7px] shrink-0 rounded-full", ROLES[role].dot)} />} />}
+        </div>
+        <ProjectChips member={member} projects={projects} />
       </div>
-      <ProjectChips member={member} projects={projects} />
       <div className="flex justify-end">
         {!me && (
           <DropdownMenu modal={false}>
@@ -400,7 +405,7 @@ function MemberRow({ member, projects, me }: { member: Member; projects: Project
           </DropdownMenu>
         )}
       </div>
-      {state.error && <div className="col-span-full pt-2.5"><Feedback state={state} /></div>}
+      {state.error && <div className="col-span-full pt-2.5 max-sm:order-2 max-sm:w-full"><Feedback state={state} /></div>}
       {dialog === "projects" && <ProjectsDialog member={member} projects={projects} open onOpenChange={(open) => setDialog(open ? "projects" : "")} />}
       {dialog === "password" && <PasswordDialog member={member} open onOpenChange={(open) => setDialog(open ? "password" : "")} />}
     </li>
@@ -413,21 +418,24 @@ export function MembersPanel({ members, projects, currentId }: { members: Member
   const needle = query.trim().toLowerCase();
   const shown = members.filter((member) => member.traits.email.toLowerCase().includes(needle));
   return (
-    <Section>
+    // Phones: the header keeps title and the round Add member button on one line.
+    <Section className="max-sm:[&>:first-child]:flex-nowrap">
       <SectionHeader title="Members" description="People who can sign in to WebRerun, their role and their projects.">
-        <Button type="button" size="sm" onClick={() => setAdding(true)}><UserPlus data-icon="inline-start" />Add member</Button>
+        <Button type="button" size="sm" className="max-sm:size-9 max-sm:p-0!" onClick={() => setAdding(true)}>
+          <UserPlus data-icon="inline-start" /><span className="max-sm:sr-only">Add member</span>
+        </Button>
       </SectionHeader>
       <div className="flex items-center gap-2.5 px-4 pb-3">
-        <IconInput icon={<Search />} type="search" className="h-8 w-64" placeholder="Search by email" aria-label="Search by email"
+        <IconInput icon={<Search />} type="search" className="h-8 w-64 max-sm:w-full" placeholder="Search by email" aria-label="Search by email"
           value={query} onChange={(event) => setQuery(event.target.value)} />
-        <span className="ml-auto text-[12.5px] text-muted-foreground">{members.length === 1 ? "1 member" : members.length + " members"}</span>
+        <span className="ml-auto text-[12.5px] text-muted-foreground max-sm:hidden">{members.length === 1 ? "1 member" : members.length + " members"}</span>
       </div>
       <div className="overflow-x-auto">
-        <div className="grid min-w-[680px] grid-cols-[minmax(0,1fr)_140px_minmax(0,220px)_36px] gap-x-4 text-sm">
-          <div className="col-span-full grid grid-cols-subgrid border-t border-foreground/7 bg-surface-box/40 px-4 py-2.5 text-xs font-medium text-muted-foreground">
+        <div className="grid min-w-[680px] grid-cols-[minmax(0,1fr)_140px_minmax(0,220px)_36px] gap-x-4 text-sm max-sm:block max-sm:min-w-0">
+          <div className="col-span-full grid grid-cols-subgrid border-t border-foreground/7 bg-surface-box/40 px-4 py-2.5 text-xs font-medium text-muted-foreground max-sm:hidden">
             <span>Member</span><span>Role</span><span>Projects</span><span />
           </div>
-          <ul className="col-span-full grid grid-cols-subgrid">
+          <ul className="col-span-full grid grid-cols-subgrid max-sm:block">
             {shown.map((member) => <MemberRow key={member.id} member={member} projects={projects} me={member.id === currentId} />)}
           </ul>
           {!shown.length && <p className="col-span-full border-t border-foreground/7 px-4 py-4 text-muted-foreground">No members match “{query.trim()}”.</p>}

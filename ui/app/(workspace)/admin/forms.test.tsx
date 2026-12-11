@@ -82,3 +82,18 @@ test("an email that already has an account is shown under the email field", asyn
   await waitFor(() => expect(errorOf(email)).toBe("A member with this email already exists."));
   expect(screen.getByRole("dialog", { name: "Add member" })).toBeTruthy();
 });
+
+test("a member row shows the role and the projects together in its facts line", () => {
+  render(<MembersPanel currentId="me" projects={[...projects, { id: "bbbb00000000", name: "Docs" }]} members={[
+    { id: "o", traits: { email: "owner@example.com" }, role: "owner", project_ids: [] },
+    { id: "v", traits: { email: "viewer@example.com" }, role: "viewer", project_ids: ["aaaa00000000", "bbbb00000000"] },
+  ]} />);
+  // The facts line holds the role cell (around the Role select) and the projects.
+  const facts = (email: string) => {
+    const row = screen.getAllByRole("listitem").find((item) => item.textContent?.includes(email))!;
+    return within(row).getByLabelText("Role", { exact: true }).parentElement!.parentElement!;
+  };
+  expect(facts("owner@example.com").textContent).toMatch(/Owner.*All projects/);
+  expect(facts("viewer@example.com").textContent).toMatch(/Viewer.*Shop.*Docs/);
+  expect(facts("viewer@example.com").textContent).not.toContain("viewer@example.com");
+});

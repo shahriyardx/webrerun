@@ -259,10 +259,11 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
 
   return (
     <>
-      <header className="mt-0.5 mb-[18px] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
-        <div className="flex min-w-0 items-center gap-3.5">{heading}</div>
+      {/* Phones stack the heading over the actions; the heading becomes a two-column grid (avatar | name). */}
+      <header className="mt-0.5 mb-[18px] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 max-sm:grid-cols-1 max-sm:gap-3.5">
+        <div className="flex min-w-0 items-center gap-3.5 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:gap-y-0">{heading}</div>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => void share(Math.min(time, timeline.length))}>
+          <Button type="button" variant="outline" size="sm" className="max-sm:h-11 max-sm:flex-1" onClick={() => void share(Math.min(time, timeline.length))}>
             <Link2 data-icon="inline-start" />Copy link at <span className="font-mono">{clock(time)}</span>
           </Button>
           {actions}

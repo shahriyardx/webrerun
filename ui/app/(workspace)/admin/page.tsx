@@ -19,12 +19,13 @@ function Stat({ icon, tone, label, value, unit, children }: {
   icon: React.ReactNode; tone: TileTone; label: string; value: string; unit?: string; children?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3.5 rounded-2xl bg-surface px-5 py-4 shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500">
-      <IconTile tone={tone} size="md" className="rounded-[12px] [&_svg]:size-[19px]">{icon}</IconTile>
-      <div>
-        <div className="text-[13px] font-medium text-muted-foreground">{label}</div>
-        <div className="text-[26px] leading-[1.15] font-semibold tracking-[-0.03em] tabular-nums">
-          {value}{unit && <small className="ml-1 text-[15px] font-medium tracking-normal text-muted-foreground">{unit}</small>}
+    // Phones: a small number without the icon or the chart, three to a row.
+    <div className="flex items-center gap-3.5 rounded-2xl bg-surface px-5 py-4 shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500 max-sm:min-w-0 max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
+      <IconTile tone={tone} size="md" className="rounded-[12px] max-sm:hidden [&_svg]:size-[19px]">{icon}</IconTile>
+      <div className="max-sm:min-w-0">
+        <div className="text-[13px] font-medium text-muted-foreground max-sm:text-[11.5px] max-sm:leading-tight">{label}</div>
+        <div className="text-[26px] leading-[1.15] font-semibold tracking-[-0.03em] tabular-nums max-sm:mt-0.5 max-sm:text-lg">
+          {value}{unit && <small className="ml-1 text-[15px] font-medium tracking-normal text-muted-foreground max-sm:ml-0.5 max-sm:text-xs">{unit}</small>}
         </div>
       </div>
       {children}
@@ -46,9 +47,9 @@ function StatsRow({ stats, projectCount }: { stats: Stats; projectCount: number 
   const columns = "grid grid-cols-[repeat(7,12px)] gap-1.5";
 
   return (
-    <section aria-label="Workspace totals" className="mb-[22px] grid gap-4 lg:grid-cols-[1.5fr_1fr_1fr]">
+    <section aria-label="Workspace totals" className="mb-[22px] grid gap-4 max-sm:mb-4 max-sm:grid-cols-3 max-sm:gap-2 lg:grid-cols-[1.5fr_1fr_1fr]">
       <Stat icon={<SquarePlay />} tone="primary" label="Recorded sessions" value={stats.projects.reduce((sum, row) => sum + row.sessions, 0).toLocaleString("en")}>
-        <div className="ml-auto" title="Sessions per day, last 7 days">
+        <div className="ml-auto max-sm:hidden" title="Sessions per day, last 7 days">
           <div className={columns + " h-[46px] items-end"}>
             {days.map(({ day, sessions }, index) => (
               <i key={index} title={dayName.format(day) + ": " + sessions.toLocaleString("en") + " sessions"}

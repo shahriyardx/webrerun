@@ -51,7 +51,10 @@ const keyHint = "h-[18px] bg-surface-high px-1.5 font-normal text-muted-foregrou
 // The user search; an empty box removes the filter. The input's maxLength keeps it within what the API takes.
 const searchSchema = z.object({ user: z.string().trim().transform((user) => user || undefined) });
 
-const separator = <span aria-hidden className="mx-[3px] h-5 w-px bg-border" />;
+const separator = <span aria-hidden className="mx-[3px] h-5 w-px bg-border max-sm:hidden" />;
+// Phones: search, More filters and the saved-search bookmark share the first row (negative order);
+// the date and quick toggles follow as one sideways-scrolling chip row.
+const chip = "max-sm:h-9 max-sm:shrink-0 max-sm:rounded-full max-sm:px-3";
 
 function DateRange({ filters, go }: { filters: SessionFilters; go: (next: SessionFilters) => void }) {
   const [from, setFrom] = useState(filters.from ?? "");
@@ -61,7 +64,7 @@ function DateRange({ filters, go }: { filters: SessionFilters; go: (next: Sessio
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className={barButton}>
+        <Button type="button" variant="outline" size="sm" className={cn(barButton, chip)}>
           <Calendar /><span>{label}</span><ChevronDown className="-mr-[3px] -ml-0.5" />
         </Button>
       </PopoverTrigger>
@@ -115,21 +118,24 @@ export function Filters({ filters, children }: { filters: SessionFilters; childr
   return (
     <>
     <form aria-label="Search sessions" onSubmit={submit} noValidate
-      className="relative z-10 mb-3 flex animate-in flex-wrap items-center gap-1.5 duration-500 fade-in-0 slide-in-from-bottom-[6px]">
+      className="relative z-10 mb-3 flex animate-in flex-wrap items-center gap-1.5 duration-500 fade-in-0 slide-in-from-bottom-[6px] max-sm:gap-2">
+      <div className="contents max-sm:-mx-4 max-sm:flex max-sm:w-[calc(100%+2rem)] max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none]">
       <DateRange filters={filters} go={go} />
       {separator}
       {toggles.map(([key, label]) => {
         const on = enabled(filters[key]);
         return (
           <button key={key} type="button" aria-pressed={on} onClick={() => go({ ...filters, [key]: on ? undefined : "true" })}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[8px] px-[11px] text-[13px] font-medium whitespace-nowrap text-foreground/75 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_11%,transparent)] transition outline-none hover:bg-surface-high hover:text-foreground focus-visible:shadow-(--quiet-hover) aria-pressed:bg-primary/12 aria-pressed:text-primary aria-pressed:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_45%,transparent)]">
+            className={cn(chip, "inline-flex h-8 items-center gap-1.5 rounded-[8px] px-[11px] text-[13px] font-medium whitespace-nowrap text-foreground/75 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_11%,transparent)] transition outline-none hover:bg-surface-high hover:text-foreground focus-visible:shadow-(--quiet-hover) aria-pressed:bg-primary/12 aria-pressed:text-primary aria-pressed:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_45%,transparent)]")}>
             {on && <Check className="-ml-[3px] size-4" aria-hidden />}{label}
           </button>
         );
       })}
+      </div>
       {separator}
-      <Button type="button" variant="outline" size="sm" className={barButton} aria-expanded={building} onClick={() => setBuilding(!building)}>
-        <SlidersHorizontal />More filters
+      <Button type="button" variant="outline" size="sm" className={cn(barButton, "max-sm:-order-2 max-sm:size-10 max-sm:rounded-full max-sm:px-0")}
+        aria-expanded={building} onClick={() => setBuilding(!building)}>
+        <SlidersHorizontal /><span className="max-sm:sr-only">More filters</span>
       </Button>
       {query && (
         <span className="inline-flex h-8 max-w-[420px] min-w-0 items-center rounded-[8px] bg-(--quiet-bg) text-[12.5px] shadow-(--quiet-ring)">
@@ -156,11 +162,11 @@ export function Filters({ filters, children }: { filters: SessionFilters; childr
           );
         })}
       </div>
-      <label className={cn(field, "ml-auto max-w-[210px] min-w-[150px] flex-1")}>
+      <label className={cn(field, "ml-auto max-w-[210px] min-w-[150px] flex-1 max-sm:-order-3 max-sm:ml-0 max-sm:h-10 max-sm:max-w-none max-sm:rounded-[12px]")}>
         <Search aria-hidden />
         <input type="search" aria-label="User" placeholder="Search users" maxLength={512} className={bare}
           {...user} ref={(input) => { registerUser(input); userField.current = input; }} />
-        <Kbd className={keyHint}>/</Kbd>
+        <Kbd className={cn(keyHint, "max-sm:hidden")}>/</Kbd>
       </label>
       {children}
     </form>

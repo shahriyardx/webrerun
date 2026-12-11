@@ -126,6 +126,30 @@ test("session rows show signals, device, and a watch link to the replay", () => 
   expect(screen.getByText("Load more", { exact: false })).toBeTruthy();
 });
 
+test("on phones each row keeps a facts line: live, signals, device, pages and first page", () => {
+  const now = Date.now();
+  const session: Session = {
+    project_id: project.id, session_id: "abcdefghijklmnop", started_at: now - 120_000, last_seen: now - 30_000,
+    user_id: "u1", name: "Maya Chen", email: "maya@example.test", browser: "Safari", os: "iOS", device: "mobile",
+    width: 390, height: 844, pages: 2, errors: 1, failed: 0, bytes: 0, urls: ["https://shop.test/cart", "https://shop.test/checkout"], live: true,
+  };
+  render(<SessionTable initial={{ sessions: [session, { ...session, session_id: "qrstuvwxyz012345", errors: 0, live: false }], cursor: "" }}
+    filters={{ project: project.id }} />);
+
+  const [, first, second] = screen.getAllByRole("row");
+  // Line one: the start time cell also carries the length under it.
+  expect(within(first).getAllByRole("cell")[1].textContent).toContain("1m 30s");
+  // Line two: the cells reordered for phones, in display order.
+  const order = (cell: HTMLElement) => Number(/max-sm:order-(\d)/.exec(cell.className)?.[1] ?? 0);
+  const facts = within(first).getAllByRole("cell").filter(order).sort((a, b) => order(a) - order(b));
+  expect(facts.map((cell) => cell.textContent)).toEqual([
+    expect.stringMatching(/^Live.*1 error/), expect.stringContaining("Safari · iOS"), expect.stringMatching(/2 pages.*\/cart/),
+  ]);
+  expect(within(facts[0]).getByText("Live", { exact: true })).toBeTruthy();
+  // A session with nothing to flag drops the empty signals cell on phones.
+  expect(within(second).getAllByRole("cell").find((cell) => cell.textContent === "None")?.className).toContain("max-sm:hidden");
+});
+
 test("a form inside a child popup submits on its own, not as a filter search", async () => {
   const { createPortal } = await import("react-dom");
   const own = vi.fn((event: React.FormEvent) => event.defaultPrevented);

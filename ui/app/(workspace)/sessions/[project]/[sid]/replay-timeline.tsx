@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { clock } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export type Marker = { ts: number; label: string; color: string; Icon: LucideIcon; tab: string };
 type Lane = { label: string; color: string; markers: Marker[] };
@@ -59,10 +60,10 @@ export function ReplayTimeline({ lanes, timeline, time, selected, disabled, onSe
   const progress = clamp(time / timeline.length);
   const ticks = [0, 1, 2, 3, 4, 5].map((step) => step / 5);
   return (
-    <div className="relative grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-5 pt-[26px]" role="group" aria-label="Timeline markers">
+    <div className="relative grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-5 pt-[26px] max-sm:grid-cols-[92px_minmax(0,1fr)] max-sm:gap-x-2 max-sm:px-3" role="group" aria-label="Timeline markers">
       {lanes.map(({ label, color, markers }, laneIndex) => (
         <Fragment key={label}>
-          <span className="flex items-center gap-2 text-[13px] font-medium text-foreground/82" style={{ gridRow: laneIndex + 1, gridColumn: 1 }}>
+          <span className="flex items-center gap-2 text-[13px] font-medium text-foreground/82 max-sm:gap-1.5 max-sm:text-xs" style={{ gridRow: laneIndex + 1, gridColumn: 1 }}>
             <span className="size-2 shrink-0 rounded-[3px]" style={{ background: color }} aria-hidden />
             {label}
             <em className="ml-auto font-mono text-[11.5px] text-muted-foreground not-italic">{markers.length}</em>
@@ -124,7 +125,7 @@ export function ReplayTimeline({ lanes, timeline, time, selected, disabled, onSe
 
       <div className="relative -mt-0.5 mx-[13px] h-4 font-mono text-[11px] text-muted-foreground" style={{ gridRow: lanes.length + 2, gridColumn: 2 }} aria-hidden>
         {ticks.map((tick) => (
-          <span key={tick} className="absolute top-0 -translate-x-1/2" style={{ left: at(tick) }}>{clock(tick * timeline.length)}</span>
+          <span key={tick} className={cn("absolute top-0 -translate-x-1/2", tick > 0 && tick < 1 && "max-sm:hidden")} style={{ left: at(tick) }}>{clock(tick * timeline.length)}</span>
         ))}
       </div>
     </div>

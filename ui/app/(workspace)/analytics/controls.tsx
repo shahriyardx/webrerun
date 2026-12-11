@@ -12,7 +12,6 @@ import { Select } from "@/components/ui/select";
 import { FieldMessage, invalid, useZodForm } from "@/lib/form";
 import { cn } from "@/lib/utils";
 import { DAY_LABELS } from "./metrics";
-import { CardHead } from "./parts";
 
 const DAY_ICONS: Record<string, React.ReactNode> = { "1": <Clock />, "7": <CalendarRange />, "30": <CalendarDays /> };
 
@@ -31,7 +30,7 @@ function DaysSelect({ days, ranges, className, onChange }: {
         value, icon: DAY_ICONS[value],
         label: <>
           <span className="in-data-[slot=select]:font-semibold">{label}</span>
-          {ranges && <span className="ml-2 hidden font-mono text-[12.5px] font-normal text-muted-foreground in-data-[slot=select]:inline">{ranges[value]}</span>}
+          {ranges && <span className="ml-2 hidden max-sm:hidden! font-mono text-[12.5px] font-normal text-muted-foreground in-data-[slot=select]:inline">{ranges[value]}</span>}
         </>,
       }))} />
   );
@@ -55,29 +54,36 @@ export function FunnelBuilder({ project, days, steps: initial, ranges, ran }: {
     ["project", project], ["view", "funnel"], ["days", values.days], ...values.steps.map(({ path }) => ["step", path]),
   ])));
   return (
-    <form onSubmit={run} noValidate className="overflow-hidden rounded-2xl bg-surface shadow-(--hairline)">
-      <CardHead title="Funnel steps" sub="Sessions that visit these pages in this order" className="pb-0.5">
-        <Controller control={form.control} name="days" render={({ field }) => <DaysSelect days={field.value} ranges={ranges} onChange={field.onChange} />} />
-        <Button type="submit"><Play className="fill-current" />Run funnel</Button>
-      </CardHead>
-      <div className="px-[22px] pt-[18px] pb-5">
-        <ol aria-label="Funnel steps" className="flex flex-wrap items-start gap-[3px]">
+    // Phones: one column, with range and Run moved under the steps (flex order; the header box becomes display: contents).
+    <form onSubmit={run} noValidate className="overflow-hidden rounded-2xl bg-surface shadow-(--hairline) max-sm:flex max-sm:flex-col">
+      <div className="flex flex-wrap items-center gap-3 px-[22px] pt-5 pb-0.5 max-sm:contents">
+        <div className="min-w-0 max-sm:px-4 max-sm:pt-4">
+          <h3 className="text-base font-semibold tracking-[-0.01em]">Funnel steps</h3>
+          <p className="text-[13px] text-muted-foreground">Sessions that visit these pages in this order</p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:order-1 max-sm:ml-0 max-sm:grid max-sm:grid-cols-2 max-sm:px-4 max-sm:pb-4">
+          <Controller control={form.control} name="days" render={({ field }) => <DaysSelect days={field.value} ranges={ranges} onChange={field.onChange} />} />
+          <Button type="submit"><Play className="fill-current" />Run funnel</Button>
+        </div>
+      </div>
+      <div className="px-[22px] pt-[18px] pb-5 max-sm:px-4 max-sm:pt-3.5 max-sm:pb-4">
+        <ol aria-label="Funnel steps" className="flex flex-wrap items-start gap-[3px] max-sm:flex-col max-sm:items-stretch max-sm:gap-0">
           {fields.map((field, i) => {
             const id = `funnel-step-${i}`, error = errors.steps?.[i]?.path, length = steps[i]?.path.length ?? 0;
             return (
-              <li key={field.id} className="flex items-start gap-[3px]">
-                {i > 0 && <ArrowRight aria-hidden className="mt-3 size-[18px] text-foreground/28" />}
-                <div>
-                  <span className="inline-flex h-[42px] items-center gap-2 rounded-full bg-(--quiet-bg) px-[5px] shadow-(--quiet-ring) transition-shadow focus-within:shadow-(--quiet-hover) hover:shadow-(--quiet-hover)">
-                    <span aria-hidden className="grid size-[30px] place-items-center rounded-full bg-primary bg-linear-to-b from-white/18 to-black/6 text-[13px] font-semibold text-primary-foreground tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]">{i + 1}</span>
+              <li key={field.id} className="flex items-start gap-[3px] max-sm:flex-col max-sm:items-stretch">
+                {i > 0 && <><ArrowRight aria-hidden className="mt-3 size-[18px] text-foreground/28 max-sm:hidden" /><Connector /></>}
+                <div className="max-sm:[&>[role=alert]]:ml-10">
+                  <span className="inline-flex h-[42px] items-center gap-2 rounded-full bg-(--quiet-bg) px-[5px] shadow-(--quiet-ring) transition-shadow focus-within:shadow-(--quiet-hover) hover:shadow-(--quiet-hover) max-sm:flex max-sm:gap-2.5 max-sm:bg-transparent max-sm:px-0 max-sm:shadow-none!">
+                    <span aria-hidden className="grid size-[30px] shrink-0 place-items-center rounded-full bg-primary bg-linear-to-b from-white/18 to-black/6 text-[13px] font-semibold text-primary-foreground tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]">{i + 1}</span>
                     <input maxLength={512} title="A page path such as /checkout"
                       aria-label={`Step ${i + 1} page path`} placeholder={["/products", "/cart", "/checkout"][i] ?? "/path"}
                       size={Math.max(8, Math.min(32, length + 1))} spellCheck={false} autoComplete="off"
                       {...invalid(id, error)} {...form.register(`steps.${i}.path`)}
-                      className="min-w-0 bg-transparent font-mono text-[12.5px] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground" />
+                      className="min-w-0 bg-transparent font-mono text-[12.5px] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground max-sm:h-[42px] max-sm:flex-1 max-sm:rounded-full max-sm:bg-(--quiet-bg) max-sm:px-3.5 max-sm:text-[13px] max-sm:shadow-(--quiet-ring) max-sm:transition-shadow max-sm:hover:shadow-(--quiet-hover) max-sm:focus:shadow-(--quiet-hover)" />
                     <button type="button" disabled={fields.length <= 2} onClick={() => remove(i)}
                       title={fields.length <= 2 ? "A funnel needs at least two steps" : "Remove step"} aria-label={`Remove step ${i + 1}`}
-                      className="grid size-[26px] place-items-center rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35">
+                      className="grid size-[26px] shrink-0 place-items-center rounded-full text-muted-foreground max-sm:size-9 transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35">
                       <X className="size-4" />
                     </button>
                   </span>
@@ -87,17 +93,19 @@ export function FunnelBuilder({ project, days, steps: initial, ranges, ran }: {
             );
           })}
           {fields.length < 8 && (
-            <li>
+            <li className="max-sm:flex max-sm:flex-col">
+              <Connector />
               <button type="button" onClick={() => append({ path: "" })} title="Add step (up to 8)" aria-label="Add step"
-                className="ml-1.5 inline-flex size-[42px] items-center justify-center rounded-full text-primary shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--primary)_35%,transparent)] transition hover:bg-primary/12 focus-visible:outline-2 focus-visible:outline-ring">
-                <Plus className="size-[19px]" />
+                className="ml-1.5 inline-flex size-[42px] items-center justify-center rounded-full text-primary shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--primary)_35%,transparent)] transition hover:bg-primary/12 focus-visible:outline-2 focus-visible:outline-ring max-sm:ml-0 max-sm:w-auto max-sm:justify-start max-sm:gap-2.5 max-sm:self-start max-sm:pr-3 max-sm:text-[13.5px] max-sm:font-medium max-sm:shadow-none">
+                <span className="contents max-sm:grid max-sm:size-[30px] max-sm:place-items-center max-sm:rounded-full max-sm:shadow-[inset_0_0_0_1.5px_var(--primary)]"><Plus className="size-[19px] max-sm:size-4" /></span>
+                <span className="sm:hidden">Add step</span>
               </button>
             </li>
           )}
         </ol>
         <FieldMessage id="funnel-steps" error={errors.steps?.root} />
       </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-foreground/8 bg-surface-box px-[22px] py-3 text-[12.5px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3 border-t border-foreground/8 bg-surface-box px-[22px] py-3 text-[12.5px] text-muted-foreground max-sm:order-2 max-sm:px-4">
         <span className="inline-flex items-center gap-1.5"><Info className="size-4" />Paths match exactly, query strings ignored · 2 to 8 steps</span>
         {ran && (
           <button type="button" className="ml-auto inline-flex items-center gap-1 font-semibold text-primary hover:underline"
@@ -108,6 +116,11 @@ export function FunnelBuilder({ project, days, steps: initial, ranges, ran }: {
       </div>
     </form>
   );
+}
+
+/** Thin line joining stacked funnel steps on phones. */
+function Connector() {
+  return <i aria-hidden className="ml-[14px] h-3.5 w-0.5 rounded-full bg-foreground/12 sm:hidden" />;
 }
 
 /** Click map URL: `path` opens that page's map, no path shows the top pages list. */

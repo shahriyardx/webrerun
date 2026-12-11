@@ -311,6 +311,16 @@
             </div>
           </section>
 
+          <!-- Passkeys: the sign-in is older than 10 minutes -->
+          <section class="set">
+            <div class="row" style="border-top:0">
+              <div><h4>Your passkeys</h4><p class="d">Variant: adding a passkey needs a sign-in from the last 10 minutes.</p></div>
+              <div class="ctl">
+                <div class="alert" role="alert"><span class="ms">error</span>Sign in again to add a passkey.<button class="b quiet sm" style="margin-left:auto">Sign in again</button></div>
+              </div>
+            </div>
+          </section>
+
           <!-- Sign out everywhere -->
           <form class="set" onsubmit="return false">
             <div class="set-h"><span class="tile"><span class="ms">devices</span></span><div><h3>Sessions</h3><p>Where you are signed in.</p></div></div>
@@ -336,7 +346,7 @@
               <button class="icon-b on" title="Reset password" aria-expanded="true"><span class="ms">key</span></button>
               <form class="pop" onsubmit="return false">
                 <div class="pop-b">
-                  <div><h4>Reset password</h4><p>For maya@acme.io. They are signed out everywhere. Share the new password with them yourself.</p></div>
+                  <div><h4>Reset password</h4><p>For maya@acme.io. They are signed out everywhere, and their passkeys are removed too. Share the new password with them yourself.</p></div>
                   <div class="f"><label>New password</label><div class="in focus"><span class="v">••••••••••••</span><span class="eye ms">visibility</span></div><p class="hint">8 to 72 characters</p></div>
                 </div>
                 <div class="pop-f"><button class="b ghost sm" type="button">Cancel</button><button class="b primary sm">Save password</button></div>

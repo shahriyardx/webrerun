@@ -223,7 +223,7 @@ export function CodeBlock({ icon, title, note, code }: { icon: React.ReactNode; 
     <div className="overflow-hidden rounded-xl bg-surface-box shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_6%,transparent)]">
       <div className="flex h-[42px] items-center gap-2 border-b border-foreground/6 pr-1.5 pl-3.5 text-[12.5px] font-medium text-muted-foreground [&>svg]:size-[17px]">
         {icon}<span className="whitespace-nowrap">{title}</span>{note && <span className="min-w-0 truncate font-normal">· {note}</span>}
-        <CopyButton text={code} label={"Copy " + title.toLowerCase()} className="ml-auto h-[30px] shrink-0 max-sm:w-[34px] max-sm:px-0" compact />
+        <CopyButton text={code} label={"Copy " + title.toLowerCase()} className="ml-auto h-[30px] shrink-0 max-sm:w-[34px] max-sm:p-0!" compact />
       </div>
       <pre className="overflow-x-auto px-3.5 py-3 font-mono text-[12.5px] leading-[1.65] break-all whitespace-pre-wrap select-all max-sm:break-normal max-sm:whitespace-pre">{highlight(code)}</pre>
     </div>

@@ -69,7 +69,7 @@ export function ProjectsPanel({ projects, owner, stats, ingest, children }: {
         <div className="ml-auto flex min-w-0 items-center gap-2 max-sm:w-full">
           {projects.length > 0 && <Select aria-label="Project" className="h-8 w-60 max-w-full px-3.5 text-[13.5px] max-sm:h-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1" value={current?.id ?? ""} placeholder="New project"
             options={projects.map((project) => ({ value: project.id, label: project.name }))} onValueChange={setSelected} />}
-          {owner && current && <Button variant="outline" size="sm" className="max-sm:size-10 max-sm:shrink-0 max-sm:px-0" onClick={() => setSelected("new")}>
+          {owner && current && <Button variant="outline" size="sm" className="max-sm:size-10 max-sm:shrink-0 max-sm:p-0!" onClick={() => setSelected("new")}>
             <Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:sr-only">New project</span>
           </Button>}
         </div>
@@ -267,7 +267,7 @@ function InstallCard({ id, ingest, projectKey, sessions }: { id: string; ingest:
             <CopyButton text={projectKey} label="Copy project key" variant="ghost" className="h-6 px-2 text-xs max-sm:h-8" />
           </span>
         )}
-        <Button type="button" variant={open ? "ghost" : "outline"} size="sm" className="max-sm:size-9 max-sm:shrink-0 max-sm:px-0" aria-expanded={open} aria-controls={id + "-install"} onClick={() => setOpen(!open)}>
+        <Button type="button" variant={open ? "ghost" : "outline"} size="sm" className="max-sm:size-9 max-sm:shrink-0 max-sm:p-0!" aria-expanded={open} aria-controls={id + "-install"} onClick={() => setOpen(!open)}>
           <span className="max-sm:sr-only">{open ? "Hide install code" : "Show install code"}</span>
           {open ? <ChevronUp data-icon="inline-end" className="max-sm:m-0" /> : <ChevronDown data-icon="inline-end" className="max-sm:m-0" />}
         </Button>

@@ -19,7 +19,7 @@ import { roleLabels, type Member, type Project, type Role, type Settings } from 
 import { addMember, deleteUser, removeMember, resetPassword, saveMemberAccess, saveSettings, type FormState } from "./actions";
 import { accessSchema, memberSchema, passwordSchema, settingFields, settingsSchema, userDeleteSchema } from "./form-data";
 import {
-  Feedback, FooterStatus, IconInput, Row, Section, SectionFooter, SectionHeader, Segmented,
+  Feedback, FooterStatus, IconInput, Row, Section, SectionFooter, SectionHeader, Segmented, SettingRow,
   fieldLabel, fieldSurface, hint, noSpinner, smallTile,
 } from "./parts";
 
@@ -440,7 +440,8 @@ export function MembersPanel({ members, projects, currentId }: { members: Member
 
 // ---------- Data deletion ----------
 
-export function UserDeleteForm({ projects }: { projects: ProjectOption[] }) {
+/** `zone`: drawn as a Danger zone row (the Projects page, for admins) instead of its own card. */
+export function UserDeleteForm({ projects, zone }: { projects: ProjectOption[]; zone?: boolean }) {
   const id = useId();
   const [state, setState] = useState<FormState>({});
   const form = useZodForm(userDeleteSchema, { project: projects[0]?.id ?? "", identity_type: "user_id", identifier: "" });
@@ -450,52 +451,68 @@ export function UserDeleteForm({ projects }: { projects: ProjectOption[] }) {
     if (!window.confirm("Delete this user’s ended recordings from the selected project?")) return;
     setState(await deleteUser(values));
   });
+  const fields = <>
+    <div>
+      <label htmlFor={id + "-project"} className={fieldLabel}>Project</label>
+      <Controller control={form.control} name="project" render={({ field }) => (
+        <Select id={id + "-project"} value={field.value} onValueChange={field.onChange} className="w-fit max-w-full" contentClassName="w-[280px]"
+          options={projects.map((project) => ({
+            value: project.id,
+            label: <span className="truncate">{project.name}</span>,
+          }))} />
+      )} />
+      <FieldMessage id={id + "-project"} error={errors.project} />
+    </div>
+    <div>
+      <span className={fieldLabel}>Match by</span>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Controller control={form.control} name="identity_type" render={({ field }) => (
+          <Segmented name={id + "-identity-type"} label="Match by" value={field.value} onValueChange={field.onChange}
+            options={[{ value: "user_id", label: "User ID" }, { value: "email", label: "Email" }]} />
+        )} />
+        <IconInput icon={byEmail ? <AtSign /> : <User />} aria-label="User ID or email"
+          placeholder={byEmail ? "jane@example.com" : "user-123"} className="min-w-56 flex-1" inputClassName="font-mono text-[13px]"
+          {...invalid(id + "-identifier", errors.identifier)} {...form.register("identifier")} />
+      </div>
+      <FieldMessage id={id + "-identifier"} error={errors.identifier} />
+    </div>
+    {state.message && (
+      <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-box px-3.5 py-2.5 text-[13px]">
+        <CircleCheck className="size-[18px] shrink-0 text-success" />{state.message}
+        {Boolean(state.skipped?.length) && <>
+          <span className="text-muted-foreground">{state.skipped?.length === 1 ? "1 live session skipped:" : state.skipped?.length + " live sessions skipped:"}</span>
+          {state.skipped?.map((sid, index) => <span key={sid + index} className="font-mono text-[12.5px] break-all">{sid}</span>)}
+        </>}
+      </div>
+    )}
+  </>;
+  const button = (
+    <Button type="submit" variant="destructive" size="sm" className={SOLID_DESTRUCTIVE} disabled={pending}>
+      <Trash2 data-icon="inline-start" />{pending ? "Deleting…" : "Delete user recordings"}
+    </Button>
+  );
+  const help = <>For privacy requests. Matches the ID or email passed to <code>identify()</code>. This can’t be undone.</>;
+
+  if (zone) return (
+    <SettingRow title="Delete a user’s recordings" description={<>{help} Only ended sessions are deleted; live sessions are skipped.</>}>
+      {projects.length ? (
+        <form onSubmit={submit} noValidate className="grid gap-3">
+          {fields}
+          <div className="flex flex-wrap items-center justify-end gap-2.5 text-[13px]"><FooterStatus state={{ error: state.error }} />{button}</div>
+        </form>
+      ) : <p className="text-sm text-muted-foreground">No projects available.</p>}
+    </SettingRow>
+  );
   return (
     <Section>
       <SectionHeader title="Delete a user’s recordings" description="Only ended sessions are deleted. Live sessions are listed separately."
         tile={<IconTile className={cn(smallTile, "bg-destructive/10 text-destructive shadow-none ring-0")}><UserX /></IconTile>} />
       {projects.length ? (
         <form onSubmit={submit} noValidate>
-          <Row title="Find the user" description={<>For privacy requests. Matches the ID or email passed to <code>identify()</code>. This can’t be undone.</>}>
-            <div>
-              <label htmlFor={id + "-project"} className={fieldLabel}>Project</label>
-              <Controller control={form.control} name="project" render={({ field }) => (
-                <Select id={id + "-project"} value={field.value} onValueChange={field.onChange} className="w-fit max-w-full" contentClassName="w-[280px]"
-                  options={projects.map((project) => ({
-                    value: project.id,
-                    label: <span className="truncate">{project.name}</span>,
-                  }))} />
-              )} />
-              <FieldMessage id={id + "-project"} error={errors.project} />
-            </div>
-            <div>
-              <span className={fieldLabel}>Match by</span>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Controller control={form.control} name="identity_type" render={({ field }) => (
-                  <Segmented name={id + "-identity-type"} label="Match by" value={field.value} onValueChange={field.onChange}
-                    options={[{ value: "user_id", label: "User ID" }, { value: "email", label: "Email" }]} />
-                )} />
-                <IconInput icon={byEmail ? <AtSign /> : <User />} aria-label="User ID or email"
-                  placeholder={byEmail ? "jane@example.com" : "user-123"} className="min-w-56 flex-1" inputClassName="font-mono text-[13px]"
-                  {...invalid(id + "-identifier", errors.identifier)} {...form.register("identifier")} />
-              </div>
-              <FieldMessage id={id + "-identifier"} error={errors.identifier} />
-            </div>
-            {state.message && (
-              <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-box px-3.5 py-2.5 text-[13px]">
-                <CircleCheck className="size-[18px] shrink-0 text-success" />{state.message}
-                {Boolean(state.skipped?.length) && <>
-                  <span className="text-muted-foreground">{state.skipped?.length === 1 ? "1 live session skipped:" : state.skipped?.length + " live sessions skipped:"}</span>
-                  {state.skipped?.map((sid, index) => <span key={sid + index} className="font-mono text-[12.5px] break-all">{sid}</span>)}
-                </>}
-              </div>
-            )}
+          <Row title="Find the user" description={help}>
+            {fields}
           </Row>
-          <SectionFooter actions={
-            <Button type="submit" variant="destructive" size="sm" className={SOLID_DESTRUCTIVE} disabled={pending}>
-              <Trash2 data-icon="inline-start" />{pending ? "Deleting…" : "Delete user recordings"}
-            </Button>
-          }>
+          <SectionFooter actions={button}>
             <FooterStatus state={{ error: state.error }}><TriangleAlert />Deleted recordings can’t be restored.</FooterStatus>
           </SectionFooter>
         </form>

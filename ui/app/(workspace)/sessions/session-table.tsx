@@ -7,12 +7,11 @@ import { RowSkeleton } from "@/components/page-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { dateTime, duration } from "@/lib/format";
+import { avatarColor, dateTime, duration } from "@/lib/format";
 import { sessionQuery, type SessionFilters } from "@/lib/filters";
 import { sessionPath, type Session, type SessionPage } from "@/lib/models";
 import { loadMore } from "./actions";
 
-const avatarColors = ["#6366f1", "#10b981", "#f59e0b", "#ef4444", "#0ea5e9", "#ec4899", "#8b5cf6", "#14b8a6"];
 const deviceIcons: Record<string, typeof Monitor> = { mobile: Smartphone, tablet: Tablet, bot: Bot };
 const time = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
 const shortDay = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -64,7 +63,7 @@ function Row({ session, longest }: { session: Session; longest: number }) {
   const href = "/sessions/" + sessionPath(session.project_id, session.session_id);
   const person = who(session);
   const length = session.last_seen - session.started_at;
-  const color = avatarColors[[...(session.user_id || session.email || session.name)].reduce((sum, c) => sum + c.charCodeAt(0), 0) % avatarColors.length];
+  const color = avatarColor(session.user_id || session.email || session.name);
   const initials = person.initials ?? person.title.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const dots = Math.max(1, Math.min(session.pages, 8));
   const urls = session.urls ?? [];

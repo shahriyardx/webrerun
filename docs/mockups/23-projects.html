@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Projects page redesign (mockup 23)</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting (the app does the same in public/theme.js).
+  (() => {
+    const saved = localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from mockup 21 (sc-dash globals.css + surfaces.css) ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+    --rule: color-mix(in srgb, var(--foreground) 7%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  code, .mono { font-family: "Geist Mono", monospace; }
+  code { font-size: 12px; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 18px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+
+  /* ---------- Mockup frame (not part of the design), as in mockup 21 ---------- */
+  .top { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--border); }
+  .top h1 { font-size: 15px; font-weight: 600; }
+  .top p { font-size: 13px; color: var(--muted-foreground); max-width: 980px; }
+  .theme { margin-left: auto; display: inline-flex; padding: 3px; border-radius: 999px; background: var(--field-card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .theme button { width: 30px; height: 28px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button[aria-checked="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.12); }
+  .dark .theme button[aria-checked="true"] { background: var(--background); }
+  .frames { display: grid; }
+  .frame { position: relative; display: grid; place-items: start center; padding: 92px 32px 72px; border-bottom: 1px solid var(--border); }
+  .tag { position: absolute; left: 20px; right: 20px; top: 16px; font-size: 12px; color: var(--muted-foreground); max-width: 1100px; }
+  .tag b { color: var(--foreground); font-weight: 600; margin-right: 6px; }
+  .rec { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin-right: 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--primary); background: var(--pri-soft); }
+  .divider { padding: 26px 28px 10px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--border); }
+  .divider span { font-weight: 400; color: var(--muted-foreground); margin-left: 8px; }
+
+  /* ---------- Shared controls ---------- */
+  .page { width: min(960px, 100%); display: grid; gap: 16px; }
+  .page-h { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 4px; flex-wrap: wrap; }
+  .page-h h2 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+  .page-h p { margin-top: 6px; font-size: 13px; color: var(--muted-foreground); display: flex; gap: 8px; flex-wrap: wrap; }
+  .page-h p .mono { color: var(--foreground); font-size: 12.5px; }
+  .acts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+  .b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+  .b.sm { height: 30px; padding: 0 11px; font-size: 13px; }
+  .b .ms { font-size: 17px; }
+  .b.primary { color: var(--primary-foreground); background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255/.12), rgb(0 0 0/.04)); box-shadow: inset 0 1px 0 rgb(255 255 255/.2), 0 1px 2px rgb(0 0 0/.12); }
+  .b.quiet { background: var(--surface-1); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .b.quiet { background: var(--surface-2); }
+  .b.quiet .ms { color: var(--muted-foreground); }
+  .b.ghost { color: var(--muted-foreground); }
+  .b.ghost:hover { background: var(--surface-2); color: var(--foreground); }
+  .b.danger { color: var(--destructive); background: var(--quiet-bg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--destructive) 30%, transparent); }
+  .b.danger .ms { color: var(--destructive); }
+  .b.icon { width: 30px; padding: 0; }
+
+  /* Project picker: a button, not a native select */
+  .picker { display: inline-flex; align-items: center; gap: 8px; height: 34px; width: 240px; padding: 0 10px 0 12px; border-radius: 8px; font-size: 13.5px; font-weight: 500; background: var(--surface-1); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .picker { background: var(--surface-2); }
+  .picker .ms:first-child { font-size: 17px; color: var(--muted-foreground); }
+  .picker .ms:last-child { margin-left: auto; font-size: 17px; color: var(--muted-foreground); }
+  .picker.new { color: var(--muted-foreground); }
+
+  .in { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 8px; background: var(--surface-1); color: var(--muted-foreground); font-size: 13.5px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); min-width: 0; }
+  .dark .in { background: var(--surface-2); }
+  .in .ms { font-size: 17px; }
+  .in .v { color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .in .mono, .in.mono { font-size: 12.5px; }
+  .in.grow { flex: 1; }
+  .in.focus { box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); }
+  .inline { display: flex; gap: 8px; align-items: center; }
+
+  /* Switch */
+  .sw { position: relative; width: 34px; height: 20px; border-radius: 999px; flex: none; background: color-mix(in srgb, var(--foreground) 18%, transparent); }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0/.3); }
+  .sw.on { background: var(--primary); }
+  .sw.on::after { left: 16px; }
+
+  /* Segmented */
+  .seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--surface-2); width: fit-content; }
+  .seg span { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap; }
+  .seg span .ms { font-size: 16px; }
+  .seg .on { background: var(--surface-1); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.14), 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent); }
+  .dark .seg .on { background: var(--background); }
+
+  /* Slider (drawn, not native) */
+  .rate { display: flex; align-items: center; gap: 16px; }
+  .track { position: relative; flex: 1; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .track i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--primary); }
+  .track b { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0/.14), 0 1px 3px rgb(0 0 0/.3), 0 0 0 5px color-mix(in srgb, var(--primary) 14%, transparent); }
+  .rate .in { width: 76px; justify-content: flex-end; font-family: "Geist Mono", monospace; font-size: 13px; }
+  .rate .in .v { font-weight: 500; }
+
+  /* Websites list */
+  .list { border-radius: 10px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent); }
+  .list li { list-style: none; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 4px 0 12px; border-top: 1px solid var(--rule); font-size: 13px; }
+  .list li:first-child { border-top: 0; }
+  .list li .ms { font-size: 17px; color: var(--muted-foreground); }
+  .list li .mono { font-size: 12.5px; }
+  .list li .x { margin-left: auto; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .list li .x .ms { font-size: 16px; }
+  .badge { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--muted-foreground); background: var(--surface-2); }
+  .add { display: flex; gap: 8px; margin-top: 8px; }
+
+  /* Path chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chipx { display: inline-flex; align-items: center; height: 28px; padding: 0 4px 0 10px; border-radius: 999px; font-family: "Geist Mono", monospace; font-size: 12.5px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); }
+  .chipx .ms { font-size: 15px; color: var(--muted-foreground); width: 22px; }
+  .chipadd { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .chipadd .ms { font-size: 15px; }
+
+  /* Code */
+  .code { border-radius: 10px; background: var(--surface-box); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent); overflow: hidden; }
+  .code-h { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 4px 0 12px; border-bottom: 1px solid var(--rule); font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); }
+  .code-h .ms { font-size: 16px; }
+  .code-h .b { margin-left: auto; }
+  .code pre { padding: 10px 12px; font-family: "Geist Mono", monospace; font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-all; }
+  .t-s { color: color-mix(in srgb, var(--chart-2) 70%, var(--foreground)); }
+  .t-k { color: color-mix(in srgb, var(--chart-5) 80%, var(--foreground)); }
+  .t-a { color: color-mix(in srgb, var(--chart-4) 80%, var(--foreground)); }
+  .t-f { color: var(--primary); }
+  .t-c { color: var(--muted-foreground); }
+
+  /* Label-left, control-right rows */
+  .rows > .row { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; padding: 16px 24px; border-top: 1px solid var(--rule); }
+  .rows > .row:first-child { border-top: 0; }
+  .lab b { display: block; font-size: 13.5px; font-weight: 600; }
+  .lab p { margin-top: 2px; font-size: 12.5px; color: var(--muted-foreground); }
+  .ctrl { min-width: 0; display: grid; gap: 8px; align-content: start; }
+  .ctrl .hint { font-size: 12px; color: var(--muted-foreground); }
+  .ctrl .err { font-size: 12px; color: var(--destructive); }
+  /* Toggle rows: title and help left, switch right */
+  .row.tg { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .row.tg .lab b { font-weight: 500; }
+  .changed { position: relative; }
+  .changed::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--primary); }
+
+  /* ---------- Option A: one card per section ---------- */
+  .card { background: var(--surface-1); border-radius: 14px; box-shadow: var(--hairline); overflow: hidden; min-width: 0; }
+  .ch { display: flex; align-items: center; gap: 12px; padding: 16px 24px; }
+  .ch h3 { font-size: 15px; font-weight: 600; }
+  .ch p { font-size: 12.5px; color: var(--muted-foreground); margin-top: 1px; }
+  .ch .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .ch + .rows { border-top: 1px solid var(--rule); }
+  .sub { padding: 14px 24px 2px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); border-top: 1px solid var(--rule); }
+  .sub + .rows > .row:first-child { border-top: 0; }
+  .keychip { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 4px 0 10px; border-radius: 8px; background: var(--surface-box); font-size: 12px; color: var(--muted-foreground); }
+  .keychip .mono { color: var(--foreground); font-size: 12px; }
+  .keychip .b { height: 24px; padding: 0 8px; font-size: 12px; }
+  .install-body { padding: 4px 24px 20px; display: grid; gap: 12px; }
+  .install-body .help { font-size: 13px; color: var(--muted-foreground); }
+  .keyrow { display: flex; align-items: center; gap: 12px; padding-top: 4px; }
+  .keyrow .lbl { font-size: 13px; font-weight: 500; width: 92px; }
+  .danger .ch h3 { color: var(--destructive); }
+  .note { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 12px; font-size: 13px; color: var(--muted-foreground); background: var(--surface-box); }
+  .note .ms { font-size: 18px; }
+  .foot { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--rule); background: var(--surface-box); font-size: 12.5px; color: var(--muted-foreground); }
+  .foot .ms { font-size: 17px; }
+  .foot .r { margin-left: auto; display: flex; gap: 8px; }
+
+  /* The save bar: only drawn when something changed */
+  .savebar { position: sticky; bottom: 16px; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 18px; border-radius: 12px; font-size: 13px; background: var(--popover);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 12px 32px -12px rgb(0 0 0/.45); }
+  .savebar .dot { width: 7px; height: 7px; border-radius: 999px; background: var(--primary); }
+  .savebar .muted { font-size: 12.5px; }
+  .savebar .r { margin-left: auto; display: flex; gap: 8px; }
+
+  /* ---------- Option B: tabs, flat sections on the background ---------- */
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); margin-top: 2px; }
+  .tabs span { display: inline-flex; align-items: center; gap: 6px; padding: 0 2px 11px; font-size: 13.5px; font-weight: 500; color: var(--muted-foreground); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs span .ms { font-size: 17px; }
+  .tabs .on { color: var(--foreground); border-bottom-color: var(--primary); }
+  .tabs .off { opacity: .45; }
+  .flat { display: grid; gap: 28px; padding-top: 8px; }
+  .flat h4 { font-size: 14px; font-weight: 600; padding: 0 0 10px; }
+  .flat .rows { border-top: 1px solid var(--border); }
+  .flat .rows > .row { padding-left: 0; padding-right: 0; border-top-color: var(--rule); }
+  .flat .rows > .row:first-child { border-top: 0; }
+  .flat .danger-line { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destructive) 22%, transparent); }
+  .flat .danger-line b { font-size: 13.5px; font-weight: 600; }
+  .flat .danger-line p { font-size: 12.5px; color: var(--muted-foreground); }
+  .flat .danger-line .b { margin-left: auto; }
+  .flat .end { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted-foreground); }
+  .flat .end .r { margin-left: auto; display: flex; gap: 8px; }
+  .defaults { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; font-size: 13px; }
+  .defaults div { display: flex; gap: 8px; }
+  .defaults dt { color: var(--muted-foreground); }
+  .defaults dd { margin-left: auto; font-weight: 500; }
+  .disclosure { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--primary); }
+  .disclosure .ms { font-size: 18px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div><h1>23 · Projects</h1><p>Today: one long card where install snippets, key, name, websites, rate, rules and privacy all carry the same weight, the Remove project button sits at the top next to the name, and Source maps is a second full card underneath. Same data and settings in both options below. <b style="color:var(--foreground);font-weight:600">Recommended: A.</b></p></div>
+    <div class="theme" role="radiogroup" aria-label="Theme">
+      <button role="radio" data-theme="light" aria-label="Light"><span class="ms">light_mode</span></button>
+      <button role="radio" data-theme="dark" aria-label="Dark"><span class="ms">dark_mode</span></button>
+    </div>
+  </div>
+
+  <div class="frames">
+
+    <div class="divider">Option A · Sections on one page<span>Recommended. Install folds away once sessions arrive; settings become label-left rows; one save bar.</span></div>
+
+    <!-- ===================== A1 ===================== -->
+    <section class="frame">
+      <span class="tag"><span class="rec">Recommended</span><b>A1 · Existing project with sessions, one setting changed</b>Project ID, sessions and storage move into the page subtitle (no project card header) · install shrinks to one line with the key and Copy, because the project already has sessions · settings are label-left rows grouped General / Recording / Privacy · Remove project moves to a Danger zone at the bottom · the Discard / Save bar only appears after a change (here: record rate) and stays on screen while you scroll.</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>Projects</h2><p><span>Project ID <span class="mono">a3f19c07be42</span></span><span>·</span><span>12,242 sessions</span><span>·</span><span>4.1 GB</span></p></div>
+          <div class="acts">
+            <button class="picker"><span class="ms">folder</span>Customer portal<span class="ms">unfold_more</span></button>
+            <button class="b quiet"><span class="ms">add</span>New project</button>
+          </div>
+        </div>
+
+        <section class="card">
+          <div class="ch">
+            <span class="ms muted">code</span>
+            <div><h3>Install the recorder</h3><p>Script tag, npm or React / Next.js</p></div>
+            <div class="r">
+              <span class="keychip">Project key <span class="mono">5c1e9a7d03b84f26e1a0c9d7</span><button class="b ghost"><span class="ms" style="font-size:14px">content_copy</span>Copy</button></span>
+              <button class="b quiet sm">Show install code<span class="ms">expand_more</span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="ch"><div><h3>Settings</h3><p>Changes apply to sessions that start after you save.</p></div></div>
+          <div class="sub">General</div>
+          <div class="rows">
+            <div class="row">
+              <div class="lab"><b>Project name</b><p>Shown in the project switcher and on every session.</p></div>
+              <div class="ctrl"><div class="in" style="max-width:360px"><span class="v">Customer portal</span></div></div>
+            </div>
+            <div class="row">
+              <div class="lab"><b>Allowed websites</b><p>The recorder only runs on these origins. Include the scheme, and the port if there is one.</p></div>
+              <div class="ctrl">
+                <ul class="list">
+                  <li><span class="ms">public</span><span class="mono">https://app.example.com</span><button class="x" aria-label="Remove"><span class="ms">close</span></button></li>
+                  <li><span class="ms">public</span><span class="mono">https://www.example.com</span><button class="x" aria-label="Remove"><span class="ms">close</span></button></li>
+                  <li><span class="ms">laptop</span><span class="mono">http://localhost:3000</span><span class="badge">local</span><button class="x" aria-label="Remove"><span class="ms">close</span></button></li>
+                </ul>
+                <div class="add"><div class="in grow"><span class="ms">link</span><span class="mono">https://app.example.com</span></div><button class="b quiet"><span class="ms">add</span>Add</button></div>
+              </div>
+            </div>
+          </div>
+          <div class="sub">Recording</div>
+          <div class="rows">
+            <div class="row changed">
+              <div class="lab"><b>Record rate</b><p>Share of eligible visits that get recorded. Lower it to save storage on busy sites.</p></div>
+              <div class="ctrl"><div class="rate"><div class="track"><i style="width:25%"></i><b style="left:25%"></b></div><div class="in"><span class="v">25</span>%</div></div></div>
+            </div>
+            <div class="row">
+              <div class="lab"><b>Capture mode</b><p>Record every eligible visit, or upload one only when an error occurs.</p></div>
+              <div class="ctrl"><div class="seg"><span class="on"><span class="ms">radio_button_checked</span>Record eligible sessions</span><span><span class="ms">error</span>Upload when an error occurs</span></div></div>
+            </div>
+            <div class="row">
+              <div class="lab"><b>Page paths</b><p>Each path includes its subpaths. Leave empty to record every allowed page.</p></div>
+              <div class="ctrl"><div class="chips"><span class="chipx">/checkout<span class="ms">close</span></span><span class="chipx">/account<span class="ms">close</span></span><span class="chipadd"><span class="ms">add</span>Add path</span></div></div>
+            </div>
+            <div class="row tg"><div class="lab"><b>Require an identified user</b><p>Only record after <code>webrerun.identify()</code> is called.</p></div><span class="sw"></span></div>
+            <div class="row tg"><div class="lab"><b>Require recording consent</b><p>Wait for your site to signal the visitor agreed to be recorded.</p></div><span class="sw"></span></div>
+            <div class="row tg"><div class="lab"><b>Send a session ID header to the site’s backend</b><p>Lets your server logs link back to the replay.</p></div><span class="sw"></span></div>
+          </div>
+          <div class="sub">Privacy</div>
+          <div class="rows">
+            <div class="row tg"><div class="lab"><b>Mask input values</b><p>Typed text is replaced with ••• before it is sent.</p></div><span class="sw on"></span></div>
+            <div class="row tg"><div class="lab"><b>Save text request and response bodies</b><p>Shows payloads in the Network tab. May include personal data.</p></div><span class="sw"></span></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="ch"><div><h3>Source maps</h3><p>Turn minified stack traces into original files and lines. Version 3, up to 4 MiB; uploading again for the same URL replaces it.</p></div></div>
+          <div class="rows">
+            <div class="row">
+              <div class="lab"><b>Compiled script URL</b><p>The exact script URL shown in the stack.</p></div>
+              <div class="ctrl">
+                <div class="in"><span class="ms">link</span><span class="mono">https://app.example.com/assets/app.js</span></div>
+                <div class="inline"><button class="b quiet sm"><span class="ms">description</span>Choose .map file</button><span class="hint">No file chosen</span>
+                  <span style="margin-left:auto" class="inline"><button class="b ghost sm"><span class="ms">link_off</span>Remove map</button><button class="b quiet sm"><span class="ms">upload</span>Upload map</button></span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card danger">
+          <div class="ch"><div><h3>Danger zone</h3></div></div>
+          <div class="rows">
+            <div class="row tg"><div class="lab"><b>Remove this project</b><p>Removes Customer portal and its settings. You are asked to confirm first.</p></div><button class="b danger sm"><span class="ms">delete</span>Remove project</button></div>
+          </div>
+        </section>
+        <p class="muted" style="font-size:12px;margin-top:-6px">Admins (not owners) see “Delete a user’s recordings” in this spot instead of Remove project, styled as a Danger zone row with its form.</p>
+
+        <div class="savebar">
+          <span class="dot"></span><span>Unsaved change: Record rate</span><span class="muted">· applies to sessions that start after you save</span>
+          <div class="r"><button class="b quiet sm">Discard</button><button class="b primary sm"><span class="ms">check</span>Save project</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== A2 ===================== -->
+    <section class="frame">
+      <span class="tag"><span class="rec">Recommended</span><b>A2 · New project</b>Same Settings card as A1, filled with today’s defaults · no install, source maps or danger zone yet; one quiet line says the install code and key appear after creating · Create project sits in the card footer on the right (always visible here, since there is nothing to discard against).</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>Projects</h2><p>New project</p></div>
+          <div class="acts">
+            <button class="picker new"><span class="ms">folder</span>New project<span class="ms">unfold_more</span></button>
+          </div>
+        </div>
+
+        <div class="note"><span class="ms">info</span>The install code and project key appear here once the project is created.</div>
+
+        <section class="card">
+          <div class="ch"><div><h3>New project</h3><p>Name it and add the websites it records. Everything else can stay as it is.</p></div></div>
+          <div class="sub">General</div>
+          <div class="rows">
+            <div class="row">
+              <div class="lab"><b>Project name</b><p>Shown in the project switcher and on every session.</p></div>
+              <div class="ctrl"><div class="in focus" style="max-width:360px"><span class="muted">Customer portal</span></div></div>
+            </div>
+            <div class="row">
+              <div class="lab"><b>Allowed websites</b><p>The recorder only runs on these origins. Include the scheme, and the port if there is one.</p></div>
+              <div class="ctrl">
+                <div class="add" style="margin-top:0"><div class="in grow"><span class="ms">link</span><span class="mono muted">https://app.example.com</span></div><button class="b quiet"><span class="ms">add</span>Add</button></div>
+                <span class="hint">Add at least one website.</span>
+              </div>
+            </div>
+          </div>
+          <div class="sub">Recording</div>
+          <div class="rows">
+            <div class="row">
+              <div class="lab"><b>Record rate</b><p>Share of eligible visits that get recorded.</p></div>
+              <div class="ctrl"><div class="rate"><div class="track"><i style="width:100%"></i><b style="left:100%"></b></div><div class="in"><span class="v">100</span>%</div></div></div>
+            </div>
+            <div class="row">
+              <div class="lab"><b>Capture mode</b><p>Record every eligible visit, or upload one only when an error occurs.</p></div>
+              <div class="ctrl"><div class="seg"><span class="on"><span class="ms">radio_button_checked</span>Record eligible sessions</span><span><span class="ms">error</span>Upload when an error occurs</span></div></div>
+            </div>
+            <div class="row">
+              <div class="lab"><b>Page paths</b><p>Leave empty to record every allowed page.</p></div>
+              <div class="ctrl"><div class="chips"><span class="chipadd"><span class="ms">add</span>Add path</span></div></div>
+            </div>
+            <div class="row tg"><div class="lab"><b>Require an identified user</b><p>Only record after <code>webrerun.identify()</code> is called.</p></div><span class="sw"></span></div>
+            <div class="row tg"><div class="lab"><b>Require recording consent</b><p>Wait for your site to signal the visitor agreed to be recorded.</p></div><span class="sw"></span></div>
+            <div class="row tg"><div class="lab"><b>Send a session ID header to the site’s backend</b><p>Lets your server logs link back to the replay.</p></div><span class="sw"></span></div>
+          </div>
+          <div class="sub">Privacy</div>
+          <div class="rows">
+            <div class="row tg"><div class="lab"><b>Mask input values</b><p>Typed text is replaced with ••• before it is sent.</p></div><span class="sw on"></span></div>
+            <div class="row tg"><div class="lab"><b>Save text request and response bodies</b><p>Shows payloads in the Network tab. May include personal data.</p></div><span class="sw"></span></div>
+          </div>
+          <div class="foot"><span>You can change all of this later.</span><div class="r"><button class="b quiet sm">Discard</button><button class="b primary sm"><span class="ms">check</span>Create project</button></div></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ===================== A3 ===================== -->
+    <section class="frame">
+      <span class="tag"><b>A3 · Just created, no sessions yet (the install hero)</b>While the project has 0 sessions the install card opens on its own and sits first; the project key lives inside it, under the snippet · the Settings, Source maps and Danger zone cards follow below exactly as in A1 (cut off here) · after the first session it folds to A1’s one-line form.</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>Projects</h2><p><span>Project ID <span class="mono">b71d40e9c2a8</span></span><span>·</span><span>0 sessions</span></p></div>
+          <div class="acts">
+            <button class="picker"><span class="ms">folder</span>Marketing site<span class="ms">unfold_more</span></button>
+            <button class="b quiet"><span class="ms">add</span>New project</button>
+          </div>
+        </div>
+
+        <section class="card">
+          <div class="ch">
+            <span class="ms" style="color:var(--primary)">code</span>
+            <div><h3>Install the recorder</h3><p>No sessions recorded yet. This folds away after the first one arrives.</p></div>
+            <div class="r"><button class="b ghost sm">Hide<span class="ms">expand_less</span></button></div>
+          </div>
+          <div class="install-body">
+            <div class="seg"><span class="on"><span class="ms">code</span>Script tag</span><span><span class="ms">package_2</span>npm</span><span><span class="ms">deployed_code</span>React / Next.js</span></div>
+            <p class="help">Paste this tag into the <code>&lt;head&gt;</code> of every page on your allowed websites. Sessions show up within a minute.</p>
+            <div class="code">
+              <div class="code-h"><span class="ms">code</span>Recorder snippet<button class="b quiet sm"><span class="ms">content_copy</span>Copy</button></div>
+              <pre><span class="t-k">&lt;script</span> <span class="t-a">src</span>=<span class="t-s">"https://rec.example.com/r.js"</span> <span class="t-a">data-key</span>=<span class="t-s">"9e04c7b2a15d38f6c0e1b7a4"</span> <span class="t-a">async</span><span class="t-k">&gt;&lt;/script&gt;</span></pre>
+            </div>
+            <div class="code">
+              <div class="code-h"><span class="ms">person</span>Identify snippet<span style="font-weight:400">· optional, after sign-in</span><button class="b quiet sm"><span class="ms">content_copy</span>Copy</button></div>
+              <pre><span class="t-c">window.</span><span class="t-f">webrerun.identify</span>({ <span class="t-a">id</span>: <span class="t-s">"user-123"</span>, <span class="t-a">name</span>: <span class="t-s">"Jane Doe"</span>, <span class="t-a">email</span>: <span class="t-s">"jane@example.com"</span> });</pre>
+            </div>
+            <div class="keyrow"><span class="lbl">Project key</span><div class="in grow"><span class="ms">key</span><span class="v mono">9e04c7b2a15d38f6c0e1b7a4</span></div><button class="b quiet"><span class="ms">content_copy</span>Copy</button></div>
+          </div>
+        </section>
+
+        <section class="card" style="opacity:.55;max-height:120px">
+          <div class="ch"><div><h3>Settings</h3><p>Changes apply to sessions that start after you save.</p></div></div>
+          <div class="sub">General</div>
+        </section>
+      </div>
+    </section>
+
+    <div class="divider">Option B · Tabs<span>Install / Settings / Source maps tabs under the page title; settings drawn flat on the background with no card boxes.</span></div>
+
+    <!-- ===================== B1 ===================== -->
+    <section class="frame">
+      <span class="tag"><b>B1 · Existing project with sessions, Settings tab</b>The page splits into three tabs, so only one job is on screen at a time · project ID, sessions and storage sit in the subtitle · Settings is flat (headings and hairlines, no boxes) with label-left rows · the danger zone closes the Settings tab · no save bar while nothing changed; when something does, the same floating bar as A1 appears · the Install tab holds A3’s install block (opens first while the project has 0 sessions).</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>Customer portal</h2><p><span>Project ID <span class="mono">a3f19c07be42</span></span><span>·</span><span>12,242 sessions</span><span>·</span><span>4.1 GB</span></p></div>
+          <div class="acts">
+            <button class="picker"><span class="ms">folder</span>Customer portal<span class="ms">unfold_more</span></button>
+            <button class="b quiet"><span class="ms">add</span>New project</button>
+          </div>
+        </div>
+        <div class="tabs"><span><span class="ms">code</span>Install</span><span class="on"><span class="ms">tune</span>Settings</span><span><span class="ms">account_tree</span>Source maps</span></div>
+
+        <div class="flat">
+          <div>
+            <h4>General</h4>
+            <div class="rows">
+              <div class="row">
+                <div class="lab"><b>Project name</b><p>Shown in the project switcher and on every session.</p></div>
+                <div class="ctrl"><div class="in" style="max-width:360px"><span class="v">Customer portal</span></div></div>
+              </div>
+              <div class="row">
+                <div class="lab"><b>Allowed websites</b><p>The recorder only runs on these origins. Include the scheme, and the port if there is one.</p></div>
+                <div class="ctrl">
+                  <ul class="list">
+                    <li><span class="ms">public</span><span class="mono">https://app.example.com</span><button class="x" aria-label="Remove"><span class="ms">close</span></button></li>
+                    <li><span class="ms">public</span><span class="mono">https://www.example.com</span><button class="x" aria-label="Remove"><span class="ms">close</span></button></li>
+                    <li><span class="ms">laptop</span><span class="mono">http://localhost:3000</span><span class="badge">local</span><button class="x" aria-label="Remove"><span class="ms">close</span></button></li>
+                  </ul>
+                  <div class="add"><div class="in grow"><span class="ms">link</span><span class="mono">https://app.example.com</span></div><button class="b quiet"><span class="ms">add</span>Add</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h4>Recording</h4>
+            <div class="rows">
+              <div class="row">
+                <div class="lab"><b>Record rate</b><p>Share of eligible visits that get recorded. Lower it to save storage on busy sites.</p></div>
+                <div class="ctrl"><div class="rate"><div class="track"><i style="width:100%"></i><b style="left:100%"></b></div><div class="in"><span class="v">100</span>%</div></div></div>
+              </div>
+              <div class="row">
+                <div class="lab"><b>Capture mode</b><p>Record every eligible visit, or upload one only when an error occurs.</p></div>
+                <div class="ctrl"><div class="seg"><span class="on"><span class="ms">radio_button_checked</span>Record eligible sessions</span><span><span class="ms">error</span>Upload when an error occurs</span></div></div>
+              </div>
+              <div class="row">
+                <div class="lab"><b>Page paths</b><p>Each path includes its subpaths. Leave empty to record every allowed page.</p></div>
+                <div class="ctrl"><div class="chips"><span class="chipx">/checkout<span class="ms">close</span></span><span class="chipx">/account<span class="ms">close</span></span><span class="chipadd"><span class="ms">add</span>Add path</span></div></div>
+              </div>
+              <div class="row tg"><div class="lab"><b>Require an identified user</b><p>Only record after <code>webrerun.identify()</code> is called.</p></div><span class="sw"></span></div>
+              <div class="row tg"><div class="lab"><b>Require recording consent</b><p>Wait for your site to signal the visitor agreed to be recorded.</p></div><span class="sw"></span></div>
+              <div class="row tg"><div class="lab"><b>Send a session ID header to the site’s backend</b><p>Lets your server logs link back to the replay.</p></div><span class="sw"></span></div>
+            </div>
+          </div>
+
+          <div>
+            <h4>Privacy</h4>
+            <div class="rows">
+              <div class="row tg"><div class="lab"><b>Mask input values</b><p>Typed text is replaced with ••• before it is sent.</p></div><span class="sw on"></span></div>
+              <div class="row tg"><div class="lab"><b>Save text request and response bodies</b><p>Shows payloads in the Network tab. May include personal data.</p></div><span class="sw"></span></div>
+            </div>
+          </div>
+
+          <div>
+            <h4 style="color:var(--destructive)">Danger zone</h4>
+            <div class="danger-line"><div><b>Remove this project</b><p>Removes Customer portal and its settings. You are asked to confirm first.</p></div><button class="b danger sm"><span class="ms">delete</span>Remove project</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== B2 ===================== -->
+    <section class="frame">
+      <span class="tag"><b>B2 · New project</b>Tabs stay visible but Install and Source maps are dimmed until the project exists · only the two required fields are open; recording and privacy show today’s defaults as a short summary with “Customize” to open the same rows as B1 · Create project on the right.</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>New project</h2><p>The install code and project key appear once it is created.</p></div>
+          <div class="acts">
+            <button class="picker new"><span class="ms">folder</span>New project<span class="ms">unfold_more</span></button>
+          </div>
+        </div>
+        <div class="tabs"><span class="off"><span class="ms">code</span>Install</span><span class="on"><span class="ms">tune</span>Settings</span><span class="off"><span class="ms">account_tree</span>Source maps</span></div>
+
+        <div class="flat">
+          <div>
+            <h4>General</h4>
+            <div class="rows">
+              <div class="row">
+                <div class="lab"><b>Project name</b><p>Shown in the project switcher and on every session.</p></div>
+                <div class="ctrl"><div class="in focus" style="max-width:360px"><span class="muted">Customer portal</span></div></div>
+              </div>
+              <div class="row">
+                <div class="lab"><b>Allowed websites</b><p>The recorder only runs on these origins. Include the scheme, and the port if there is one.</p></div>
+                <div class="ctrl">
+                  <div class="add" style="margin-top:0"><div class="in grow"><span class="ms">link</span><span class="mono muted">https://app.example.com</span></div><button class="b quiet"><span class="ms">add</span>Add</button></div>
+                  <span class="hint">Add at least one website.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h4>Recording and privacy</h4>
+            <div class="rows">
+              <div class="row">
+                <div class="lab"><b>Defaults</b><p>Change them now or any time after creating.</p></div>
+                <div class="ctrl">
+                  <dl class="defaults">
+                    <div><dt>Record rate</dt><dd>100%</dd></div>
+                    <div><dt>Capture mode</dt><dd>Record eligible sessions</dd></div>
+                    <div><dt>Page paths</dt><dd>All pages</dd></div>
+                    <div><dt>Mask input values</dt><dd>On</dd></div>
+                    <div><dt>Require identified user</dt><dd>Off</dd></div>
+                    <div><dt>Request and response bodies</dt><dd>Off</dd></div>
+                    <div><dt>Require consent</dt><dd>Off</dd></div>
+                    <div><dt>Session ID header</dt><dd>Off</dd></div>
+                  </dl>
+                  <button class="disclosure"><span class="ms">expand_more</span>Customize</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="end"><span>You can change all of this later.</span><div class="r"><button class="b quiet sm">Discard</button><button class="b primary sm"><span class="ms">check</span>Create project</button></div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+<script>
+  const root = document.documentElement;
+  const sync = () => document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-checked", String(root.classList.contains("dark") === (b.dataset.theme === "dark"))));
+  document.querySelectorAll(".theme button").forEach(b => b.onclick = () => { root.classList.toggle("dark", b.dataset.theme === "dark"); localStorage.setItem("wr-theme", b.dataset.theme); sync(); });
+  sync();
+</script>
+</body>
+</html>

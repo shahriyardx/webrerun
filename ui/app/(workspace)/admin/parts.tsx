@@ -59,6 +59,54 @@ export function Row({ title, description, htmlFor, icon, className, children }: 
   );
 }
 
+const rowTitle = "block text-[13.5px] font-semibold";
+const rowHelp = "mt-0.5 text-[12.5px] text-muted-foreground [&_code]:font-mono [&_code]:text-xs";
+/** The primary bar at a row's left edge that marks an unsaved change. */
+const changedMark = "before:absolute before:inset-y-3.5 before:left-0 before:w-[3px] before:rounded-r-[3px] before:bg-primary";
+
+/**
+ * Projects page settings row: title and help on the left, the control on the right (stacked when the card is narrow).
+ * Put rows in a SettingGroup, inside a Section with `@container`.
+ */
+export function SettingRow({ title, description, htmlFor, changed, className, children }: {
+  title: React.ReactNode; description?: React.ReactNode; htmlFor?: string; changed?: boolean; className?: string; children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("relative grid gap-x-8 gap-y-3 px-6 py-4 @2xl:grid-cols-[260px_minmax(0,1fr)]", changed && changedMark)}>
+      <div>
+        {htmlFor ? <label htmlFor={htmlFor} className={rowTitle}>{title}</label> : <span className={rowTitle}>{title}</span>}
+        {description && <p className={rowHelp}>{description}</p>}
+      </div>
+      <div className={cn("@container grid min-w-0 content-start gap-2", className)}>{children}</div>
+    </div>
+  );
+}
+
+/** A settings row whose whole width is the switch's label: title and help left, switch right. */
+export function SwitchRow({ title, description, checked, onCheckedChange, changed }: {
+  title: string; description: React.ReactNode; checked: boolean; onCheckedChange: (checked: boolean) => void; changed?: boolean;
+}) {
+  return (
+    <label className={cn("relative flex cursor-pointer items-center gap-8 px-6 py-4 transition-colors hover:bg-surface-box", changed && changedMark)}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13.5px] font-medium">{title}</span>
+        <span className={cn("block", rowHelp)}>{description}</span>
+      </span>
+      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+    </label>
+  );
+}
+
+/** Rows under an optional small heading, with hairlines between them. */
+export function SettingGroup({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <div className="border-t border-foreground/7">
+      {title && <h3 className="px-6 pt-3.5 text-xs font-semibold text-muted-foreground">{title}</h3>}
+      <div className="divide-y divide-foreground/7">{children}</div>
+    </div>
+  );
+}
+
 /** Save bar: on wide screens it sticks to the bottom of the window while its card is on screen; on phones it stays in place. */
 export function SectionFooter({ actions, children }: { actions: React.ReactNode; children?: React.ReactNode }) {
   return (
@@ -112,26 +160,12 @@ export function Segmented({ name, label, options, value, onValueChange }: {
   );
 }
 
-/** A switch row: icon, title, help text and the switch on the right. */
-export function Toggle({ icon, title, description, checked, onCheckedChange }: {
-  icon: React.ReactNode; title: string; description: React.ReactNode; checked: boolean; onCheckedChange: (checked: boolean) => void;
+export function CopyButton({ text, label, className, variant = "outline", children = "Copy" }: {
+  text: string; label: string; className?: string; variant?: "outline" | "ghost"; children?: string;
 }) {
-  return (
-    <label className="flex cursor-pointer items-start gap-3.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-box [&>svg]:mt-px [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-muted-foreground">
-      {icon}
-      <span className="grid min-w-0">
-        <span className="font-semibold">{title}</span>
-        <span className="text-[13px] text-muted-foreground [&_code]:font-mono [&_code]:text-xs">{description}</span>
-      </span>
-      <Switch checked={checked} onCheckedChange={onCheckedChange} className="mt-0.5 ml-auto" />
-    </label>
-  );
-}
-
-export function CopyButton({ text, label, className, children = "Copy" }: { text: string; label: string; className?: string; children?: string }) {
   const [status, setStatus] = useState("");
   return (
-    <Button type="button" variant="outline" size="sm" aria-label={label} className={className} onClick={async () => {
+    <Button type="button" variant={variant} size="sm" aria-label={label} className={className} onClick={async () => {
       try {
         await navigator.clipboard.writeText(text);
         setStatus("Copied");

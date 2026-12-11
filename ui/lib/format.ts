@@ -31,3 +31,10 @@ export function formatBytes(bytes: number) {
 export function initial(name: string) {
   return ((name.match(/\p{L}/u) ?? name.trim().match(/\S/))?.[0] ?? "?").toUpperCase();
 }
+
+const avatarColors = ["#6366f1", "#10b981", "#f59e0b", "#ef4444", "#0ea5e9", "#ec4899", "#8b5cf6", "#14b8a6"];
+
+/** A stable avatar color for a person, picked from their id, email or name. */
+export function avatarColor(key: string) {
+  return avatarColors[[...key].reduce((sum, c) => sum + c.charCodeAt(0), 0) % avatarColors.length];
+}

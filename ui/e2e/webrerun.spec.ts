@@ -33,7 +33,7 @@ async function login(page: Page, email: string, password: string) {
 }
 
 async function signOut(page: Page) {
-  await page.locator(".sidebar-account summary").click();
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain("wr_session");
@@ -164,7 +164,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     }
     await project.getByRole("button", { name: "Create project" }).click();
     await expect(project.getByLabel("Project", { exact: true })).toContainText(projectName);
-    await expect(project.getByRole("heading", { name: projectName })).toBeVisible();
+    await expect(project.getByRole("button", { name: "Hide install code" })).toBeVisible();
     const snippet = await project.locator("pre").first().textContent();
     key = snippet?.match(/data-key="([a-f0-9]{24})"/)?.[1] ?? "";
     expect(key).toMatch(/^[a-f0-9]{24}$/);

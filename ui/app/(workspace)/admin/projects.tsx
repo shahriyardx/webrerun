@@ -1,8 +1,8 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Controller, useForm, type UseFormReturn } from "react-hook-form";
 import {
-  ArrowLeftRight, Braces, Check, CircleAlert, CircleDot, Code, CodeXml, FileCode, Globe, IdCard,
-  Info, Key, Laptop, Link, Package, Plus, RectangleEllipsis, ShieldCheck, SquareTerminal, Trash2, User, X,
+  Check, ChevronDown, ChevronUp, CircleAlert, CircleDot, Code, CodeXml, FileCode, Globe, Info, Key, Laptop, Link, Package, Plus,
+  SquareTerminal, Trash2, User, X,
 } from "lucide-react";
 import { cn } from "cn";
 
@@ -18,40 +18,68 @@ import {
   type ProjectBody, type ProjectFields,
 } from "./form-data";
 import {
-  CodeBlock, CopyButton, FooterStatus, IconInput, Row, Section, SectionFooter, Segmented, Toggle,
-  fieldLabel, fieldSurface, hint, noSpinner,
+  CodeBlock, CopyButton, FooterStatus, IconInput, Section, SectionFooter, SectionHeader, Segmented, SettingGroup, SettingRow, SwitchRow,
+  fieldSurface, hint, noSpinner,
 } from "./parts";
 import { SourceMapCard } from "./source-maps";
 
 export type ProjectStats = Record<string, { sessions: number; bytes: number }>;
 
 export function ProjectsPanel({ projects, owner, stats, ingest, children }: {
-  projects: Project[]; owner: boolean; stats?: ProjectStats; ingest: string; children?: React.ReactNode;
+  projects: Project[]; owner: boolean; stats?: ProjectStats; ingest: string;
+  /** Extra Danger zone rows (admins get the user-recordings deletion here). */
+  children?: React.ReactNode;
 }) {
   // A project id, "new", or "name:<name>" right after creating one (the action does not return the id).
   const [selected, setSelected] = useState(projects.length ? projects[0].id : "new");
   const current = selected === "new" && owner ? undefined : projects.findLast((p) => p.id === selected || "name:" + p.name === selected) ?? projects[0];
   const creating = owner && !current;
+  const recorded = current && stats ? stats[current.id] ?? { sessions: 0, bytes: 0 } : undefined;
+  const removable = owner && current;
+  const danger = (removable || children) && (
+    <Section className="@container">
+      <SectionHeader title={<span className="text-destructive">Danger zone</span>} />
+      <SettingGroup>
+        {removable && (
+          <SettingRow title="Remove this project" description={<>Removes {current.name} and its settings. You are asked to confirm first.</>} className="justify-items-end">
+            <RemoveProjectButton id={current.id} />
+          </SettingRow>
+        )}
+        {children}
+      </SettingGroup>
+    </Section>
+  );
 
   return (
-    <div id="projects" className="grid min-w-0 content-start gap-[18px]">
-      {/* Page header: title left; the project picker and the main action right. */}
-      <div className="mt-2 flex flex-wrap items-center gap-2.5">
-        <h1 className="text-2xl leading-[1.1] font-semibold tracking-[-0.02em]">Projects</h1>
+    <div id="projects" className="mx-auto grid w-full max-w-[960px] min-w-0 content-start gap-4">
+      {/* Page header: title and the project's facts left; the project picker and New project right. */}
+      <div className="mt-2 mb-1 flex flex-wrap items-end gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl leading-[1.1] font-semibold tracking-[-0.02em]">Projects</h1>
+          {(current || creating) && (
+            <p className="mt-1.5 flex flex-wrap gap-x-2 text-[13px] text-muted-foreground">
+              {current ? <>
+                <span>Project ID <span className="font-mono text-[12.5px] text-foreground">{current.id}</span></span>
+                {recorded && <><span aria-hidden>·</span><span>{recorded.sessions.toLocaleString("en")} {recorded.sessions === 1 ? "session" : "sessions"}</span></>}
+                {recorded?.sessions ? <><span aria-hidden>·</span><span>{formatBytes(recorded.bytes)}</span></> : null}
+              </> : "New project"}
+            </p>
+          )}
+        </div>
         <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
           {projects.length > 0 && <Select aria-label="Project" className="h-8 w-60 max-w-full px-3.5 text-[13.5px]" value={current?.id ?? ""} placeholder="New project"
             options={projects.map((project) => ({ value: project.id, label: project.name }))} onValueChange={setSelected} />}
-          {owner && projects.length > 0 && <Button size="sm" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New project</Button>}
+          {owner && current && <Button variant="outline" size="sm" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New project</Button>}
         </div>
       </div>
       {!projects.length && !owner && <p className="text-[13px] text-muted-foreground">No projects assigned.</p>}
       {creating && <ProjectEditor key="new" onCreated={(name) => setSelected("name:" + name)} />}
-      {current && <>
-        <ProjectEditor key={current.id} project={current} owner={owner} ingest={ingest}
-          recorded={stats ? stats[current.id] ?? { sessions: 0, bytes: 0 } : undefined} />
-        <SourceMapCard key={"maps-" + current.id} project={current} />
-      </>}
-      {children}
+      {current ? (
+        <ProjectEditor key={current.id} project={current} ingest={ingest} sessions={recorded?.sessions}>
+          <SourceMapCard project={current} />
+          {danger}
+        </ProjectEditor>
+      ) : danger}
     </div>
   );
 }
@@ -77,14 +105,35 @@ function RemoveProjectButton({ id }: { id: string }) {
 }
 
 type ProjectForm = UseFormReturn<ProjectFields, unknown, ProjectBody>;
+type ToggleField = "require_identity" | "require_consent" | "backend_session_header" | "mask_inputs" | "network_bodies";
 
-function ProjectEditor({ project, owner, ingest, recorded, onCreated }: {
-  project?: Project; owner?: boolean; ingest?: string; recorded?: { sessions: number; bytes: number }; onCreated?: (name: string) => void;
+/** Row titles, also used to say in the save bar what changed (`origin` and `path` are the text still in their boxes). */
+const titles = {
+  name: "Project name", origins: "Allowed websites", origin: "Allowed websites", sample_rate: "Record rate", recording_mode: "Capture mode",
+  path_prefixes: "Page paths", path: "Page paths", require_identity: "Require an identified user", require_consent: "Require recording consent",
+  backend_session_header: "Send a session ID header to the site’s backend", mask_inputs: "Mask input values",
+  network_bodies: "Save text request and response bodies",
+} satisfies Record<keyof ProjectFields, string>;
+
+/**
+ * The project's settings. A saved project also gets its install card above and `children` (source maps, danger zone)
+ * below, then a save bar that only appears once something changed and sticks to the bottom of the window.
+ */
+function ProjectEditor({ project, ingest, sessions, onCreated, children }: {
+  project?: Project; ingest?: string; sessions?: number; onCreated?: (name: string) => void; children?: React.ReactNode;
 }) {
   const id = useId();
   const [state, setState] = useState<FormState>({});
   const form = useZodForm(projectSchema, projectFields(project));
-  const { control, formState: { errors, isDirty, isSubmitting: pending } } = form;
+  const { control, formState: { errors, isDirty, dirtyFields, isSubmitting: pending } } = form;
+  const dirty = (...names: (keyof ProjectFields)[]) => !!project && names.some((name) => name in dirtyFields);
+  const changed = [...new Set(Object.keys(dirtyFields).map((name) => titles[name as keyof ProjectFields]))];
+  // The save bar keeps "Project saved." on screen for a moment after it is no longer needed.
+  useEffect(() => {
+    if (!state.message) return;
+    const timer = setTimeout(() => setState({}), 3000);
+    return () => clearTimeout(timer);
+  }, [state.message]);
   const submit = form.handleSubmit(async (values) => {
     const next = await saveProject(project?.id ?? "", values);
     // The server names the origin it rejects; that belongs under the websites box.
@@ -94,78 +143,88 @@ function ProjectEditor({ project, owner, ingest, recorded, onCreated }: {
     form.reset(projectFields(values));
     if (!project) onCreated?.(values.name);
   });
-  const toggle = (name: "require_identity" | "require_consent" | "backend_session_header" | "mask_inputs" | "network_bodies", props: {
-    icon: React.ReactNode; title: string; description: React.ReactNode;
-  }) => <Controller control={control} name={name} render={({ field }) => <Toggle {...props} checked={field.value} onCheckedChange={field.onChange} />} />;
+  const discard = () => { form.reset(); setState({}); };
+  const toggle = (name: ToggleField, description: React.ReactNode) => (
+    <Controller control={control} name={name} render={({ field }) => (
+      <SwitchRow title={titles[name]} description={description} checked={field.value} onCheckedChange={field.onChange} changed={dirty(name)} />
+    )} />
+  );
 
-  return (
-    <Section>
-      <div className="flex flex-wrap items-center gap-3.5 px-6 py-5">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-[-0.015em]">{project?.name ?? "New project"}</h2>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[12.5px] text-muted-foreground">
-            {project ? <>
-              <span>Project ID</span><span className="font-mono text-foreground">{project.id}</span>
-              {recorded && <><span>·</span><span>{recorded.sessions.toLocaleString("en")} sessions · {formatBytes(recorded.bytes)}</span></>}
-            </> : <span>Its recorder snippet appears here once it is created.</span>}
-          </div>
-        </div>
-        {owner && project && <div className="ml-auto"><RemoveProjectButton id={project.id} /></div>}
-      </div>
-
-      <form onSubmit={submit} noValidate>
-        {project?.key && ingest && <InstallRow id={id} ingest={ingest} projectKey={project.key} />}
-
-        <Row title="Project name" htmlFor={id + "-name"} description="Shown in the project switcher and on every session.">
-          <div className="max-w-[420px]">
-            <IconInput id={id + "-name"} placeholder="Customer portal" {...invalid(id + "-name", errors.name)} {...form.register("name")} />
-            <FieldMessage id={id + "-name"} error={errors.name} />
-          </div>
-        </Row>
-        <Row title="Allowed websites" htmlFor={id + "-origins"} description="The recorder only runs on these origins. Include the scheme, and the port if there is one.">
-          <OriginsField id={id + "-origins"} form={form} />
-        </Row>
-        <Row title="Record rate" htmlFor={id + "-rate"} description="Share of eligible visits that get recorded. Lower it to save storage on busy sites.">
-          <RateField id={id + "-rate"} form={form} />
-        </Row>
-        <Row title="Recording rules" description="Decide when a visit is eligible and when it is uploaded." className="gap-4">
-          <div>
-            <span className={fieldLabel}>Capture mode</span>
+  return <>
+    {project?.key && ingest && <InstallCard id={id} ingest={ingest} projectKey={project.key} sessions={sessions} />}
+    {!project && (
+      <p className="flex items-center gap-2 rounded-xl bg-surface-box px-4 py-3 text-[13px] text-muted-foreground">
+        <Info className="size-[18px] shrink-0" />The install code and project key appear here once the project is created.
+      </p>
+    )}
+    <Section className="@container">
+      {project
+        ? <SectionHeader title="Settings" description="Changes apply to sessions that start after you save." />
+        : <SectionHeader title="New project" description="Name it and add the websites it records. Everything else can stay as it is." />}
+      <form id={id + "-form"} onSubmit={submit} noValidate>
+        <SettingGroup title="General">
+          <SettingRow title={titles.name} htmlFor={id + "-name"} description="Shown in the project switcher and on every session." changed={dirty("name")}>
+            <div className="max-w-[360px]">
+              <IconInput id={id + "-name"} placeholder="Customer portal" {...invalid(id + "-name", errors.name)} {...form.register("name")} />
+              <FieldMessage id={id + "-name"} error={errors.name} />
+            </div>
+          </SettingRow>
+          <SettingRow title={titles.origins} htmlFor={id + "-origins"} changed={dirty("origins", "origin")}
+            description="The recorder only runs on these origins. Include the scheme, and the port if there is one.">
+            <OriginsField id={id + "-origins"} form={form} />
+          </SettingRow>
+        </SettingGroup>
+        <SettingGroup title="Recording">
+          <SettingRow title={titles.sample_rate} htmlFor={id + "-rate"} changed={dirty("sample_rate")}
+            description="Share of eligible visits that get recorded. Lower it to save storage on busy sites.">
+            <RateField id={id + "-rate"} form={form} />
+          </SettingRow>
+          <SettingRow title={titles.recording_mode} description="Record every eligible visit, or upload one only when an error occurs." changed={dirty("recording_mode")}>
             <Controller control={control} name="recording_mode" render={({ field }) => (
               <Segmented name={id + "-recording-mode"} label="Capture mode" value={field.value} onValueChange={field.onChange} options={[
                 { value: "all", label: "Record eligible sessions", icon: <CircleDot /> },
                 { value: "on_error", label: "Upload when an error occurs", icon: <CircleAlert /> },
               ]} />
             )} />
-          </div>
-          <PathsField id={id + "-path"} form={form} />
-          <div className="-mx-3 -my-2 grid gap-0.5">
-            {toggle("require_identity", { icon: <IdCard />, title: "Require an identified user",
-              description: <>Only record after <code>webrerun.identify()</code> is called.</> })}
-            {toggle("require_consent", { icon: <ShieldCheck />, title: "Require recording consent",
-              description: "Wait for your site to signal the visitor agreed to be recorded." })}
-            {toggle("backend_session_header", { icon: <ArrowLeftRight />, title: "Send a session ID header to the site’s backend",
-              description: "Lets your server logs link back to the replay." })}
-          </div>
-        </Row>
-        <Row title="Privacy" description="What leaves the visitor’s browser. Applies to new recordings.">
-          <div className="-mx-3 -my-2 grid gap-0.5">
-            {toggle("mask_inputs", { icon: <RectangleEllipsis />, title: "Mask input values",
-              description: "Typed text is replaced with ••• before it is sent." })}
-            {toggle("network_bodies", { icon: <Braces />, title: "Save text request and response bodies",
-              description: "Shows payloads in the Network tab. May include personal data." })}
-          </div>
-        </Row>
-
-        <SectionFooter actions={<>
-          <Button type="button" variant="outline" size="sm" disabled={!isDirty || pending} onClick={() => form.reset()}>Discard</Button>
-          <Button type="submit" size="sm" disabled={pending}><Check data-icon="inline-start" />{pending ? "Saving…" : project ? "Save project" : "Create project"}</Button>
-        </>}>
-          <FooterStatus state={state}><Info />Changes apply to sessions that start after you save.</FooterStatus>
-        </SectionFooter>
+          </SettingRow>
+          <SettingRow title={titles.path_prefixes} description="Each path includes its subpaths. Leave empty to record every allowed page." changed={dirty("path_prefixes", "path")}>
+            <PathsField id={id + "-path"} form={form} />
+          </SettingRow>
+          {toggle("require_identity", <>Only record after <code>webrerun.identify()</code> is called.</>)}
+          {toggle("require_consent", "Wait for your site to signal the visitor agreed to be recorded.")}
+          {toggle("backend_session_header", "Lets your server logs link back to the replay.")}
+        </SettingGroup>
+        <SettingGroup title="Privacy">
+          {toggle("mask_inputs", "Typed text is replaced with ••• before it is sent.")}
+          {toggle("network_bodies", "Shows payloads in the Network tab. May include personal data.")}
+        </SettingGroup>
+        {!project && (
+          <SectionFooter actions={<>
+            <Button type="button" variant="outline" size="sm" disabled={!isDirty || pending} onClick={discard}>Discard</Button>
+            <Button type="submit" size="sm" disabled={pending}><Check data-icon="inline-start" />{pending ? "Creating…" : "Create project"}</Button>
+          </>}>
+            <FooterStatus state={state}>You can change all of this later.</FooterStatus>
+          </SectionFooter>
+        )}
       </form>
     </Section>
-  );
+    {children}
+    {project && (isDirty || state.message) && (
+      <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-2.5 rounded-xl bg-popover py-2.5 pr-3 pl-[18px] text-[13px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent),0_12px_32px_-12px_rgb(0_0_0/0.45)] animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+        {isDirty ? <>
+          <FooterStatus state={{ error: state.error }}>
+            <span className="size-[7px] shrink-0 rounded-full bg-primary" />
+            <span>{changed.length === 1 ? "Unsaved change: " + changed[0] : "Unsaved changes" + (changed.length ? ": " + changed.join(", ") : "")}</span>
+            <span className="text-[12.5px] text-muted-foreground max-md:hidden">· applies to sessions that start after you save</span>
+          </FooterStatus>
+          <div className="ml-auto flex gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={pending} onClick={discard}>Discard</Button>
+            <Button type="submit" form={id + "-form"} size="sm" disabled={pending}><Check data-icon="inline-start" />{pending ? "Saving…" : "Save project"}</Button>
+          </div>
+        </> : <FooterStatus state={state} />}
+      </div>
+    )}
+  </>;
 }
 
 const installMethods = [
@@ -180,28 +239,51 @@ const installHelp: Record<string, React.ReactNode> = {
   react: <>Install the package and render <code>&lt;WebRerun&gt;</code> once in your root layout. It renders nothing.</>,
 };
 
-function InstallRow({ id, ingest, projectKey }: { id: string; ingest: string; projectKey: string }) {
+/**
+ * Install code. Until the project has sessions (or when the count is unknown) it opens first with the key under the
+ * snippets; after that it folds to one line with the key and a "Show install code" disclosure.
+ */
+function InstallCard({ id, ingest, projectKey, sessions }: { id: string; ingest: string; projectKey: string; sessions?: number }) {
+  const fresh = !sessions;
+  const [open, setOpen] = useState(fresh);
   const [method, setMethod] = useState("script");
   return (
-    <Row icon={<CodeXml className="text-primary" />} title="Install the recorder" description={installHelp[method]}>
-      <Segmented name={id + "-install"} label="Install method" value={method} onValueChange={setMethod} options={installMethods} />
-      {method === "script" ? <>
-        <CodeBlock icon={<CodeXml />} title="Recorder snippet" code={recorderSnippet(ingest, projectKey)} />
-        <CodeBlock icon={<User />} title="Identify snippet" note="optional, after sign-in" code={identifySnippet} />
-      </> : <>
-        <CodeBlock icon={<SquareTerminal />} title="Install" code={npmInstall} />
-        {method === "npm"
-          ? <CodeBlock icon={<FileCode />} title="Start recording" note="Vue, Nuxt, Svelte, TanStack Start" code={npmSnippet(ingest, projectKey)} />
-          : <CodeBlock icon={<Code />} title="app/layout.tsx" note="Next.js, React" code={reactSnippet(ingest, projectKey)} />}
-      </>}
-      <div>
-        <label htmlFor={id + "-key"} className={fieldLabel}>Project key</label>
-        <div className="flex items-center gap-2.5">
-          <IconInput id={id + "-key"} icon={<Key />} className="flex-1" inputClassName="font-mono text-[13px] tracking-[0.02em]" readOnly value={projectKey} />
-          <CopyButton text={projectKey} label="Copy project key" className="h-10 px-4" />
+    <Section className="@container">
+      <SectionHeader tile={<CodeXml className={cn("size-5 shrink-0", fresh ? "text-primary" : "text-muted-foreground")} />} title="Install the recorder"
+        description={sessions === 0 ? "No sessions recorded yet. This folds away after the first one arrives." : "Script tag, npm or React / Next.js"}>
+        {(!fresh || !open) && (
+          <span className="inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-full bg-surface-box pr-1 pl-3 text-xs text-muted-foreground">
+            <span className="whitespace-nowrap">Project key</span><span className="truncate font-mono text-foreground">{projectKey}</span>
+            <CopyButton text={projectKey} label="Copy project key" variant="ghost" className="h-6 px-2 text-xs" />
+          </span>
+        )}
+        <Button type="button" variant={open ? "ghost" : "outline"} size="sm" aria-expanded={open} aria-controls={id + "-install"} onClick={() => setOpen(!open)}>
+          {open ? "Hide install code" : "Show install code"}{open ? <ChevronUp data-icon="inline-end" /> : <ChevronDown data-icon="inline-end" />}
+        </Button>
+      </SectionHeader>
+      {open && (
+        <div id={id + "-install"} className="grid gap-3 px-6 pt-1 pb-5">
+          <Segmented name={id + "-install-method"} label="Install method" value={method} onValueChange={setMethod} options={installMethods} />
+          <p className={cn(hint, "text-[13px]")}>{installHelp[method]}</p>
+          {method === "script" ? <>
+            <CodeBlock icon={<CodeXml />} title="Recorder snippet" code={recorderSnippet(ingest, projectKey)} />
+            <CodeBlock icon={<User />} title="Identify snippet" note="optional, after sign-in" code={identifySnippet} />
+          </> : <>
+            <CodeBlock icon={<SquareTerminal />} title="Install" code={npmInstall} />
+            {method === "npm"
+              ? <CodeBlock icon={<FileCode />} title="Start recording" note="Vue, Nuxt, Svelte, TanStack Start" code={npmSnippet(ingest, projectKey)} />
+              : <CodeBlock icon={<Code />} title="app/layout.tsx" note="Next.js, React" code={reactSnippet(ingest, projectKey)} />}
+          </>}
+          {fresh && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
+              <label htmlFor={id + "-key"} className="w-[92px] text-[13px] font-medium">Project key</label>
+              <IconInput id={id + "-key"} icon={<Key />} className="min-w-56 flex-1" inputClassName="font-mono text-[13px] tracking-[0.02em]" readOnly value={projectKey} />
+              <CopyButton text={projectKey} label="Copy project key" className="h-10 px-4" />
+            </div>
+          )}
         </div>
-      </div>
-    </Row>
+      )}
+    </Section>
   );
 }
 
@@ -233,7 +315,7 @@ function OriginsField({ id, form }: { id: string; form: ProjectForm }) {
         {list.items.map((origin) => {
           const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(origin);
           return (
-            <li key={origin} className="flex h-[46px] items-center gap-2.5 border-t border-foreground/6 pr-1.5 pl-3.5 transition-colors first:border-t-0 hover:bg-surface-box">
+            <li key={origin} className="flex h-[42px] items-center gap-2.5 border-t border-foreground/6 pr-1.5 pl-3.5 transition-colors first:border-t-0 hover:bg-surface-box">
               {local ? <Laptop className="size-[18px] shrink-0 text-muted-foreground" /> : <Globe className="size-[18px] shrink-0 text-muted-foreground" />}
               <span className="truncate font-mono text-[13px]">{origin}</span>
               {local && <Badge variant="secondary" className="ml-1">local</Badge>}
@@ -248,7 +330,7 @@ function OriginsField({ id, form }: { id: string; form: ProjectForm }) {
         <IconInput id={id} icon={<Link />} className="flex-1" inputClassName="font-mono text-[13px]" placeholder="https://app.example.com"
           {...invalid(id, error)} {...form.register("origin")}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void list.add(); } }} />
-        <Button type="button" variant="tonal" onClick={() => void list.add()}><Plus data-icon="inline-start" />Add website</Button>
+        <Button type="button" variant="outline" onClick={() => void list.add()}><Plus data-icon="inline-start" />Add website</Button>
       </div>
       <FieldMessage id={id} error={error} />
     </div>
@@ -262,7 +344,6 @@ function PathsField({ id, form }: { id: string; form: ProjectForm }) {
   const draft = form.register("path");
   return (
     <div>
-      <span className={fieldLabel}>Page paths</span>
       <div className="flex flex-wrap items-center gap-2">
         {list.items.map((path) => (
           <span key={path} className="inline-flex h-8 items-center overflow-hidden rounded-full bg-(--quiet-bg) text-[13px] shadow-(--quiet-ring) transition-shadow hover:shadow-(--quiet-hover)">
@@ -288,7 +369,6 @@ function PathsField({ id, form }: { id: string; form: ProjectForm }) {
         )}
       </div>
       <FieldMessage id={id} error={error} />
-      <p className={cn(hint, "mt-2")}>Each path includes its subpaths. Leave empty to record every allowed page.</p>
     </div>
   );
 }
@@ -305,9 +385,6 @@ function RateField({ id, form }: { id: string; form: ProjectForm }) {
             onChange={(event) => form.setValue("sample_rate", Number(event.target.value), { shouldDirty: true, shouldValidate: true })}
             style={{ "--v": percent + "%" } as React.CSSProperties}
             className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[linear-gradient(to_right,var(--primary)_var(--v),color-mix(in_srgb,var(--foreground)_12%,transparent)_var(--v))] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_0_0_1px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.3),0_0_0_5px_color-mix(in_srgb,var(--primary)_12%,transparent)] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_0_0_1px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.3),0_0_0_5px_color-mix(in_srgb,var(--primary)_12%,transparent)]" />
-          <div className="mt-2.5 flex justify-between font-mono text-[11px] text-muted-foreground">
-            <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
-          </div>
         </div>
         <label className={cn("flex h-10 w-24 items-center justify-end gap-1 rounded-full px-3.5 font-mono text-sm font-medium", fieldSurface)}>
           <input type="number" step="any" aria-label="Record rate (%)" {...invalid(id, error)} {...form.register("sample_rate", { valueAsNumber: true })}

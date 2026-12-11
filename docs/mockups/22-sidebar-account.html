@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Sidebar top and account (mockup 22)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a; --sidebar: #121212; --accent: #1f1f1f; --accent-2: #262626; --popover: #1a1a1a;
+    --fg: #f5f5f5; --muted: #a1a1a1; --line: rgb(255 255 255 / .08);
+    --primary: oklch(0.62 0.1736 259.66); --ok: #22c55e; --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #050505; color: var(--fg); font: 14px/1.4 "Google Sans Flex", system-ui, sans-serif; }
+  .ms { font-family: "Material Symbols Rounded"; font-size: 20px; line-height: 1; font-variation-settings: "opsz" 20, "wght" 400; }
+  header.page { padding: 32px 40px 8px; }
+  header.page h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  header.page p { color: var(--muted); margin-top: 6px; max-width: 900px; }
+  .option { padding: 28px 40px 8px; }
+  .option h2 { font-size: 16px; font-weight: 600; }
+  .option h2 small { font-weight: 500; color: var(--primary); margin-left: 8px; font-size: 12.5px; }
+  .option > p { color: var(--muted); margin: 6px 0 18px; max-width: 900px; }
+  .row { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .shot { display: grid; gap: 10px; }
+  .shot > span { font-size: 12px; color: var(--muted); }
+
+  /* App frame: sidebar + a hint of the page */
+  .app { display: flex; height: 640px; border-radius: 14px; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
+  .app .page { width: 120px; padding: 22px 16px; }
+  .app .page i { display: block; height: 10px; border-radius: 6px; background: var(--accent); margin-bottom: 10px; }
+  .app .page i:first-child { width: 70%; height: 16px; }
+  aside { position: relative; width: 264px; background: var(--sidebar); border-right: 1px solid var(--line); padding: 14px 12px; display: flex; flex-direction: column; gap: 14px; }
+  aside.rail { width: 76px; align-items: center; }
+
+  .top { display: flex; align-items: center; gap: 4px; }
+  .collapse { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); margin-left: auto; }
+  .brand { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 4px; font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+  .logo { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: linear-gradient(#4a8af0, #2f6ad8); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25); }
+  .logo svg { width: 11px; height: 11px; margin-left: 2px; fill: #fff; }
+  .brand small { font-size: 11px; font-weight: 500; color: var(--muted); padding: 1px 6px; border-radius: 999px; background: var(--accent); margin-left: 2px; }
+
+  .search { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 12px; border-radius: 12px; background: var(--accent); color: var(--muted); }
+  .search kbd { margin-left: auto; font: 500 11px "Google Sans Flex"; padding: 2px 6px; border-radius: 6px; background: var(--accent-2); }
+  nav { display: grid; gap: 4px; }
+  nav a { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 12px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav a.on { background: var(--primary); color: #fff; box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--primary) 70%, transparent); }
+  .rail nav a { width: 44px; justify-content: center; padding: 0; }
+  .foot { margin-top: auto; display: grid; gap: 8px; }
+  .rail .foot { justify-items: center; }
+
+  .project { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 16px; background: var(--accent); }
+  .tile { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(#4a8af0, #2f6ad8); font-weight: 700; }
+  .two { display: grid; min-width: 0; line-height: 1.25; }
+  .two b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .two small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chev { margin-left: auto; color: var(--muted); font-size: 18px; }
+
+  .avatar { width: 32px; height: 32px; flex: none; border-radius: 999px; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: #fff; background: #0ea5e9; position: relative; }
+  .avatar.lg { width: 36px; height: 36px; font-size: 14px; }
+  .avatar.ring { box-shadow: 0 0 0 2px var(--sidebar), 0 0 0 3.5px color-mix(in srgb, #0ea5e9 55%, transparent); }
+  .role { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+  .role::before { content: ""; width: 6px; height: 6px; border-radius: 9px; background: var(--violet); }
+  .account { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 8px; border-radius: 14px; }
+  .account.hover { background: var(--accent); }
+  .account.top { height: 48px; padding: 0 6px; flex: 1; min-width: 0; }
+
+  .menu { position: absolute; z-index: 3; width: 240px; padding: 6px; border-radius: 16px; background: var(--popover); box-shadow: 0 0 0 1px rgb(255 255 255 / .1), 0 24px 48px -12px rgb(0 0 0 / .6); display: grid; gap: 2px; }
+  .menu .who { display: flex; gap: 10px; align-items: center; padding: 8px 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  .menu a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 12px; color: var(--fg); text-decoration: none; font-weight: 500; }
+  .menu a .ms { font-size: 18px; color: var(--muted); }
+  .menu a.hl { background: var(--accent-2); }
+  .menu a kbd { margin-left: auto; font: 500 11px "Google Sans Flex"; color: var(--muted); }
+  .menu .theme { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 10px; }
+  .menu .theme .ms { font-size: 18px; color: var(--muted); }
+  .seg { margin-left: auto; display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--accent-2); }
+  .seg span { width: 28px; height: 24px; display: grid; place-items: center; border-radius: 999px; color: var(--muted); }
+  .seg span .ms { font-size: 16px; }
+  .seg span.on { background: var(--bg); color: var(--fg); }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+  .notes { margin: 18px 0 8px; display: grid; gap: 6px; color: var(--muted); max-width: 900px; padding-left: 18px; }
+  .notes b { color: var(--fg); font-weight: 600; }
+  hr.sep { border: 0; border-top: 1px solid var(--line); margin: 28px 40px 0; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Sidebar top and account · mockup 22</h1>
+  <p>Today the top of the sidebar shows a grey letter and the first part of the email ("contact"). It does not say which app this is, who is signed in, or their role. Two ways to fix it. Dark theme shown; the light theme uses the same layout.</p>
+</header>
+
+<!-- ======================= OPTION A ======================= -->
+<section class="option">
+  <h2>A · Logo on top, account at the bottom <small>Recommended</small></h2>
+  <p>The top shows the WebRerun logo, like the sign-in page and the tab icon. The account moves to the bottom row, where most apps keep it. The separate "Account" link goes away: the account menu has it.</p>
+  <div class="row">
+    <div class="shot"><span>Normal</span>
+      <div class="app">
+        <aside>
+          <div class="top">
+            <div class="brand"><span class="logo"><svg viewBox="0 0 10 12"><path d="M0 0l10 6-10 6z"/></svg></span>WebRerun</div>
+            <span class="collapse ms">dock_to_right</span>
+          </div>
+          <div class="search"><span class="ms">search</span>Quick Search<kbd>⌘K</kbd></div>
+          <nav>
+            <a class="on"><span class="ms">home</span>Overview</a>
+            <a><span class="ms">videocam</span>Sessions</a>
+            <a><span class="ms">bug_report</span>Issues</a>
+            <a><span class="ms">monitoring</span>Analytics</a>
+            <a><span class="ms">folder_open</span>Projects</a>
+          </nav>
+          <div class="foot">
+            <nav><a><span class="ms">tune</span>Administration</a></nav>
+            <div class="project"><span class="tile">B</span><span class="two"><b>Browser Demo</b><small>Kept 29 days</small></span><span class="ms chev">unfold_more</span></div>
+            <div class="account">
+              <span class="avatar">C</span>
+              <span class="two"><b>contact@example.com</b><small class="role">Owner</small></span>
+              <span class="ms chev">more_horiz</span>
+            </div>
+          </div>
+        </aside>
+        <div class="page"><i></i><i></i><i></i><i style="width:60%"></i></div>
+      </div>
+    </div>
+
+    <div class="shot"><span>Account menu open (opens upward)</span>
+      <div class="app">
+        <aside>
+          <div class="top">
+            <div class="brand"><span class="logo"><svg viewBox="0 0 10 12"><path d="M0 0l10 6-10 6z"/></svg></span>WebRerun</div>
+            <span class="collapse ms">dock_to_right</span>
+          </div>
+          <div class="search"><span class="ms">search</span>Quick Search<kbd>⌘K</kbd></div>
+          <nav>
+            <a class="on"><span class="ms">home</span>Overview</a>
+            <a><span class="ms">videocam</span>Sessions</a>
+            <a><span class="ms">bug_report</span>Issues</a>
+            <a><span class="ms">monitoring</span>Analytics</a>
+            <a><span class="ms">folder_open</span>Projects</a>
+          </nav>
+          <div class="foot">
+            <nav><a><span class="ms">tune</span>Administration</a></nav>
+            <div class="project"><span class="tile">B</span><span class="two"><b>Browser Demo</b><small>Kept 29 days</small></span><span class="ms chev">unfold_more</span></div>
+            <div class="account hover">
+              <span class="avatar">C</span>
+              <span class="two"><b>contact@example.com</b><small class="role">Owner</small></span>
+              <span class="ms chev">more_horiz</span>
+            </div>
+          </div>
+          <div class="menu" style="left:12px; bottom:72px">
+            <a class="hl"><span class="ms">account_circle</span>Account settings</a>
+            <div class="theme"><span class="ms">contrast</span>Theme
+              <span class="seg"><span><span class="ms">light_mode</span></span><span class="on"><span class="ms">dark_mode</span></span><span><span class="ms">computer</span></span></span>
+            </div>
+            <hr>
+            <a><span class="ms">logout</span>Sign out</a>
+          </div>
+        </aside>
+        <div class="page"><i></i><i></i><i></i><i style="width:60%"></i></div>
+      </div>
+    </div>
+
+    <div class="shot"><span>Collapsed</span>
+      <div class="app">
+        <aside class="rail">
+          <span class="logo" style="margin-top:5px"><svg viewBox="0 0 10 12"><path d="M0 0l10 6-10 6z"/></svg></span>
+          <span class="collapse ms" style="margin:0">dock_to_left</span>
+          <nav>
+            <a class="on"><span class="ms">home</span></a>
+            <a><span class="ms">videocam</span></a>
+            <a><span class="ms">bug_report</span></a>
+            <a><span class="ms">monitoring</span></a>
+            <a><span class="ms">folder_open</span></a>
+          </nav>
+          <div class="foot">
+            <nav><a><span class="ms">tune</span></a></nav>
+            <span class="tile">B</span>
+            <span class="avatar" style="margin-top:6px">C</span>
+          </div>
+        </aside>
+        <div class="page"><i></i><i></i><i></i><i style="width:60%"></i></div>
+      </div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Avatar color</b> comes from the email, the same way the Sessions list colors its users.</li>
+    <li><b>Full email and role</b> show under one another, so you see who is signed in at a glance.</li>
+    <li><b>The theme switch</b> moves into the account menu as well. The one in the page top bar can stay or go.</li>
+  </ul>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= OPTION B ======================= -->
+<section class="option">
+  <h2>B · Account stays on top, made clearer</h2>
+  <p>Smaller change. The account stays where it is, with a colored avatar, the full email and the role. The menu opens downward and shows who you are first. No logo in the sidebar.</p>
+  <div class="row">
+    <div class="shot"><span>Normal</span>
+      <div class="app">
+        <aside>
+          <div class="top">
+            <div class="account top">
+              <span class="avatar ring">C</span>
+              <span class="two"><b>contact@example.com</b><small class="role">Owner</small></span>
+              <span class="ms chev">unfold_more</span>
+            </div>
+            <span class="collapse ms" style="margin-left:0">dock_to_right</span>
+          </div>
+          <div class="search"><span class="ms">search</span>Quick Search<kbd>⌘K</kbd></div>
+          <nav>
+            <a class="on"><span class="ms">home</span>Overview</a>
+            <a><span class="ms">videocam</span>Sessions</a>
+            <a><span class="ms">bug_report</span>Issues</a>
+            <a><span class="ms">monitoring</span>Analytics</a>
+            <a><span class="ms">folder_open</span>Projects</a>
+          </nav>
+          <div class="foot">
+            <nav><a><span class="ms">tune</span>Administration</a><a><span class="ms">account_circle</span>Account</a></nav>
+            <div class="project"><span class="tile">B</span><span class="two"><b>Browser Demo</b><small>Kept 29 days</small></span><span class="ms chev">unfold_more</span></div>
+          </div>
+        </aside>
+        <div class="page"><i></i><i></i><i></i><i style="width:60%"></i></div>
+      </div>
+    </div>
+
+    <div class="shot"><span>Account menu open</span>
+      <div class="app">
+        <aside>
+          <div class="top">
+            <div class="account top hover">
+              <span class="avatar ring">C</span>
+              <span class="two"><b>contact@example.com</b><small class="role">Owner</small></span>
+              <span class="ms chev">unfold_more</span>
+            </div>
+            <span class="collapse ms" style="margin-left:0">dock_to_right</span>
+          </div>
+          <div class="search"><span class="ms">search</span>Quick Search<kbd>⌘K</kbd></div>
+          <nav>
+            <a class="on"><span class="ms">home</span>Overview</a>
+            <a><span class="ms">videocam</span>Sessions</a>
+            <a><span class="ms">bug_report</span>Issues</a>
+          </nav>
+          <div class="menu" style="left:12px; top:66px">
+            <div class="who"><span class="avatar lg">C</span><span class="two"><b>contact@example.com</b><small>Owner · sees all projects</small></span></div>
+            <a class="hl"><span class="ms">account_circle</span>Account settings</a>
+            <a><span class="ms">logout</span>Sign out</a>
+          </div>
+        </aside>
+        <div class="page"><i></i><i></i><i></i><i style="width:60%"></i></div>
+      </div>
+    </div>
+
+    <div class="shot"><span>Collapsed</span>
+      <div class="app">
+        <aside class="rail">
+          <span class="avatar ring" style="margin-top:5px">C</span>
+          <span class="collapse ms" style="margin:0">dock_to_left</span>
+          <nav>
+            <a class="on"><span class="ms">home</span></a>
+            <a><span class="ms">videocam</span></a>
+            <a><span class="ms">bug_report</span></a>
+            <a><span class="ms">monitoring</span></a>
+            <a><span class="ms">folder_open</span></a>
+          </nav>
+          <div class="foot">
+            <nav><a><span class="ms">tune</span></a><a><span class="ms">account_circle</span></a></nav>
+            <span class="tile">B</span>
+          </div>
+        </aside>
+        <div class="page"><i></i><i></i><i></i><i style="width:60%"></i></div>
+      </div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Long emails</b> cut off with "…"; the full email shows in the menu.</li>
+    <li><b>The "Account" link</b> stays in the bottom group, as today.</li>
+  </ul>
+</section>
+<div style="height:40px"></div>
+</body>
+</html>

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/lib/http", async (load) => ({ ...await load<typeof import("@/lib/http")>(), api }));
 
+import { UserDeleteForm } from "./forms";
 import { ProjectsPanel } from "./projects";
 
 // Radix measures controls; jsdom has no ResizeObserver.
@@ -65,4 +66,67 @@ test("source maps check the URL and file under their fields, and remove needs no
   fireEvent.click(screen.getByRole("button", { name: "Remove map" }));
   await screen.findByText("Source map removed.");
   expect(api).toHaveBeenCalledWith("/api/projects/aaaa00000000/source-maps?script=https%3A%2F%2Fshop.example.com%2Fapp.js", { method: "DELETE" });
+});
+
+const key = "0123456789abcdef01234567";
+const shop = { id: "aaaa00000000", key, name: "Shop", origins: ["https://shop.example.com"], sample_rate: 100, mask_inputs: true, network_bodies: false };
+const ingest = "https://records.example.test";
+
+test("install code folds to one line once the project has sessions, and opens first, with the key, while it has none", () => {
+  const { unmount } = render(<ProjectsPanel projects={[shop]} owner stats={{ [shop.id]: { sessions: 12, bytes: 4096 } }} ingest={ingest} />);
+  expect(screen.getByText("12 sessions")).toBeTruthy();
+  const show = screen.getByRole("button", { name: "Show install code" });
+  expect(show.getAttribute("aria-expanded")).toBe("false");
+  expect(document.querySelector("pre")).toBeNull();
+  expect(screen.getByText(key)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Copy project key" })).toBeTruthy();
+  fireEvent.click(show);
+  expect(document.querySelector("pre")?.textContent).toContain('data-key="' + key + '"');
+  unmount();
+
+  render(<ProjectsPanel projects={[shop]} owner stats={{}} ingest={ingest} />);
+  expect(screen.getByText("0 sessions")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Hide install code" }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getAllByRole("heading", { level: 2 })[0].textContent).toBe("Install the recorder");
+  expect(document.querySelector("pre")?.textContent).toContain('data-key="' + key + '"');
+  expect((screen.getByLabelText("Project key") as HTMLInputElement).value).toBe(key);
+});
+
+test("the save bar appears only after a change, says what changed, saves, and goes away on Discard", async () => {
+  api.mockResolvedValue(undefined);
+  render(<ProjectsPanel projects={[shop]} owner ingest={ingest} />);
+  const rate = screen.getByLabelText("Record rate (%)") as HTMLInputElement;
+  expect(screen.queryByRole("button", { name: "Save project" })).toBeNull();
+
+  fireEvent.change(rate, { target: { value: "25" } });
+  await screen.findByText("Unsaved change: Record rate");
+  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Save project" })).toBeNull());
+  expect(rate.value).toBe("100");
+
+  fireEvent.change(rate, { target: { value: "25" } });
+  fireEvent.click(screen.getByRole("switch", { name: /Mask input values/ }));
+  await screen.findByText("Unsaved changes: Record rate, Mask input values");
+  fireEvent.click(screen.getByRole("button", { name: "Save project" }));
+  expect((await screen.findByText("Project saved.")).closest("[role=status]")).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Save project" })).toBeNull();
+  expect(api.mock.calls[0][0]).toBe("/api/projects/aaaa00000000");
+  expect(JSON.parse(api.mock.calls[0][1].body)).toMatchObject({ sample_rate: 25, mask_inputs: false });
+});
+
+test("the danger zone holds Remove project for owners and the user-recordings deletion for admins", () => {
+  const zone = () => screen.getByRole("heading", { name: "Danger zone" }).closest("section")!;
+  const { unmount } = render(<ProjectsPanel projects={[shop]} owner ingest={ingest} />);
+  expect(within(zone()).getByRole("button", { name: "Remove project" })).toBeTruthy();
+  unmount();
+
+  render(
+    <ProjectsPanel projects={[shop]} owner={false} ingest={ingest}>
+      <UserDeleteForm zone projects={[{ id: shop.id, name: shop.name }]} />
+    </ProjectsPanel>,
+  );
+  expect(within(zone()).queryByRole("button", { name: "Remove project" })).toBeNull();
+  expect(within(zone()).getByLabelText("User ID or email")).toBeTruthy();
+  expect(within(zone()).getByRole("button", { name: "Delete user recordings" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "New project" })).toBeNull();
 });

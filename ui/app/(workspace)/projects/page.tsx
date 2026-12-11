@@ -24,8 +24,8 @@ function Projects({ owner }: { owner: boolean }) {
 
   return (
     <ProjectsPanel projects={projects} owner={owner} stats={perProject} ingest={meta.data.ingest_url}>
-      {/* Owners find this under Administration → Workspace settings; admins have no such page. */}
-      {!owner && <UserDeleteForm projects={projects.map(({ id, name }) => ({ id, name }))} />}
+      {/* Owners find this under Administration → Workspace settings; admins have no such page, so it sits in the Danger zone. */}
+      {!owner && <UserDeleteForm zone projects={projects.map(({ id, name }) => ({ id, name }))} />}
     </ProjectsPanel>
   );
 }

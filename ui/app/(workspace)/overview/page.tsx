@@ -10,7 +10,9 @@ import { useApi } from "@/lib/use-api";
 import { useWorkspace } from "../workspace";
 import { SessionTable } from "../sessions/session-table";
 import { ActivityChart } from "./activity-chart";
-import { BrowserShare, type Overview, OverviewStats, sessionListHref, StorageBreakdown, TopErrors, VisitedPages } from "./panels";
+import {
+  BrowserShare, hasBaseline, type Overview, OverviewStats, periodName, sessionListHref, StorageBreakdown, TopErrors, VisitedPages,
+} from "./panels";
 
 const ranges = [{ days: 1, label: "24h" }, { days: 7, label: "7d" }, { days: 30, label: "30d" }];
 const dates = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -18,6 +20,12 @@ const numbers = new Intl.NumberFormat("en");
 
 function overviewQuery(project: string, days: number) {
   return new URLSearchParams({ project, days: String(days) }).toString();
+}
+
+function comparisonNote(overview: Overview, days: number) {
+  if (hasBaseline(overview)) return "Compared with the previous " + periodName(days);
+  if (overview.comparison_available) return "No earlier data to compare with yet";
+  return "Retention is too short to compare with the previous " + periodName(days);
 }
 
 export default function OverviewPage() {
@@ -36,7 +44,7 @@ export default function OverviewPage() {
         <div className="page-heading">
           <h1>Overview</h1>
           {overview ? (
-            <p>{dates.formatRange(overview.from, overview.to)} · UTC{overview.comparison_available && " · Compared with the previous " + (days === 1 ? "24 hours" : days + " days")}</p>
+            <p>{dates.formatRange(overview.from, overview.to)} · UTC · {comparisonNote(overview, days)}</p>
           ) : <p>Recording activity, errors, and browser analytics.</p>}
         </div>
         {project && (
@@ -70,7 +78,7 @@ export default function OverviewPage() {
 
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
-      {loading && <Loading />}
+      {loading && <Loading shape="dashboard" />}
 
       {project && overview && <Dashboard overview={overview} project={project.id} days={days} owner={owner} />}
     </div>
@@ -84,14 +92,24 @@ function Dashboard({ overview, project, days, owner }: { overview: Overview; pro
     from: new Date(overview.from).toISOString().slice(0, 10),
     to: new Date(overview.to - 1).toISOString().slice(0, 10),
   };
+  const quietErrors = !overview.top_errors.length;
+  const quietBrowsers = overview.browsers.length < 2;
+  const cards = Number(!quietBrowsers) + 1 + Number(Boolean(storage));
+  const errors = <TopErrors errors={overview.top_errors} affected={overview.current.error_sessions} filters={filters} days={days} />;
 
   return (
     <>
       <OverviewStats overview={overview} days={days} />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <ActivityChart data={overview.hourly} dailyLabels={days !== 1} />
-        <TopErrors errors={overview.top_errors} filters={filters} />
+      <div className={cn("grid gap-4", !quietErrors && "xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]")}>
+        <ActivityChart data={overview.hourly} daily={days !== 1} />
+        {!quietErrors && errors}
       </div>
+      {(quietErrors || quietBrowsers) && (
+        <div className={cn("grid gap-4", quietErrors && quietBrowsers && "md:grid-cols-2")}>
+          {quietErrors && errors}
+          {quietBrowsers && <BrowserShare browsers={overview.browsers} />}
+        </div>
+      )}
       <SessionTable
         key={project + "/" + days}
         initial={{ sessions: overview.recent, cursor: "" }}
@@ -112,8 +130,8 @@ function Dashboard({ overview, project, days, owner }: { overview: Overview; pro
           </div>
         }
       />
-      <div className={cn("grid gap-4 md:grid-cols-2", storage && "xl:grid-cols-3")}>
-        <BrowserShare browsers={overview.browsers} />
+      <div className={cn("grid gap-4", cards > 1 && "md:grid-cols-2", cards > 2 && "xl:grid-cols-3")}>
+        {!quietBrowsers && <BrowserShare browsers={overview.browsers} />}
         <VisitedPages pages={overview.pages} />
         {storage && <StorageBreakdown storage={storage} />}
       </div>

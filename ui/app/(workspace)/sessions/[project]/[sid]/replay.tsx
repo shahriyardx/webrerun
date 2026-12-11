@@ -5,6 +5,7 @@ import "rrweb-player/dist/style.css";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { clock, duration as formatDuration, formatBytes } from "@/lib/format";
 import type { Log, NetworkRequest, PageView, Signal } from "@/lib/models";
@@ -280,9 +281,11 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
           <div ref={frame} className={cn("mx-3 overflow-hidden rounded-xl bg-surface-box", fullscreen && "flex min-h-0 flex-1 items-center")}>
             <div className="mx-auto w-full overflow-hidden" style={ratio && !fullscreen ? { maxWidth: Math.round(MAX_HEIGHT / ratio) } : undefined}>
               <div ref={target} data-replay-player className="replay-player bg-white" hidden={!ready} />
-              {!ready && (
+              {status === "loading" && (
+                <div role="status" aria-label="Loading recording" className="aspect-[16/10] p-3"><Skeleton className="size-full rounded-lg" /></div>
+              )}
+              {!ready && status !== "loading" && (
                 <div className="grid aspect-[16/10] place-items-center bg-surface-box p-4 text-center text-sm text-muted-foreground" role="status">
-                  {status === "loading" && "Loading recording…"}
                   {status === "empty" && "No screen events are available for this session yet."}
                   {status === "error" && "The recording could not be loaded. Refresh the page to retry."}
                 </div>

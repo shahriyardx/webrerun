@@ -44,19 +44,36 @@ test("changing the password sends the current and new password", async () => {
   fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "old password" } });
   fireEvent.change(screen.getByLabelText("New password"), { target: { value: "new password" } });
   fireEvent.click(screen.getByRole("button", { name: "Change password" }));
-  expect((await screen.findByRole("status")).textContent).toContain("Password changed");
+  expect((await screen.findByText(/Password changed/)).getAttribute("role")).toBe("status");
   expect(api).toHaveBeenCalledWith("/api/me/password", {
     method: "PUT", body: JSON.stringify({ current: "old password", password: "new password" }),
   });
 });
 
-test("a wrong current password is shown on the card", async () => {
+test("a wrong current password is shown under that field", async () => {
   answer({ "/api/me/password": new ApiError(401, "current password is wrong") });
   renderAccount();
   fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "nope nope" } });
   fireEvent.change(screen.getByLabelText("New password"), { target: { value: "new password" } });
   fireEvent.click(screen.getByRole("button", { name: "Change password" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("current password is wrong");
+  const current = screen.getByLabelText("Current password");
+  await waitFor(() => expect(current.getAttribute("aria-invalid")).toBe("true"));
+  expect(document.getElementById(current.getAttribute("aria-describedby")!)?.textContent).toBe("Current password is wrong.");
+});
+
+test("password errors show under the field and update as you type", async () => {
+  answer();
+  renderAccount();
+  const next = screen.getByLabelText("New password");
+  fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+  expect((await screen.findByText("Enter your current password.")).id).toBe("account-current-error");
+  expect(screen.getByText("Use at least 8 characters.").id).toBe("account-password-error");
+  expect(api).not.toHaveBeenCalledWith("/api/me/password", expect.anything());
+  fireEvent.change(next, { target: { value: "short" } });
+  await screen.findByText("Use at least 8 characters.");
+  fireEvent.change(next, { target: { value: "long enough" } });
+  await waitFor(() => expect(screen.queryByText("Use at least 8 characters.")).toBeNull());
+  expect(next.getAttribute("aria-invalid")).toBeNull();
 });
 
 test("a passkey is listed with its date and can be removed", async () => {

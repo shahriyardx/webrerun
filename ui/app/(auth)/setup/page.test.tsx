@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -39,4 +39,32 @@ test("setup creates the owner, who is then signed in", async () => {
   expect(api).toHaveBeenLastCalledWith("/auth/setup", {
     method: "POST", body: JSON.stringify({ email: "owner@example.test", password: "correct horse" }),
   });
+});
+
+test("setup field errors show under their inputs and clear when fixed", async () => {
+  api.mockResolvedValue({ needed: true });
+  renderSetup();
+  const password = await screen.findByLabelText("Password");
+  fireEvent.click(screen.getByRole("button", { name: "Create owner account" }));
+  expect((await screen.findByText("Enter an email address.")).id).toBe("setup-email-error");
+  expect(screen.getByText("Use at least 8 characters.").id).toBe("setup-password-error");
+  expect(api).not.toHaveBeenCalledWith("/auth/setup", expect.objectContaining({ method: "POST" }));
+  fireEvent.change(password, { target: { value: "x".repeat(73) } });
+  await screen.findByText("Use at most 72 characters.");
+  fireEvent.change(password, { target: { value: "correct horse" } });
+  await waitFor(() => expect(screen.queryByText("Use at most 72 characters.")).toBeNull());
+  expect(password.getAttribute("aria-invalid")).toBeNull();
+});
+
+test("a setup failure from the server shows above the button", async () => {
+  const { ApiError } = await import("@/lib/http");
+  api.mockImplementation(async (_path: string, init?: RequestInit) => {
+    if (init?.method === "POST") throw new ApiError(409, "setup is already done");
+    return { needed: true };
+  });
+  renderSetup();
+  fireEvent.change(await screen.findByLabelText("Email address"), { target: { value: "owner@example.test" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create owner account" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("setup is already done");
 });

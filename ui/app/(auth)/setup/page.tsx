@@ -8,7 +8,7 @@ import { SetupForm } from "./form";
 export default function SetupPage() {
   const { data, error } = useApi<{ needed: boolean }>("/auth/setup");
   if (error) return <AuthCard><PageError message={error.message} /></AuthCard>;
-  if (!data) return <Loading />;
+  if (!data) return <Loading shape="auth" />;
   if (!data.needed) return <Navigate to="/login" replace />;
   return (
     <AuthCard title="Set up WebRerun" description="Create the owner account for this installation."

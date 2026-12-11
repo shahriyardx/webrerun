@@ -44,7 +44,7 @@ export default function IssuesPage() {
           <span>Console errors grouped by message{settings ? ", last " + settings.retention_days + " days" : " in retained recordings"}</span>
         </p>
       </header>
-      {loaded.loading ? <Loading /> : error ? (
+      {loaded.loading ? <Loading shape="rows" /> : error ? (
         <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
       ) : !project || !page.issues.length ? (
         <section className="empty-state">

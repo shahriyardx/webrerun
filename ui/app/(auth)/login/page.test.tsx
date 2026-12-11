@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -59,12 +59,38 @@ test("email and password sign in and land on Sessions", async () => {
   });
 });
 
-test("a wrong password shows the server's message and stays on the page", async () => {
+test("a wrong password shows the server's message under the password and stays on the page", async () => {
   answer({ "/auth/setup": { needed: false }, "/auth/login": new ApiError(401, "wrong email or password") });
   renderLogin();
   signIn("owner@example.test", "nope nope");
   expect((await screen.findByRole("alert")).textContent).toContain("wrong email or password");
+  const password = screen.getByLabelText("Password");
+  expect(password.getAttribute("aria-invalid")).toBe("true");
+  expect(document.getElementById(password.getAttribute("aria-describedby")!)?.textContent).toBe("wrong email or password");
   expect(screen.queryByText("Sessions page")).toBeNull();
+});
+
+test("other sign-in failures show above the form", async () => {
+  answer({ "/auth/setup": { needed: false }, "/auth/login": new ApiError(429, "too many attempts") });
+  renderLogin();
+  signIn("owner@example.test", "correct horse");
+  expect((await screen.findByRole("alert")).textContent).toContain("too many attempts");
+  expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBeNull();
+});
+
+test("field errors show under their inputs and clear when fixed", async () => {
+  answer({ "/auth/setup": { needed: false } });
+  renderLogin();
+  const email = screen.getByLabelText("Email");
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect((await screen.findByText("Enter an email address.")).id).toBe("login-email-error");
+  expect(screen.getByText("Enter your password.").id).toBe("login-password-error");
+  expect(api).not.toHaveBeenCalledWith("/auth/login", expect.anything());
+  fireEvent.change(email, { target: { value: "owner" } });
+  await screen.findByText("Enter a valid email address.");
+  fireEvent.change(email, { target: { value: "owner@example.test" } });
+  await waitFor(() => expect(screen.queryByText("Enter a valid email address.")).toBeNull());
+  expect(email.getAttribute("aria-invalid")).toBeNull();
 });
 
 test("the passkey button is hidden when the browser cannot use passkeys", async () => {
@@ -93,4 +119,19 @@ test("a passkey signs in with the server's options and sends the credential back
   expect(parse).toHaveBeenCalledWith(options.publicKey);
   expect(get).toHaveBeenCalledWith({ publicKey: { parsed: true } });
   expect(api).toHaveBeenCalledWith("/auth/passkey/login/finish", { method: "POST", body: JSON.stringify({ id: "cred-1", type: "public-key" }) });
+});
+
+test("leaving the empty email box (to use a passkey) shows no error, but a typed bad email does", async () => {
+  api.mockResolvedValue({ needed: false });
+  renderLogin();
+  const email = screen.getByLabelText("Email");
+  fireEvent.focus(email);
+  fireEvent.blur(email);
+  await new Promise((done) => setTimeout(done, 20));
+  expect(screen.queryByText("Enter an email address.")).toBeNull();
+  fireEvent.change(email, { target: { value: "not-an-email" } });
+  fireEvent.blur(email);
+  expect(await screen.findByText("Enter a valid email address.")).toBeTruthy();
+  fireEvent.change(email, { target: { value: "me@example.test" } });
+  await waitFor(() => expect(screen.queryByText("Enter a valid email address.")).toBeNull());
 });

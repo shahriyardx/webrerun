@@ -1,18 +1,14 @@
 import { api, apiMessage } from "@/lib/http";
+import type { SourceMap } from "./form-data";
 
-export async function saveSourceMap(project: string, _state: string, form: FormData) {
-  const script = String(form.get("script") ?? "").trim();
+export async function saveSourceMap(project: string, { script, map, operation }: SourceMap) {
   const path = "/api/projects/" + encodeURIComponent(project) + "/source-maps?" + new URLSearchParams({ script });
   try {
-    if (form.get("operation") === "remove") {
+    if (operation === "remove") {
       await api(path, { method: "DELETE" });
       return "Source map removed.";
     }
-    const file = form.get("map");
-    if (!(file instanceof File) || !file.size || file.size > 4 * 1024 * 1024) {
-      return "Choose a source map file up to 4 MiB.";
-    }
-    await api(path, { method: "PUT", body: await file.text() });
+    await api(path, { method: "PUT", body: await map!.text() });
     return "Source map saved.";
   } catch (error) {
     return apiMessage(error);

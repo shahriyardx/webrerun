@@ -19,7 +19,7 @@ function Projects({ owner }: { owner: boolean }) {
   const meta = useApi<Meta>("/api/meta");
   const failed = stats.error ?? meta.error;
   if (failed) return <PageError message={failed.message} />;
-  if (!meta.data || stats.loading) return <Loading />;
+  if (!meta.data || stats.loading) return <Loading shape="form" />;
   const perProject: ProjectStats | undefined = stats.data ? Object.fromEntries(stats.data.projects.map(({ project_id, ...row }) => [project_id, row])) : undefined;
 
   return (

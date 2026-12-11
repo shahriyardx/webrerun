@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type Player from "rrweb-player";
-import { ArrowRight, Camera, EyeOff, Flame, ImageOff, Info, Loader2, ScatterChart } from "lucide-react";
+import { ArrowRight, Camera, EyeOff, Flame, ImageOff, Info, ScatterChart } from "lucide-react";
 import "rrweb-player/dist/style.css";
 
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { replayEvents } from "@/lib/replay-events";
 import { cn } from "@/lib/utils";
 import { clickedElementLink, heatColor, integer, percent, pictureTime, type ClickKind, type ClickMap } from "./metrics";
@@ -189,7 +190,7 @@ export function ClickMapView({ data, path, host, project, device, from }: {
         </CardHead>
         <div className="mx-[22px] mt-4 overflow-hidden rounded-xl bg-surface-box">
           <div ref={viewport} className="relative max-h-[620px] overflow-auto overscroll-contain">
-            <div role="img" aria-label={"Clicks on the page " + path} className="relative mx-auto"
+            <div role="img" aria-label={"Clicks on the page " + path} className={cn("relative mx-auto", picture.status === "loading" && "animate-pulse")}
               style={{ width: pageWidth || undefined, height: pageHeight || 400, backgroundImage: ready ? undefined : BLANK_PAGE, backgroundSize: "5% 40px" }}>
               <div ref={stage} aria-hidden className={cn("click-picture absolute inset-0 overflow-hidden", !ready && "invisible")}
                 style={{ "--picture-scale": scale } as React.CSSProperties} />
@@ -198,7 +199,7 @@ export function ClickMapView({ data, path, host, project, device, from }: {
                 style={{ left: box.left, top: box.top, width: box.width, height: box.height }} />}
             </div>
             <span className="pointer-events-auto sticky bottom-2.5 left-2.5 z-[3] mt-[-38px] mb-2.5 ml-2.5 inline-flex items-center gap-1.5 rounded-full bg-surface/90 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground shadow-(--hairline)">
-              {picture.status === "loading" ? <><Loader2 className="size-3.5 animate-spin" />Loading page picture…</>
+              {picture.status === "loading" ? <span role="status" aria-label="Loading page picture" className="flex items-center gap-1.5"><Skeleton className="size-3.5 rounded-full" /><Skeleton className="h-2.5 w-40" /></span>
                 : ready ? <><Camera className="size-3.5" />Page from a session on {stamp.format(ready.taken)} ·
                   <Link className="font-semibold text-primary hover:underline" to={`/sessions/${project}/${snapshot?.session}?t=${Math.round(ready.offset)}`}>Open replay</Link></>
                 : <><ImageOff className="size-3.5" />Page picture not available · dots shown on a blank page</>}

@@ -41,7 +41,7 @@ function Replay({ project, sid }: { project: string; sid: string }) {
   if (failed?.status === 404) return <NotFound />;
   if (failed) return <PageError message={failed.message} />;
   const session = loaded.session.data;
-  if (!session || Object.values(loaded).some((part) => part.loading)) return <Loading />;
+  if (!session || Object.values(loaded).some((part) => part.loading)) return <Loading shape="replay" />;
   const [logs, network, pages, signals, notes] = [loaded.logs.data ?? [], loaded.network.data ?? [], loaded.pages.data ?? [],
     loaded.signals.data ?? [], loaded.notes.data ?? []];
   const parsedTime = startAt === null ? 0 : Number(startAt);

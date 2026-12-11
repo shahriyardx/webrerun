@@ -69,7 +69,7 @@ export default function AnalyticsPage() {
         <>
           <FunnelBuilder key={query.toString()} project={project.id} days={days} steps={steps} ranges={ranges} ran={!!funnel} />
           {error && <ErrorNote message={error} />}
-          {loading ? <Loading /> : funnel ? <FunnelResults steps={funnel} project={project.id} days={days} /> : !error && (
+          {loading ? <Loading shape="panel" /> : funnel ? <FunnelResults steps={funnel} project={project.id} days={days} /> : !error && (
             <section className={card}>
               <EmptyBox art={<GhostFunnel />} title="Map a journey to see where people leave">
                 Add at least two page paths in the order visitors take them, then run the funnel.
@@ -81,7 +81,7 @@ export default function AnalyticsPage() {
         <>
           <ClickMapForm key={query.toString()} project={project.id} days={days} path={path} device={device} pages={pages} />
           {error && <ErrorNote message={error} />}
-          {loading ? <Loading /> : clickMap ? <ClickMapResults data={clickMap} path={path} project={project} days={days} device={device} now={now} />
+          {loading ? <Loading shape="panel" /> : clickMap ? <ClickMapResults data={clickMap} path={path} project={project} days={days} device={device} now={now} />
             : !path && !error && <TopPages pages={pages} project={project.id} days={days} device={device} />}
         </>
       )}

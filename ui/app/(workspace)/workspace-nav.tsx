@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
   Activity, Bug, ChevronsUpDown, CircleUserRound, FolderOpen, House, LogOut,
   Menu, PanelLeft, Search, Settings2, Video,
 } from "lucide-react";
+import { z } from "zod";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -11,9 +12,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconTile } from "@/components/ui/icon-tile";
 import { Kbd } from "@/components/ui/kbd";
+import { sessionQuery as toSessionQuery } from "@/lib/filters";
 import { initial } from "@/lib/format";
+import { useZodForm } from "@/lib/form";
 import { api } from "@/lib/http";
 import { roleLabels, type Role } from "@/lib/models";
+
+const searchSchema = z.object({ user: z.string().trim() });
 
 export type WorkspaceProject = { id: string; name: string };
 
@@ -23,7 +28,8 @@ export function WorkspaceNav({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [query] = useSearchParams();
-  const search = useRef<HTMLInputElement>(null);
+  const search = useZodForm(searchSchema, { user: "" });
+  const { setFocus } = search;
   const [collapsed, setCollapsed] = useState(false);
   // Mobile only: the sidebar is a left sheet. Following a link or pressing Escape closes it.
   const [open, setOpen] = useState(false);
@@ -61,12 +67,12 @@ export function WorkspaceNav({
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setCollapsed(false);
-        requestAnimationFrame(() => search.current?.focus());
+        requestAnimationFrame(() => setFocus("user"));
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [setFocus]);
 
   function switchProject(id: string) {
     const destination = analytics ? "/analytics" : issues ? "/issues" : overview || (!sessions && !admin && !account) ? "/overview" : "/sessions";
@@ -116,11 +122,14 @@ export function WorkspaceNav({
           </button>
         </div>
 
-        <form action="/sessions" className="sidebar-search" role="search">
+        <form className="sidebar-search" role="search" noValidate
+          onSubmit={search.handleSubmit(({ user }) => {
+            search.reset();
+            navigate("/sessions?" + toSessionQuery({ project: project?.id, user }));
+          })}>
           <Search className="size-[18px] shrink-0" aria-hidden />
-          {project && <input type="hidden" name="project" value={project.id} />}
-          <input ref={search} name="user" type="search" placeholder="Quick Search" aria-label="Search sessions by user"
-            maxLength={512} className="nav-label" />
+          <input type="search" placeholder="Quick Search" aria-label="Search sessions by user"
+            maxLength={512} className="nav-label" {...search.register("user")} />
           <Kbd className="nav-label">⌘K</Kbd>
         </form>
 

@@ -1,4 +1,5 @@
-import { useActionState, useId, useState } from "react";
+import { useId, useState } from "react";
+import { Controller, useForm, type UseFormReturn } from "react-hook-form";
 import {
   ArrowLeftRight, Braces, Check, CircleAlert, CircleDot, Code, CodeXml, FileCode, Globe, IdCard,
   Info, Key, Laptop, Link, Package, Plus, RectangleEllipsis, ShieldCheck, SquareTerminal, Trash2, User, X,
@@ -9,9 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { formatBytes } from "@/lib/format";
+import { FieldMessage, invalid, useZodForm } from "@/lib/form";
 import type { Project } from "@/lib/models";
 import { deleteProject, saveProject, type FormState } from "./actions";
-import { formText, identifySnippet, npmInstall, npmSnippet, reactSnippet, recorderSnippet } from "./form-data";
+import {
+  identifySnippet, npmInstall, npmSnippet, projectFields, projectSchema, reactSnippet, recorderSnippet, words,
+  type ProjectBody, type ProjectFields,
+} from "./form-data";
 import {
   CodeBlock, CopyButton, FooterStatus, IconInput, Row, Section, SectionFooter, Segmented, Toggle,
   fieldLabel, fieldSurface, hint, noSpinner,
@@ -55,11 +60,14 @@ const DANGER =
   "bg-(--quiet-bg) text-destructive shadow-[0_0_0_1px_color-mix(in_srgb,var(--destructive)_30%,transparent)] hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/15";
 
 function RemoveProjectButton({ id }: { id: string }) {
-  const [state, action, pending] = useActionState(async () => deleteProject(id), {});
+  const [state, setState] = useState<FormState>({});
+  const form = useForm();
+  const pending = form.formState.isSubmitting;
+  const submit = form.handleSubmit(async () => {
+    if (window.confirm("Remove this project?")) setState(await deleteProject(id));
+  });
   return (
-    <form action={action} className="grid justify-items-end gap-1.5" onSubmit={(event) => {
-      if (!window.confirm("Remove this project?")) event.preventDefault();
-    }}>
+    <form onSubmit={submit} noValidate className="grid justify-items-end gap-1.5">
       <Button type="submit" variant="ghost" size="sm" className={DANGER} disabled={pending}>
         <Trash2 data-icon="inline-start" className="text-destructive" />{pending ? "Removing…" : "Remove project"}
       </Button>
@@ -68,16 +76,27 @@ function RemoveProjectButton({ id }: { id: string }) {
   );
 }
 
+type ProjectForm = UseFormReturn<ProjectFields, unknown, ProjectBody>;
+
 function ProjectEditor({ project, owner, ingest, recorded, onCreated }: {
   project?: Project; owner?: boolean; ingest?: string; recorded?: { sessions: number; bytes: number }; onCreated?: (name: string) => void;
 }) {
   const id = useId();
-  const [version, setVersion] = useState(0);
-  const [state, action, pending] = useActionState(async (previous: FormState, form: FormData) => {
-    const next = await saveProject(project?.id ?? "", previous, form);
-    if (!project && !next.error) onCreated?.(formText(form, "name"));
-    return next;
-  }, {});
+  const [state, setState] = useState<FormState>({});
+  const form = useZodForm(projectSchema, projectFields(project));
+  const { control, formState: { errors, isDirty, isSubmitting: pending } } = form;
+  const submit = form.handleSubmit(async (values) => {
+    const next = await saveProject(project?.id ?? "", values);
+    // The server names the origin it rejects; that belongs under the websites box.
+    if (next.error?.startsWith("invalid origin")) form.setError("origin", { message: next.error }, { shouldFocus: true });
+    else setState(next);
+    if (next.error) return;
+    form.reset(projectFields(values));
+    if (!project) onCreated?.(values.name);
+  });
+  const toggle = (name: "require_identity" | "require_consent" | "backend_session_header" | "mask_inputs" | "network_bodies", props: {
+    icon: React.ReactNode; title: string; description: React.ReactNode;
+  }) => <Controller control={control} name={name} render={({ field }) => <Toggle {...props} checked={field.value} onCheckedChange={field.onChange} />} />;
 
   return (
     <Section>
@@ -94,49 +113,52 @@ function ProjectEditor({ project, owner, ingest, recorded, onCreated }: {
         {owner && project && <div className="ml-auto"><RemoveProjectButton id={project.id} /></div>}
       </div>
 
-      <form action={action}>
+      <form onSubmit={submit} noValidate>
         {project?.key && ingest && <InstallRow id={id} ingest={ingest} projectKey={project.key} />}
 
-        <div key={JSON.stringify(project) + version}>
-          <Row title="Project name" htmlFor={id + "-name"} description="Shown in the project switcher and on every session.">
-            <IconInput id={id + "-name"} name="name" required maxLength={128} defaultValue={project?.name} placeholder="Customer portal" className="max-w-[420px]" />
-          </Row>
-          <Row title="Allowed websites" htmlFor={id + "-origins"} description="The recorder only runs on these origins. Include the scheme, and the port if there is one.">
-            <OriginsField id={id + "-origins"} initial={project?.origins ?? []} />
-          </Row>
-          <Row title="Record rate" htmlFor={id + "-rate"} description="Share of eligible visits that get recorded. Lower it to save storage on busy sites.">
-            <RateField id={id + "-rate"} initial={project?.sample_rate ?? 100} />
-          </Row>
-          <Row title="Recording rules" description="Decide when a visit is eligible and when it is uploaded." className="gap-4">
-            <div>
-              <span className={fieldLabel}>Capture mode</span>
-              <Segmented name="recording_mode" label="Capture mode" defaultValue={project?.recording_mode ?? "all"} options={[
+        <Row title="Project name" htmlFor={id + "-name"} description="Shown in the project switcher and on every session.">
+          <div className="max-w-[420px]">
+            <IconInput id={id + "-name"} placeholder="Customer portal" {...invalid(id + "-name", errors.name)} {...form.register("name")} />
+            <FieldMessage id={id + "-name"} error={errors.name} />
+          </div>
+        </Row>
+        <Row title="Allowed websites" htmlFor={id + "-origins"} description="The recorder only runs on these origins. Include the scheme, and the port if there is one.">
+          <OriginsField id={id + "-origins"} form={form} />
+        </Row>
+        <Row title="Record rate" htmlFor={id + "-rate"} description="Share of eligible visits that get recorded. Lower it to save storage on busy sites.">
+          <RateField id={id + "-rate"} form={form} />
+        </Row>
+        <Row title="Recording rules" description="Decide when a visit is eligible and when it is uploaded." className="gap-4">
+          <div>
+            <span className={fieldLabel}>Capture mode</span>
+            <Controller control={control} name="recording_mode" render={({ field }) => (
+              <Segmented name={id + "-recording-mode"} label="Capture mode" value={field.value} onValueChange={field.onChange} options={[
                 { value: "all", label: "Record eligible sessions", icon: <CircleDot /> },
                 { value: "on_error", label: "Upload when an error occurs", icon: <CircleAlert /> },
               ]} />
-            </div>
-            <PathsField initial={project?.path_prefixes ?? []} />
-            <div className="-mx-3 -my-2 grid gap-0.5">
-              <Toggle name="require_identity" icon={<IdCard />} title="Require an identified user" defaultChecked={project?.require_identity}
-                description={<>Only record after <code>webrerun.identify()</code> is called.</>} />
-              <Toggle name="require_consent" icon={<ShieldCheck />} title="Require recording consent" defaultChecked={project?.require_consent}
-                description="Wait for your site to signal the visitor agreed to be recorded." />
-              <Toggle name="backend_session_header" icon={<ArrowLeftRight />} title="Send a session ID header to the site’s backend" defaultChecked={project?.backend_session_header}
-                description="Lets your server logs link back to the replay." />
-            </div>
-          </Row>
-          <Row title="Privacy" description="What leaves the visitor’s browser. Applies to new recordings.">
-            <div className="-mx-3 -my-2 grid gap-0.5">
-              <Toggle name="mask_inputs" icon={<RectangleEllipsis />} title="Mask input values" defaultChecked={project?.mask_inputs ?? true}
-                description="Typed text is replaced with ••• before it is sent." />
-              <Toggle name="network_bodies" icon={<Braces />} title="Save text request and response bodies" defaultChecked={project?.network_bodies ?? false}
-                description="Shows payloads in the Network tab. May include personal data." />
-            </div>
-          </Row>
-        </div>
+            )} />
+          </div>
+          <PathsField id={id + "-path"} form={form} />
+          <div className="-mx-3 -my-2 grid gap-0.5">
+            {toggle("require_identity", { icon: <IdCard />, title: "Require an identified user",
+              description: <>Only record after <code>webrerun.identify()</code> is called.</> })}
+            {toggle("require_consent", { icon: <ShieldCheck />, title: "Require recording consent",
+              description: "Wait for your site to signal the visitor agreed to be recorded." })}
+            {toggle("backend_session_header", { icon: <ArrowLeftRight />, title: "Send a session ID header to the site’s backend",
+              description: "Lets your server logs link back to the replay." })}
+          </div>
+        </Row>
+        <Row title="Privacy" description="What leaves the visitor’s browser. Applies to new recordings.">
+          <div className="-mx-3 -my-2 grid gap-0.5">
+            {toggle("mask_inputs", { icon: <RectangleEllipsis />, title: "Mask input values",
+              description: "Typed text is replaced with ••• before it is sent." })}
+            {toggle("network_bodies", { icon: <Braces />, title: "Save text request and response bodies",
+              description: "Shows payloads in the Network tab. May include personal data." })}
+          </div>
+        </Row>
 
         <SectionFooter actions={<>
-          <Button type="button" variant="outline" size="sm" onClick={() => setVersion((n) => n + 1)}>Discard</Button>
+          <Button type="button" variant="outline" size="sm" disabled={!isDirty || pending} onClick={() => form.reset()}>Discard</Button>
           <Button type="submit" size="sm" disabled={pending}><Check data-icon="inline-start" />{pending ? "Saving…" : project ? "Save project" : "Create project"}</Button>
         </>}>
           <FooterStatus state={state}><Info />Changes apply to sessions that start after you save.</FooterStatus>
@@ -146,7 +168,6 @@ function ProjectEditor({ project, owner, ingest, recorded, onCreated }: {
   );
 }
 
-/** A list edited one entry at a time; text still in the box is saved too. */
 const installMethods = [
   { value: "script", label: "Script tag", icon: <CodeXml /> },
   { value: "npm", label: "npm", icon: <Package /> },
@@ -163,7 +184,7 @@ function InstallRow({ id, ingest, projectKey }: { id: string; ingest: string; pr
   const [method, setMethod] = useState("script");
   return (
     <Row icon={<CodeXml className="text-primary" />} title="Install the recorder" description={installHelp[method]}>
-      <Segmented name={id + "-install"} label="Install method" defaultValue="script" onValueChange={setMethod} options={installMethods} />
+      <Segmented name={id + "-install"} label="Install method" value={method} onValueChange={setMethod} options={installMethods} />
       {method === "script" ? <>
         <CodeBlock icon={<CodeXml />} title="Recorder snippet" code={recorderSnippet(ingest, projectKey)} />
         <CodeBlock icon={<User />} title="Identify snippet" note="optional, after sign-in" code={identifySnippet} />
@@ -184,21 +205,29 @@ function InstallRow({ id, ingest, projectKey }: { id: string; ingest: string; pr
   );
 }
 
-function useDraftList(initial: string[]) {
-  const [items, setItems] = useState(initial);
-  const [draft, setDraft] = useState("");
-  const add = () => {
-    setItems([...new Set([...items, ...draft.split(/[\s,]+/).filter(Boolean)])]);
-    setDraft("");
+/**
+ * A list edited one entry at a time. The box is its own form field (`draft`), checked as you type; Enter adds what it
+ * holds to the list, and text still in it when the form is saved is saved too.
+ */
+function useDraftList(form: ProjectForm, list: "origins" | "path_prefixes", draft: "origin" | "path") {
+  const items = form.watch(list);
+  const add = async () => {
+    const text = form.getValues(draft);
+    // Touched, so a shown error clears as soon as the text is fixed.
+    form.setValue(draft, text, { shouldTouch: true });
+    if (!(await form.trigger(draft))) return false;
+    form.setValue(list, [...new Set([...form.getValues(list), ...words(text)])], { shouldDirty: true });
+    form.setValue(draft, "", { shouldDirty: true });
+    return true;
   };
-  const remove = (item: string) => setItems(items.filter((value) => value !== item));
-  return { items, draft, setDraft, add, remove, value: [...items, draft.trim()].filter(Boolean).join("\n") };
+  const remove = (item: string) => form.setValue(list, items.filter((value) => value !== item), { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+  return { items, add, remove };
 }
 
-function OriginsField({ id, initial }: { id: string; initial: string[] }) {
-  const list = useDraftList(initial);
+function OriginsField({ id, form }: { id: string; form: ProjectForm }) {
+  const list = useDraftList(form, "origins", "origin");
+  const error = form.formState.errors.origin;
   return <>
-    <input type="hidden" name="origins" value={list.value} />
     {list.items.length > 0 && (
       <ul className="overflow-hidden rounded-xl shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent)]">
         {list.items.map((origin) => {
@@ -214,22 +243,26 @@ function OriginsField({ id, initial }: { id: string; initial: string[] }) {
         })}
       </ul>
     )}
-    <div className="flex gap-2">
-      <IconInput id={id} icon={<Link />} className="flex-1" inputClassName="font-mono text-[13px]" placeholder="https://app.example.com"
-        value={list.draft} onChange={(event) => list.setDraft(event.target.value)}
-        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); list.add(); } }} />
-      <Button type="button" variant="tonal" onClick={list.add}><Plus data-icon="inline-start" />Add website</Button>
+    <div>
+      <div className="flex gap-2">
+        <IconInput id={id} icon={<Link />} className="flex-1" inputClassName="font-mono text-[13px]" placeholder="https://app.example.com"
+          {...invalid(id, error)} {...form.register("origin")}
+          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void list.add(); } }} />
+        <Button type="button" variant="tonal" onClick={() => void list.add()}><Plus data-icon="inline-start" />Add website</Button>
+      </div>
+      <FieldMessage id={id} error={error} />
     </div>
   </>;
 }
 
-function PathsField({ initial }: { initial: string[] }) {
-  const list = useDraftList(initial);
+function PathsField({ id, form }: { id: string; form: ProjectForm }) {
+  const list = useDraftList(form, "path_prefixes", "path");
   const [adding, setAdding] = useState(false);
+  const error = form.formState.errors.path;
+  const draft = form.register("path");
   return (
     <div>
       <span className={fieldLabel}>Page paths</span>
-      <input type="hidden" name="path_prefixes" value={list.value} />
       <div className="flex flex-wrap items-center gap-2">
         {list.items.map((path) => (
           <span key={path} className="inline-flex h-8 items-center overflow-hidden rounded-full bg-(--quiet-bg) text-[13px] shadow-(--quiet-ring) transition-shadow hover:shadow-(--quiet-hover)">
@@ -238,42 +271,51 @@ function PathsField({ initial }: { initial: string[] }) {
               className="grid h-full place-items-center pr-2.5 pl-1 text-muted-foreground hover:text-destructive"><X className="size-4" /></button>
           </span>
         ))}
-        {adding ? (
-          <input autoFocus aria-label="Page path" placeholder="/checkout" value={list.draft}
+        {adding || error ? (
+          <input autoFocus aria-label="Page path" placeholder="/checkout" {...invalid(id, error)} {...draft}
             className={cn("h-8 w-40 rounded-full px-3 font-mono text-[13px] outline-none placeholder:text-muted-foreground", fieldSurface)}
-            onChange={(event) => list.setDraft(event.target.value)}
-            onBlur={() => { list.add(); setAdding(false); }}
+            onBlur={(event) => {
+              void draft.onBlur(event);
+              // A valid path is added when the box is left; a wrong one stays open with its error.
+              void list.add().then((added) => { if (added) setAdding(false); });
+            }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") { event.preventDefault(); list.add(); }
-              if (event.key === "Escape") { list.setDraft(""); setAdding(false); }
+              if (event.key === "Enter") { event.preventDefault(); void list.add(); }
+              if (event.key === "Escape") { form.setValue("path", "", { shouldValidate: true }); setAdding(false); }
             }} />
         ) : (
           <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}><Plus data-icon="inline-start" />Add path</Button>
         )}
       </div>
+      <FieldMessage id={id} error={error} />
       <p className={cn(hint, "mt-2")}>Each path includes its subpaths. Leave empty to record every allowed page.</p>
     </div>
   );
 }
 
-function RateField({ id, initial }: { id: string; initial: number }) {
-  const [rate, setRate] = useState(String(initial));
-  const percent = Math.min(100, Math.max(0, Number(rate) || 0));
+function RateField({ id, form }: { id: string; form: ProjectForm }) {
+  const rate = form.watch("sample_rate");
+  const percent = Math.min(100, Math.max(0, rate || 0));
+  const error = form.formState.errors.sample_rate;
   return (
-    <div className="flex items-center gap-[18px]">
-      <div className="flex-1">
-        <input id={id} type="range" min={0} max={100} step={1} value={percent} onChange={(event) => setRate(event.target.value)}
-          style={{ "--v": percent + "%" } as React.CSSProperties}
-          className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[linear-gradient(to_right,var(--primary)_var(--v),color-mix(in_srgb,var(--foreground)_12%,transparent)_var(--v))] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_0_0_1px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.3),0_0_0_5px_color-mix(in_srgb,var(--primary)_12%,transparent)] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_0_0_1px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.3),0_0_0_5px_color-mix(in_srgb,var(--primary)_12%,transparent)]" />
-        <div className="mt-2.5 flex justify-between font-mono text-[11px] text-muted-foreground">
-          <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+    <div>
+      <div className="flex items-center gap-[18px]">
+        <div className="flex-1">
+          <input id={id} type="range" min={0} max={100} step={1} value={percent}
+            onChange={(event) => form.setValue("sample_rate", Number(event.target.value), { shouldDirty: true, shouldValidate: true })}
+            style={{ "--v": percent + "%" } as React.CSSProperties}
+            className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[linear-gradient(to_right,var(--primary)_var(--v),color-mix(in_srgb,var(--foreground)_12%,transparent)_var(--v))] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_0_0_1px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.3),0_0_0_5px_color-mix(in_srgb,var(--primary)_12%,transparent)] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_0_0_1px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.3),0_0_0_5px_color-mix(in_srgb,var(--primary)_12%,transparent)]" />
+          <div className="mt-2.5 flex justify-between font-mono text-[11px] text-muted-foreground">
+            <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+          </div>
         </div>
+        <label className={cn("flex h-10 w-24 items-center justify-end gap-1 rounded-full px-3.5 font-mono text-sm font-medium", fieldSurface)}>
+          <input type="number" step="any" aria-label="Record rate (%)" {...invalid(id, error)} {...form.register("sample_rate", { valueAsNumber: true })}
+            className={cn("w-full min-w-0 bg-transparent text-right outline-none", noSpinner)} />
+          <span className="text-muted-foreground">%</span>
+        </label>
       </div>
-      <label className={cn("flex h-10 w-24 items-center justify-end gap-1 rounded-full px-3.5 font-mono text-sm font-medium", fieldSurface)}>
-        <input name="sample_rate" type="number" min="0" max="100" step="any" required aria-label="Record rate (%)" value={rate}
-          onChange={(event) => setRate(event.target.value)} className={cn("w-full min-w-0 bg-transparent text-right outline-none", noSpinner)} />
-        <span className="text-muted-foreground">%</span>
-      </label>
+      <FieldMessage id={id} error={error} />
     </div>
   );
 }

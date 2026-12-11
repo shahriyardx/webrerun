@@ -1,9 +1,9 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowDownRight, ArrowUpRight, Bug, Clock3, CloudOff, Database, FileText, Globe, TriangleAlert, Users, Video } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Bug, CircleCheck, Clock3, CloudOff, Globe, Users, Video } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { cn } from "@/lib/utils";
 import { type SessionFilters, sessionQuery } from "@/lib/filters";
 import { duration, formatBytes } from "@/lib/format";
@@ -48,192 +48,209 @@ export function sessionListHref(filters: SessionFilters) {
   return "/sessions?" + sessionQuery(filters);
 }
 
+/** "24 hours", "7 days" or "30 days". */
+export function periodName(days: number) {
+  return days === 1 ? "24 hours" : days + " days";
+}
+
+/** A baseline exists only when the previous period was queried and recorded something. */
+export function hasBaseline(overview: Overview) {
+  return overview.comparison_available && overview.previous.sessions > 0;
+}
+
 function percentage(rate: number | null) {
   return rate === null ? "—" : decimal.format(rate) + "%";
 }
 
-function Trend({ delta, unit, favorable }: { delta: number | null; unit: string; favorable?: boolean }) {
-  if (delta === null) return <Badge variant="secondary">No baseline</Badge>;
+function Trend({ delta, unit, favorable }: { delta: number; unit: string; favorable?: boolean }) {
   const direction = Math.abs(delta) < .05 ? 0 : Math.sign(delta);
-  const sign = direction < 0 ? "−" : direction > 0 ? "+" : "";
-  const Arrow = direction < 0 ? ArrowDownRight : ArrowUpRight;
+  const Arrow = direction < 0 ? ArrowDown : ArrowUp;
+  const tone = !direction || favorable === undefined ? "secondary" : (direction > 0) === favorable ? "success" : "destructive";
   return (
-    <Badge variant={!direction ? "secondary" : favorable === false ? "destructive" : favorable ? "success" : "secondary"}>
-      {direction !== 0 && <Arrow aria-hidden />}{sign}{decimal.format(direction ? Math.abs(delta) : 0)}{unit}
+    <Badge variant={tone} className="gap-0.5 px-1.5 tracking-normal">
+      {direction !== 0 && <Arrow aria-hidden />}
+      {direction > 0 ? <span className="sr-only">up </span> : direction < 0 && <span className="sr-only">down </span>}
+      {decimal.format(direction ? Math.abs(delta) : 0)}{unit}
     </Badge>
   );
 }
 
-function Sparkline({ data, field, color }: { data: ActivityHour[]; field: "sessions" | "error_sessions"; color: string }) {
-  if (data.length < 2 || !data.some((hour) => hour[field])) return <div className="h-11" aria-hidden />;
-  const maximum = Math.max(...data.map((hour) => hour[field]));
-  const points = data.map((hour, index) => `${(index / (data.length - 1) * 200).toFixed(1)},${(40 - hour[field] / maximum * 34).toFixed(1)}`);
-  const id = "spark-" + field;
-  return (
-    <svg className="-mx-5 mt-3 block h-11 w-[calc(100%+2.5rem)]" viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden>
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor={color} stopOpacity=".22" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon points={"0,44 " + points.join(" ") + " 200,44"} fill={"url(#" + id + ")"} />
-      <polyline points={points.join(" ")} fill="none" stroke={color} strokeWidth={1.8} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 export function OverviewStats({ overview, days }: { overview: Overview; days: number }) {
-  const { current, previous, comparison_available } = overview;
+  const { current, previous } = overview;
+  const baseline = hasBaseline(overview);
   const errorRate = share(current.error_sessions, current.sessions);
   const identifiedShare = share(current.identified_sessions, current.sessions);
   const failureRate = share(current.failed_requests, current.network_requests);
-  const compareLabel = days === 7 ? "vs last week" : days === 1 ? "vs prior 24h" : "vs prior 30 days";
+  const sessionsDelta = change(current.sessions, previous.sessions);
+  const compareLabel = days === 7 ? "vs last week" : days === 1 ? "vs prior 24 hours" : "vs prior 30 days";
   const stats = [
-    { title: "Sessions", value: integer.format(current.sessions), delta: change(current.sessions, previous.sessions),
-      favorableWhenUp: true, spark: "sessions" as const, icon: Video, tone: "primary" as TileTone, color: "var(--chart-1)" },
+    { title: "Sessions", value: integer.format(current.sessions), delta: sessionsDelta, up: true, icon: Video, color: "text-chart-1",
+      note: baseline && sessionsDelta !== null ? compareLabel : "in the last " + periodName(days) },
     { title: "Unique users", value: integer.format(current.unique_users), delta: change(current.unique_users, previous.unique_users),
-      favorableWhenUp: true, icon: Users, tone: "emerald" as TileTone,
+      up: true, icon: Users, color: "text-chart-2",
       note: identifiedShare === null ? "No sessions to identify" : percentage(identifiedShare) + " of sessions identified",
       definition: "Distinct recorded user IDs, using email when a user ID is unavailable." },
-    { title: "Sessions with errors", value: percentage(errorRate),
-      delta: change(errorRate, share(previous.error_sessions, previous.sessions), "points"), unit: " pt",
-      favorableWhenUp: false, note: integer.format(current.error_sessions) + " affected sessions",
-      icon: TriangleAlert, tone: "red" as TileTone, spark: "error_sessions" as const, color: "var(--destructive)" },
+    { title: "Sessions with errors", value: percentage(errorRate), unit: " pt",
+      delta: change(errorRate, share(previous.error_sessions, previous.sessions), "points"), up: false,
+      note: integer.format(current.error_sessions) + " affected " + (current.error_sessions === 1 ? "session" : "sessions"),
+      icon: Bug, color: "text-destructive" },
     { title: "Failed requests", value: integer.format(current.failed_requests), delta: change(current.failed_requests, previous.failed_requests),
-      favorableWhenUp: false, icon: CloudOff, tone: "amber" as TileTone,
+      up: false, icon: CloudOff, color: "text-warning",
       note: failureRate === null ? "No requests recorded" : percentage(failureRate) + " of requests" },
     { title: "Median session", value: current.sessions ? duration(current.median_duration_ms) : "—",
       delta: change(current.sessions ? current.median_duration_ms : null, previous.sessions ? previous.median_duration_ms : null),
-      icon: Clock3, tone: "violet" as TileTone,
-      note: current.sessions ? decimal.format(current.pageviews / current.sessions) + " pages per session on average" : undefined },
+      icon: Clock3, color: "text-chart-4",
+      note: current.sessions ? pagesPerSession(current.pageviews / current.sessions) : "No sessions yet" },
   ];
 
   return (
-    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" aria-label="Overview metrics">
-      {stats.map(({ title, value, delta, unit = "%", favorableWhenUp, spark, note, definition, icon: Icon, tone, color }) => (
-        <Card key={title} className="min-w-0 gap-0 pb-0">
-          <CardHeader className="flex items-center gap-2.5">
-            <IconTile tone={tone}><Icon /></IconTile>
-            <CardTitle title={definition} className="font-medium text-muted-foreground"><h2>{title}</h2></CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col">
-            <p className="mt-4 text-[2rem] leading-none font-semibold tracking-[-0.03em] tabular-nums">{value}</p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              {comparison_available ? (
-                <>
-                  <Trend delta={delta} unit={unit} favorable={delta === null || favorableWhenUp === undefined ? undefined : (delta > 0) === favorableWhenUp} />
-                  {delta !== null && <span>{compareLabel}</span>}
-                </>
-              ) : <span>Comparison unavailable</span>}
-            </div>
-            {note && <p className="mt-1.5 text-xs text-muted-foreground">{note}</p>}
-            <div className="mt-auto">
-              {spark ? <Sparkline data={overview.hourly} field={spark} color={color!} /> : <div className="h-5" aria-hidden />}
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </section>
-  );
-}
-
-function Rankings({ title, description, entries, empty, errors = false, icon: Icon, tone }: {
-  title: string;
-  description: string;
-  icon: typeof Globe;
-  tone: TileTone;
-  entries: { label: string; value: number; href?: string }[];
-  empty: string;
-  errors?: boolean;
-}) {
-  const top = entries[0]?.value ?? 0;
-  return (
-    <Card className="min-w-0 gap-4">
-      <CardHeader className="flex items-center gap-3">
-        <IconTile tone={tone}><Icon /></IconTile>
-        <div className="grid gap-0.5"><CardTitle className="text-base"><h2>{title}</h2></CardTitle><CardDescription>{description}</CardDescription></div>
-      </CardHeader>
-      <CardContent>
-        {!entries.length ? <p className="py-6 text-sm text-muted-foreground">{empty}</p> : (
-          <ul className="grid gap-2.5">
-            {entries.map(({ label, value, href }) => (
-              <li key={label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
-                {href ? (
-                  <Link to={href} className="truncate rounded-sm font-mono text-xs hover:text-primary hover:underline" title={label}>{label}</Link>
-                ) : <span className="truncate font-mono text-xs" title={label}>{label}</span>}
-                <span className="text-xs font-semibold tabular-nums">{integer.format(value)}</span>
-                <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-                  <span className={cn("block h-full rounded-full", errors ? "bg-destructive" : "bg-chart-1")} style={{ width: percentage(share(value, top)) }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
+    <Card className="gap-0 py-0">
+      <section className="grid grid-cols-2 gap-px bg-foreground/7 lg:grid-cols-5" aria-label="Overview metrics">
+        {stats.map(({ title, value, delta, unit = "%", up, note, definition, icon: Icon, color }) => (
+          <div key={title} className="grid min-w-0 content-start gap-0.5 bg-surface px-5 pt-3.5 pb-4 last:col-span-2 lg:last:col-span-1">
+            <h2 title={definition} className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
+              <Icon className={cn("size-4 shrink-0", color)} aria-hidden />{title}
+            </h2>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xl leading-tight font-semibold tracking-[-0.02em] tabular-nums">
+              {value}
+              {baseline && delta !== null && <Trend delta={delta} unit={unit} favorable={up} />}
+            </p>
+            <p className="text-xs text-muted-foreground">{note}</p>
+          </div>
+        ))}
+      </section>
     </Card>
   );
 }
 
-export function TopErrors({ errors, filters }: { errors: Overview["top_errors"]; filters: SessionFilters }) {
+function PanelHeader({ title, description }: { title: string; description: string }) {
   return (
-    <Rankings title="Top errors" description="By affected sessions" empty="No console errors in this period." errors icon={Bug} tone="red"
-      entries={errors.map(({ message, sessions }) => ({
-        label: message,
-        value: sessions,
-        href: message && textEncoder.encode(message).length <= 512
-          ? sessionListHref({ ...filters, log: message, errors: "true" }) : undefined,
-      }))} />
+    <CardHeader className="gap-0.5">
+      <CardTitle className="font-semibold"><h2>{title}</h2></CardTitle>
+      <CardDescription className="text-[13px]">{description}</CardDescription>
+    </CardHeader>
+  );
+}
+
+function Meter({ width, className }: { width: string; className?: string }) {
+  return (
+    <span className="col-span-2 h-[5px] overflow-hidden rounded-full bg-surface-high" aria-hidden>
+      <span className={cn("block h-full rounded-full bg-chart-1", className)} style={{ width }} />
+    </span>
+  );
+}
+
+function Rankings({ entries, errors = false }: { entries: { label: string; value: number; href?: string }[]; errors?: boolean }) {
+  const top = entries[0]?.value ?? 0;
+  return (
+    <ul className="grid content-start gap-3">
+      {entries.map(({ label, value, href }) => (
+        <li key={label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
+          {href ? (
+            <Link to={href} className="truncate rounded-sm font-mono text-xs hover:text-primary hover:underline" title={label}>{label}</Link>
+          ) : <span className="truncate font-mono text-xs" title={label}>{label}</span>}
+          <span className="text-[12.5px] font-semibold tabular-nums">{integer.format(value)}</span>
+          <Meter width={percentage(share(value, top))} className={errors ? "bg-destructive" : undefined} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A one-row card for a panel that has nothing to break down. */
+export function SlimNote({ heading, icon, children, note }: { heading: string; icon: ReactNode; children: ReactNode; note: string }) {
+  return (
+    <Card className="flex-row flex-wrap items-center gap-x-2.5 gap-y-0.5 py-3 pr-4 pl-[18px] [&_svg]:size-[18px] [&_svg]:shrink-0">
+      <h2 className="sr-only">{heading}</h2>
+      {icon}
+      <span>{children}</span>
+      <span className="text-[12.5px] text-muted-foreground">{note}</span>
+    </Card>
+  );
+}
+
+export function TopErrors({ errors, affected, filters, days }: {
+  errors: Overview["top_errors"];
+  affected: number;
+  filters: SessionFilters;
+  days: number;
+}) {
+  if (!errors.length) {
+    return (
+      <SlimNote heading="Top errors" icon={<CircleCheck className="text-success" aria-hidden />} note={"in the last " + periodName(days)}>
+        No console errors
+      </SlimNote>
+    );
+  }
+  return (
+    <Card className="min-w-0 gap-3 pb-0">
+      <PanelHeader title="Top errors" description="By affected sessions" />
+      <CardContent className="flex-1">
+        <Rankings errors entries={errors.map(({ message, sessions }) => ({
+          label: message,
+          value: sessions,
+          href: message && textEncoder.encode(message).length <= 512
+            ? sessionListHref({ ...filters, log: message, errors: "true" }) : undefined,
+        }))} />
+      </CardContent>
+      <div className="flex flex-wrap items-center gap-2 border-t border-foreground/7 py-2.5 pr-3.5 pl-5 text-[13px] text-muted-foreground">
+        <span>{integer.format(affected)} {affected === 1 ? "session" : "sessions"} had errors</span>
+        <Link to={sessionListHref({ ...filters, errors: "true" })}
+          className="ml-auto inline-flex items-center gap-0.5 rounded-sm font-medium text-primary hover:underline">
+          Open sessions<ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </div>
+    </Card>
   );
 }
 
 export function VisitedPages({ pages }: { pages: Overview["pages"] }) {
   return (
-    <Rankings title="Most visited pages" description="Page views" empty="No page views in this period." icon={FileText} tone="sky"
-      entries={pages.map(({ url, views }) => ({ label: url, value: views }))} />
+    <Card className="min-w-0 gap-3">
+      <PanelHeader title="Most visited pages" description="Page views" />
+      <CardContent>
+        {pages.length
+          ? <Rankings entries={pages.map(({ url, views }) => ({ label: url, value: views }))} />
+          : <p className="py-4 text-sm text-muted-foreground">No page views in this period.</p>}
+      </CardContent>
+    </Card>
   );
 }
 
 export function BrowserShare({ browsers }: { browsers: Overview["browsers"] }) {
+  if (browsers.length < 2) {
+    const [only] = browsers;
+    return (
+      <SlimNote heading="Browsers" icon={<Globe className="text-muted-foreground" aria-hidden />}
+        note={only ? "one browser, so no breakdown" : "no sessions in this period"}>
+        {!only ? "No browser data" : only.sessions === 1 ? "The only session used " + only.browser
+          : "All " + integer.format(only.sessions) + " sessions used " + only.browser}
+      </SlimNote>
+    );
+  }
   const known = browsers.slice(0, browsers.length > 5 ? 4 : 5);
   const remainder = browsers.slice(known.length).reduce((sum, browser) => sum + browser.sessions, 0);
   const groups = remainder ? [...known, { browser: "Other browsers", sessions: remainder }] : known;
   const total = groups.reduce((sum, browser) => sum + browser.sessions, 0);
-  const legend = [];
-  let cursor = 0;
-  for (const [index, { browser, sessions }] of groups.entries()) {
-    const start = cursor;
-    const rate = share(sessions, total) ?? 0;
-    cursor += rate;
-    legend.push({ browser, rate, color: `var(--chart-${index + 1})`, start, end: cursor });
-  }
-  const arcs = legend.map(({ color, start, end }) => `${color} ${start}% ${end}%`).join(", ");
 
   return (
-    <Card className="min-w-0 gap-4">
-      <CardHeader className="flex items-center gap-3">
-        <IconTile tone="violet"><Globe /></IconTile>
-        <div className="grid gap-0.5"><CardTitle className="text-base"><h2>Browsers</h2></CardTitle><CardDescription>Share of sessions</CardDescription></div>
-      </CardHeader>
+    <Card className="min-w-0 gap-3">
+      <PanelHeader title="Browsers" description="Share of sessions" />
       <CardContent>
-        {total ? (
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="grid size-24 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(${arcs})` }} aria-hidden>
-              <div className="grid size-[4.5rem] place-items-center rounded-full bg-surface text-center">
-                <div><span className="block text-lg leading-none font-semibold tabular-nums">{integer.format(browsers.length)}</span><span className="text-[.625rem] text-muted-foreground">{browsers.length === 1 ? "browser" : "browsers"}</span></div>
-              </div>
-            </div>
-            <ul className="flex min-w-24 flex-1 flex-col gap-2 text-xs">
-              {legend.map(({ browser, rate, color }) => (
-                <li key={browser} className="flex items-center gap-2">
-                  <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: color }} aria-hidden />
-                  <span className="min-w-0 break-words">{browser}</span>
-                  <strong className="ml-auto font-medium tabular-nums">{percentage(rate)}</strong>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : <p className="py-6 text-sm text-muted-foreground">No sessions in this period.</p>}
+        <ul className="grid gap-3">
+          {groups.map(({ browser, sessions }) => {
+            const rate = percentage(share(sessions, total));
+            return (
+              <li key={browser} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-[13px]">
+                <span className="truncate" title={browser}>{browser}</span>
+                <span className="text-[12.5px] font-semibold tabular-nums">
+                  {rate}<small className="ml-1.5 text-xs font-normal text-muted-foreground">{integer.format(sessions)}</small>
+                </span>
+                <Meter width={rate} />
+              </li>
+            );
+          })}
+        </ul>
       </CardContent>
     </Card>
   );
@@ -242,36 +259,42 @@ export function BrowserShare({ browsers }: { browsers: Overview["browsers"] }) {
 export function StorageBreakdown({ storage }: { storage: Storage }) {
   const total = storage.screen_bytes + storage.index_bytes;
   const screenShare = share(storage.screen_bytes, total) ?? 0;
-  const facts = [
-    ["Screen data", formatBytes(storage.screen_bytes)],
-    ["Search index", formatBytes(storage.index_bytes)],
-    ["Avg. screen data per session", storage.retained_sessions ? formatBytes(Math.round(storage.screen_bytes / storage.retained_sessions)) : "—"],
-    ["Oldest retained session", storage.oldest_started_at ? retainedDate.format(storage.oldest_started_at) : "—"],
+  const facts: [string, string, string?][] = [
+    ["Screen data", formatBytes(storage.screen_bytes), "bg-chart-1"],
+    ["Search index", formatBytes(storage.index_bytes), "bg-chart-2"],
+    ["Avg. per session", storage.retained_sessions ? formatBytes(Math.round(storage.screen_bytes / storage.retained_sessions)) : "—"],
+    ["Oldest session", storage.oldest_started_at ? retainedDate.format(storage.oldest_started_at) : "—"],
   ];
 
   return (
-    <Card className="min-w-0 gap-4">
-      <CardHeader className="flex items-center gap-3">
-        <IconTile tone="teal"><Database /></IconTile>
-        <div className="grid gap-0.5"><CardTitle className="text-base"><h2>Storage</h2></CardTitle><CardDescription>All projects · retained recordings and index</CardDescription></div>
-      </CardHeader>
-      <CardContent>
-        <p className="text-[1.625rem] leading-none font-semibold tracking-tight tabular-nums">{formatBytes(total)}</p>
-        <div className="my-3 flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+    <Card className="@container min-w-0 gap-3">
+      <PanelHeader title="Storage" description="All projects · recordings and index" />
+      <CardContent className="grid gap-3">
+        <p className="text-2xl leading-tight font-semibold tracking-[-0.02em] tabular-nums">
+          {formatBytes(total)}<small className="ml-1.5 text-[12.5px] font-normal tracking-normal text-muted-foreground">retained</small>
+        </p>
+        <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-surface-high" aria-hidden>
           {total > 0 && <>
             <span className="bg-chart-1" style={{ width: screenShare + "%" }} />
             <span className="flex-1 bg-chart-2" />
           </>}
         </div>
-        <dl className="grid grid-cols-2 gap-2">
-          {facts.map(([label, value]) => (
+        <dl className="grid grid-cols-2 gap-2 @lg:grid-cols-4">
+          {facts.map(([label, value, swatch]) => (
             <div key={label} className="rounded-xl bg-surface-box px-3 py-2">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="mt-0.5 font-semibold tabular-nums">{value}</dd>
+              <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {swatch && <span className={cn("size-2 shrink-0 rounded-xs", swatch)} aria-hidden />}{label}
+              </dt>
+              <dd className="mt-px font-semibold tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
       </CardContent>
     </Card>
   );
+}
+
+function pagesPerSession(pages: number) {
+  const value = decimal.format(pages);
+  return value + (value === "1" ? " page" : " pages") + " per session";
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render as renderPlain, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderPlain, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { MemoryRouter, useLocation, type Location } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
@@ -74,15 +74,23 @@ test("set filters show as chips that remove only their own key", () => {
   expect(within(chips).queryByRole("link", { name: /Slow/ })).toBeNull();
 });
 
-test("user search applies on Enter, and slash focuses it", () => {
+test("user search applies on Enter, and slash focuses it", async () => {
   render(<Filters filters={{ project: project.id, dead_clicks: "true", url: "/cart" }} />);
   const user = screen.getByRole<HTMLInputElement>("searchbox", { name: "User" });
   fireEvent.keyDown(document.body, { key: "/" });
   expect(document.activeElement).toBe(user);
   fireEvent.change(user, { target: { value: "maya@example.test" } });
   fireEvent.submit(user.form!);
-  expect(pushed()).toEqual({ project: project.id, dead_clicks: "true", url: "/cart", user: "maya@example.test" });
-  expect(new FormData(user.form!).get("project")).toBe(project.id);
+  await waitFor(() => expect(pushed()).toEqual({ project: project.id, dead_clicks: "true", url: "/cart", user: "maya@example.test" }));
+});
+
+test("clearing the user search removes only that filter", async () => {
+  render(<Filters filters={{ project: project.id, errors: "true", user: "maya@example.test" }} />);
+  const user = screen.getByRole<HTMLInputElement>("searchbox", { name: "User" });
+  expect(user.value).toBe("maya@example.test");
+  fireEvent.change(user, { target: { value: "   " } });
+  fireEvent.submit(user.form!);
+  await waitFor(() => expect(pushed()).toEqual({ project: project.id, errors: "true" }));
 });
 
 test("date presets apply at once, and the default range sends neither date", () => {

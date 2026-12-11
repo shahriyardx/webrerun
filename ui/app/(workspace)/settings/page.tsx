@@ -1,13 +1,17 @@
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import type { FieldError } from "react-hook-form";
+import { z } from "zod";
 import { CircleAlert, CircleCheck, Fingerprint, Info, Lock, LogOut, MonitorSmartphone, Plus, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
 
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { IconTile } from "@/components/ui/icon-tile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldMessage, invalid, password, useZodForm } from "@/lib/form";
 import { api, ApiError, apiMessage } from "@/lib/http";
 import { roleLabels } from "@/lib/models";
 import { addPasskey, canAddPasskey, passkeyError, type Passkey } from "@/lib/passkey";
@@ -43,50 +47,72 @@ export default function AccountPage() {
   );
 }
 
+const passwordSchema = z.object({
+  current: z.string().min(1, "Enter your current password."),
+  password,
+});
+
 function PasswordCard() {
-  const [state, action, pending] = useActionState(async (_previous: Result, form: FormData): Promise<Result> => {
+  const [status, setStatus] = useState<Result>({});
+  const form = useZodForm(passwordSchema, { current: "", password: "" });
+  const { errors, isSubmitting } = form.formState;
+  const submit = form.handleSubmit(async (values) => {
+    setStatus({});
     try {
-      await api("/api/me/password", { method: "PUT", body: JSON.stringify({ current: form.get("current"), password: form.get("password") }) });
-      return { ok: "Password changed. Other devices are signed out." };
+      await api("/api/me/password", { method: "PUT", body: JSON.stringify(values) });
+      form.reset();
+      setStatus({ ok: "Password changed. Other devices are signed out." });
     } catch (error) {
-      return { error: apiMessage(error) };
+      const message = apiMessage(error);
+      // A wrong current password belongs under that field; anything else goes in the footer.
+      if (error instanceof ApiError && error.status === 401) form.setError("current", { message: "Current password is wrong." }, { shouldFocus: true });
+      else setStatus({ error: message });
     }
-  }, {});
+  });
   return (
-    <form action={action}>
+    <form onSubmit={submit} noValidate>
       <SettingsCard icon={Lock} title="Password" description="Change the password you sign in with.">
         <Row title="Change password" description="Enter your current password, then the new one. Use 8 to 72 characters.">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="account-current" label="Current password">
-              <PasswordInput id="account-current" name="current" autoComplete="current-password" required className={FIELD} />
+            <Field id="account-current" label="Current password" error={errors.current}>
+              <PasswordInput id="account-current" autoComplete="current-password" className={FIELD} {...invalid("account-current", errors.current)} {...form.register("current")} />
             </Field>
-            <Field id="account-password" label="New password">
-              <PasswordInput id="account-password" name="password" autoComplete="new-password" minLength={8} maxLength={72} required className={FIELD} />
+            <Field id="account-password" label="New password" error={errors.password}>
+              <PasswordInput id="account-password" autoComplete="new-password" className={FIELD} {...invalid("account-password", errors.password)} {...form.register("password")} />
             </Field>
           </div>
         </Row>
-        <Footer status={state} icon={Info} note="Other devices are signed out when it changes.">
-          <Button type="submit" size="sm" className={BTN} disabled={pending}>{pending ? "Saving…" : "Change password"}</Button>
+        <Footer status={status} icon={Info} note="Other devices are signed out when it changes.">
+          <Button type="submit" size="sm" className={BTN} disabled={isSubmitting}>{isSubmitting ? "Saving…" : "Change password"}</Button>
         </Footer>
       </SettingsCard>
     </form>
   );
 }
 
+const passkeySchema = z.object({
+  name: z.string().trim().min(1, "Give the passkey a name.").max(64, "Use at most 64 characters."),
+});
+
 function PasskeysCard() {
   const passkeys = useApi<Passkey[]>("/api/me/passkeys");
   const [supported] = useState(canAddPasskey);
   const [removing, setRemoving] = useState("");
-  const [state, action, pending] = useActionState(async (_previous: AddResult, form: FormData): Promise<AddResult> => {
+  const [state, setState] = useState<AddResult>({});
+  const form = useZodForm(passkeySchema, { name: "" });
+  const { errors, isSubmitting: pending } = form.formState;
+  const submit = form.handleSubmit(async ({ name }) => {
+    setState({});
     try {
-      const passkey = await addPasskey(String(form.get("name")).trim());
+      const passkey = await addPasskey(name);
       refresh();
-      return { ok: "Passkey “" + passkey.name + "” added." };
+      form.reset();
+      setState({ ok: "Passkey “" + passkey.name + "” added." });
     } catch (error) {
       // The server asks for a recent sign-in before a new passkey can be added.
-      return { error: passkeyError(error), again: error instanceof ApiError && error.status === 401 };
+      setState({ error: passkeyError(error), again: error instanceof ApiError && error.status === 401 });
     }
-  }, {});
+  });
   const [removeError, setRemoveError] = useState("");
 
   async function remove(passkey: Passkey) {
@@ -104,11 +130,13 @@ function PasskeysCard() {
 
   const list = passkeys.data ?? [];
   return (
-    <form action={action}>
+    <form onSubmit={submit} noValidate>
       <SettingsCard icon={Fingerprint} title="Passkeys" description="Sign in with your fingerprint, face, or device PIN instead of a password.">
         <Row title="Your passkeys" description="Stored on your device or in your password manager.">
           {passkeys.error ? <Message error={passkeys.error.message} /> : passkeys.loading ? (
-            <p className="flex min-h-8 items-center text-[13px] text-muted-foreground">Loading…</p>
+            <div role="status" aria-label="Loading passkeys" className="grid gap-2">
+              {[0, 1].map((i) => <Skeleton key={i} className="h-11 w-full rounded-lg" />)}
+            </div>
           ) : list.length ? (
             <ul aria-label="Your passkeys" className="overflow-hidden rounded-lg shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_9%,transparent)]">
               {list.map((passkey) => (
@@ -128,8 +156,8 @@ function PasskeysCard() {
           ) : <p className="flex min-h-8 items-center text-[13px] text-muted-foreground">No passkeys yet.</p>}
           {removeError && <Message error={removeError} />}
           {supported ? (
-            <Field id="passkey-name" label="Name for the new passkey">
-              <Input id="passkey-name" name="name" required maxLength={64} placeholder="e.g. Work laptop" autoComplete="off" className={FIELD} />
+            <Field id="passkey-name" label="Name for the new passkey" error={errors.name}>
+              <Input id="passkey-name" placeholder="e.g. Work laptop" autoComplete="off" className={FIELD} {...invalid("passkey-name", errors.name)} {...form.register("name")} />
             </Field>
           ) : (
             <p className="flex items-center gap-2 rounded-md bg-tonal px-3 py-2 text-[13px] text-tonal-foreground">
@@ -209,11 +237,12 @@ function Row({ title, description, children }: { title: string; description: str
   );
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+function Field({ id, label, error, children }: { id: string; label: string; error?: FieldError; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
       <Label htmlFor={id} className="mb-1.5 text-[12.5px]">{label}</Label>
       {children}
+      <FieldMessage id={id} error={error} />
     </div>
   );
 }

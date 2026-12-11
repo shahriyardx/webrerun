@@ -3,6 +3,7 @@ import { ArrowDown, ArrowRight, Bot, CircleAlert, CloudOff, Monitor, Play, Smart
 import { Link } from "react-router";
 import { cn } from "cn";
 
+import { RowSkeleton } from "@/components/page-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -213,6 +214,7 @@ export function SessionTable({
           </table>
         </div> :
         <p className="border-t px-[22px] py-8 text-sm text-muted-foreground">No recordings in this range.</p>}
+      {loading && <div role="status" aria-label="Loading more sessions">{[0, 1, 2].map((i) => <RowSkeleton key={i} />)}</div>}
       <footer className="flex flex-wrap items-center gap-3 px-[22px] py-3.5 text-[13px] text-muted-foreground">
         <span aria-live="polite"><b className="font-semibold text-foreground tabular-nums">{page.sessions.length}</b> {page.sessions.length === 1 ? "session" : "sessions"} shown</span>
         {error && <span role="alert" className="text-destructive">{error}</span>}
@@ -222,7 +224,7 @@ export function SessionTable({
               View all sessions <ArrowRight data-icon="inline-end" />
             </Link></Button> :
             page.cursor && <Button variant="outline" size="sm" onClick={more} disabled={loading}>
-              <ArrowDown data-icon="inline-start" />{loading ? "Loading…" : "Load more"}
+              <ArrowDown data-icon="inline-start" />Load more
             </Button>}
         </span>
         {page.sessions.length > 0 && (

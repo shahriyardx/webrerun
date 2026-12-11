@@ -1,4 +1,5 @@
-import { useActionState, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
+import { Controller, useForm, type FieldError, type UseFormReturn } from "react-hook-form";
 import {
   AtSign, Check, CircleCheck, Copy, Crown, Ellipsis, Eye, EyeOff, FolderOpen, Infinity as AllProjects, Info, KeyRound, Lock, Mail, Minus, Plus,
   Search, ShieldUser, Trash2, TriangleAlert, User, UserMinus, UserPlus, UserX,
@@ -13,9 +14,10 @@ import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { floatingSurface } from "@/components/ui/menu-styles";
 import { Select } from "@/components/ui/select";
+import { FieldMessage, invalid, useZodForm } from "@/lib/form";
 import { roleLabels, type Member, type Project, type Role, type Settings } from "@/lib/models";
 import { addMember, deleteUser, removeMember, resetPassword, saveMemberAccess, saveSettings, type FormState } from "./actions";
-import { settingFields } from "./form-data";
+import { accessSchema, memberSchema, passwordSchema, settingFields, settingsSchema, userDeleteSchema } from "./form-data";
 import {
   Feedback, FooterStatus, IconInput, Row, Section, SectionFooter, SectionHeader, Segmented,
   fieldLabel, fieldSurface, hint, noSpinner, smallTile,
@@ -32,40 +34,50 @@ const field = Object.fromEntries(settingFields.map((setting) => [setting.name, s
   [K in (typeof settingFields)[number]["name"]]: Extract<(typeof settingFields)[number], { name: K }>;
 };
 
-function Stepper({ setting, value }: { setting: (typeof settingFields)[number]; value: number }) {
-  const input = useRef<HTMLInputElement>(null);
+type Setting = (typeof settingFields)[number];
+
+function Stepper({ setting, form, id }: { setting: Setting; form: UseFormReturn<Settings>; id: string }) {
   const { name, label, min, max, unit } = setting;
-  const step = (up: boolean) => {
-    if (!input.current) return;
-    if (up) input.current.stepUp();
-    else input.current.stepDown();
+  // Like input.stepUp(): whole steps, kept inside the range.
+  const step = (by: number) => {
+    const value = form.getValues(name);
+    const next = Number.isFinite(value) ? Math.round(value) + by : min;
+    form.setValue(name, Math.min(max, Math.max(min, next)), { shouldDirty: true, shouldValidate: true });
   };
   const button = "grid h-full w-[38px] place-items-center rounded-full text-muted-foreground transition-colors hover:text-primary [&_svg]:size-[18px]";
   return (
     <div className={cn("inline-flex h-10 w-fit items-center rounded-full", fieldSurface)}>
-      <button type="button" className={button} aria-label={"Decrease " + label.toLowerCase()} onClick={() => step(false)}><Minus /></button>
-      <input ref={input} name={name} type="number" min={min} max={max} required defaultValue={value} aria-label={label + " (" + unit + ")"}
+      <button type="button" className={button} aria-label={"Decrease " + label.toLowerCase()} onClick={() => step(-1)}><Minus /></button>
+      <input type="number" aria-label={label + " (" + unit + ")"} {...invalid(id, form.formState.errors[name])} {...form.register(name, { valueAsNumber: true })}
         className={cn("w-14 bg-transparent text-center font-mono text-sm font-medium tabular-nums outline-none", noSpinner)} />
       <span className="pr-1 text-[13px] text-muted-foreground">{unit === "minutes" ? "min" : unit}</span>
-      <button type="button" className={button} aria-label={"Increase " + label.toLowerCase()} onClick={() => step(true)}><Plus /></button>
+      <button type="button" className={button} aria-label={"Increase " + label.toLowerCase()} onClick={() => step(1)}><Plus /></button>
     </div>
   );
 }
 
-const range = ({ min, max, unit }: (typeof settingFields)[number]) => min.toLocaleString("en") + " to " + max.toLocaleString("en") + " " + unit;
+const range = ({ min, max, unit }: Setting) => min.toLocaleString("en") + " to " + max.toLocaleString("en") + " " + unit;
 
 export function SettingsForm({ settings }: { settings: Settings }) {
-  const [state, action, pending] = useActionState(saveSettings, {});
-  const single = (setting: (typeof settingFields)[number]) => (
-    <div className="flex flex-wrap items-center gap-3.5">
-      <Stepper setting={setting} value={settings[setting.name]} />
-      <span className={hint}>{range(setting)}</span>
+  const id = useId();
+  const [state, setState] = useState<FormState>({});
+  const form = useZodForm(settingsSchema, settings);
+  const { errors, isSubmitting: pending } = form.formState;
+  const submit = form.handleSubmit(async (values) => setState(await saveSettings(values)));
+  const message = (setting: Setting) => <FieldMessage id={id + setting.name} error={errors[setting.name]} />;
+  const single = (setting: Setting) => (
+    <div>
+      <div className="flex flex-wrap items-center gap-3.5">
+        <Stepper setting={setting} form={form} id={id + setting.name} />
+        <span className={hint}>{range(setting)}</span>
+      </div>
+      {message(setting)}
     </div>
   );
   return (
     <Section>
       <SectionHeader title="Recording settings" description="These limits apply to all projects." />
-      <form action={action}>
+      <form onSubmit={submit} noValidate>
         <Row title="Retention" description="Ended sessions older than this are deleted automatically.">{single(field.retention_days)}</Row>
         <Row title="Idle timeout" description="A session ends after this long without activity.">{single(field.idle_minutes)}</Row>
         <Row title="Recording parts" description="Long sessions are uploaded in parts. A part closes at whichever limit comes first.">
@@ -73,7 +85,8 @@ export function SettingsForm({ settings }: { settings: Settings }) {
             {[field.part_minutes, field.part_mb].map((setting) => (
               <div key={setting.name}>
                 <span className={fieldLabel}>{setting.label}</span>
-                <Stepper setting={setting} value={settings[setting.name]} />
+                <Stepper setting={setting} form={form} id={id + setting.name} />
+                {message(setting)}
                 <p className={cn(hint, "mt-1.5")}>{range(setting)}</p>
               </div>
             ))}
@@ -130,13 +143,6 @@ export function newPassword() {
   return [chars.slice(0, 4), chars.slice(4, 8), chars.slice(8)].map((group) => group.join("")).join("-");
 }
 
-function accessForm(role: Role, ids: string[]) {
-  const form = new FormData();
-  form.set("role", role);
-  if (role !== "owner") ids.forEach((id) => form.append("project_ids", id));
-  return form;
-}
-
 /** A centered dialog in the mockup's style: header, body, and a footer with the actions on the right. */
 function Modal({ open, onOpenChange, title, description, children }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: string; description: React.ReactNode; children: React.ReactNode;
@@ -177,40 +183,47 @@ function ProjectPicker({ projects, value, onChange }: { projects: ProjectOption[
 
 function AddMemberDialog({ projects, open, onOpenChange }: { projects: ProjectOption[]; open: boolean; onOpenChange: (open: boolean) => void }) {
   const id = useId();
-  const [role, setRole] = useState<Role>("viewer");
-  const [ids, setIds] = useState<string[]>([]);
-  const [password, setPassword] = useState(newPassword);
   const [copied, setCopied] = useState(false);
-  const [state, action, pending] = useActionState(async (previous: FormState, form: FormData) => {
-    const next = await addMember(previous, form);
+  const [state, setState] = useState<FormState>({});
+  const form = useZodForm(memberSchema, { email: "", password: newPassword(), role: "viewer", project_ids: [] });
+  const { errors, isSubmitting: pending } = form.formState;
+  const [role, password] = form.watch(["role", "password"]);
+  const submit = form.handleSubmit(async (values) => {
+    const next = await addMember(values);
+    // The only conflict here is an email that already has an account.
+    if (next.status === 409) form.setError("email", { message: "A member with this email already exists." }, { shouldFocus: true });
+    else setState(next);
     if (!next.error) {
-      setRole("viewer");
-      setIds([]);
-      setPassword(newPassword());
+      form.reset({ email: "", password: newPassword(), role: "viewer", project_ids: [] });
       onOpenChange(false);
     }
-    return next;
-  }, {});
+  });
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} title="Add member" description="WebRerun sends no email. Share the password with them yourself.">
-      <form action={action}>
+      <form onSubmit={submit} noValidate>
         <div className={modalBody}>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor={id + "-email"} className={fieldLabel}>Email</label>
-              <IconInput id={id + "-email"} icon={<Mail />} name="email" type="email" required autoComplete="off" placeholder="name@example.com" />
+              <IconInput id={id + "-email"} icon={<Mail />} type="email" autoComplete="off" placeholder="name@example.com"
+                {...invalid(id + "-email", errors.email)} {...form.register("email")} />
+              <FieldMessage id={id + "-email"} error={errors.email} />
             </div>
             <div>
               <label htmlFor={id + "-password"} className={fieldLabel}>First password</label>
-              <IconInput id={id + "-password"} name="password" required minLength={8} maxLength={72} autoComplete="off" spellCheck={false}
-                value={password} onChange={(event) => setPassword(event.target.value)} inputClassName="font-mono text-[13px]" className="pr-1.5">
-                <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-primary" onClick={() => { setPassword(newPassword()); setCopied(false); }}>New</Button>
+              <IconInput id={id + "-password"} autoComplete="off" spellCheck={false} inputClassName="font-mono text-[13px]" className="pr-1.5"
+                {...invalid(id + "-password", errors.password)} {...form.register("password")}>
+                <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-primary" onClick={() => {
+                  form.setValue("password", newPassword(), { shouldValidate: form.formState.isSubmitted });
+                  setCopied(false);
+                }}>New</Button>
                 <Button type="button" variant="ghost" size="icon-sm" aria-label={copied ? "Password copied" : "Copy password"} title="Copy password"
                   onClick={() => void navigator.clipboard?.writeText(password).then(() => setCopied(true), () => undefined)}>
                   {copied ? <Check className="text-success" /> : <Copy />}
                 </Button>
               </IconInput>
+              <FieldMessage id={id + "-password"} error={errors.password} />
             </div>
           </div>
           <fieldset>
@@ -218,7 +231,7 @@ function AddMemberDialog({ projects, open, onOpenChange }: { projects: ProjectOp
             <div className="grid gap-2">
               {(Object.keys(roleLabels) as Role[]).map((value) => (
                 <label key={value} className="grid cursor-pointer grid-cols-[18px_minmax(0,1fr)] gap-2.5 rounded-[10px] px-3 py-[11px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent)] transition has-checked:bg-primary/10 has-checked:shadow-[0_0_0_1.5px_var(--primary)]">
-                  <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)}
+                  <input type="radio" value={value} {...form.register("role")}
                     className="mt-0.5 size-4 cursor-pointer appearance-none rounded-full shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--foreground)_30%,transparent)] outline-none checked:shadow-[inset_0_0_0_4.5px_var(--primary)] focus-visible:ring-3 focus-visible:ring-ring/50" />
                   <span>
                     <b className="flex items-center gap-2 text-[13.5px] font-medium"><span className={cn("size-[7px] rounded-full", ROLES[value].dot)} />{roleLabels[value]}</b>
@@ -227,12 +240,15 @@ function AddMemberDialog({ projects, open, onOpenChange }: { projects: ProjectOp
                 </label>
               ))}
             </div>
+            <FieldMessage id={id + "-role"} error={errors.role} />
           </fieldset>
           <div>
             <span className={fieldLabel}>Projects</span>
             {role === "owner" ? <p className="text-sm text-muted-foreground">Owners see all projects.</p>
-              : <ProjectPicker projects={projects} value={ids} onChange={setIds} />}
-            {role !== "owner" && ids.map((project) => <input key={project} type="hidden" name="project_ids" value={project} />)}
+              : <Controller control={form.control} name="project_ids" render={({ field }) => (
+                <ProjectPicker projects={projects} value={field.value} onChange={field.onChange} />
+              )} />}
+            <FieldMessage id={id + "-projects"} error={errors.project_ids as FieldError | undefined} />
           </div>
         </div>
         <div className={modalFooter}>
@@ -248,16 +264,25 @@ function AddMemberDialog({ projects, open, onOpenChange }: { projects: ProjectOp
 }
 
 function ProjectsDialog({ member, projects, open, onOpenChange }: { member: Member; projects: ProjectOption[]; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [ids, setIds] = useState(member.project_ids ?? []);
-  const [state, action, pending] = useActionState(async (previous: FormState) => {
-    const next = await saveMemberAccess(member.id, previous, accessForm(member.role || "viewer", ids));
+  const [state, setState] = useState<FormState>({});
+  const form = useZodForm(accessSchema, { role: member.role || "viewer", project_ids: member.project_ids ?? [] });
+  const { errors, isSubmitting: pending } = form.formState;
+  const submit = form.handleSubmit(async (access) => {
+    const next = await saveMemberAccess(member.id, access);
+    setState(next);
     if (!next.error) onOpenChange(false);
-    return next;
-  }, {});
+  });
   return (
     <Modal open={open} onOpenChange={onOpenChange} title="Change projects" description={<>The projects {member.traits.email} can see.</>}>
-      <form action={action}>
-        <div className={modalBody}><ProjectPicker projects={projects} value={ids} onChange={setIds} /></div>
+      <form onSubmit={submit} noValidate>
+        <div className={modalBody}>
+          <div>
+            <Controller control={form.control} name="project_ids" render={({ field }) => (
+              <ProjectPicker projects={projects} value={field.value} onChange={field.onChange} />
+            )} />
+            <FieldMessage id={member.id + "-projects"} error={errors.project_ids as FieldError | undefined} />
+          </div>
+        </div>
         <div className={modalFooter}>
           <FooterStatus state={state}><Info />Owners always see all projects.</FooterStatus>
           <div className="ml-auto flex gap-2">
@@ -274,19 +299,23 @@ function ProjectsDialog({ member, projects, open, onOpenChange }: { member: Memb
 function PasswordDialog({ member, open, onOpenChange }: { member: Member; open: boolean; onOpenChange: (open: boolean) => void }) {
   const id = useId();
   const [shown, setShown] = useState(false);
-  const [state, action, pending] = useActionState(resetPassword.bind(null, member.id), {});
+  const [state, setState] = useState<FormState>({});
+  const form = useZodForm(passwordSchema, { password: "" });
+  const { errors, isSubmitting: pending } = form.formState;
+  const submit = form.handleSubmit(async ({ password }) => setState(await resetPassword(member.id, password)));
   return (
     <Modal open={open} onOpenChange={onOpenChange} title="Set new password"
       description={<>For {member.traits.email}. They are signed out everywhere, and their passkeys are removed too. Share the new password with them yourself.</>}>
-      <form action={action}>
+      <form onSubmit={submit} noValidate>
         <div className={modalBody}>
           <div>
             <label htmlFor={id} className={fieldLabel}>New password</label>
-            <IconInput id={id} icon={<Lock />} name="password" type={shown ? "text" : "password"} required minLength={8} maxLength={72}
-              autoComplete="new-password" placeholder="8 to 72 characters">
+            <IconInput id={id} icon={<Lock />} type={shown ? "text" : "password"} autoComplete="new-password" placeholder="8 to 72 characters"
+              {...invalid(id, errors.password)} {...form.register("password")}>
               <Button type="button" variant="ghost" size="icon-sm" className="-mr-2.5" aria-label={shown ? "Hide password" : "Show password"}
                 onClick={() => setShown(!shown)}>{shown ? <EyeOff /> : <Eye />}</Button>
             </IconInput>
+            <FieldMessage id={id} error={errors.password} />
           </div>
         </div>
         <div className={modalFooter}>
@@ -321,18 +350,21 @@ function ProjectChips({ member, projects }: { member: Member; projects: ProjectO
 function MemberRow({ member, projects, me }: { member: Member; projects: ProjectOption[]; me: boolean }) {
   const [dialog, setDialog] = useState<"" | "projects" | "password">("");
   const [state, setState] = useState<FormState>({});
-  const [busy, setBusy] = useState(false);
   const role = member.role;
-
-  async function run(work: () => Promise<FormState>) {
-    setBusy(true);
-    setState(await work());
-    setBusy(false);
-  }
-  const changeRole = (next: Role) => void run(() => saveMemberAccess(member.id, {}, accessForm(next, member.project_ids ?? [])));
-  const remove = () => {
-    if (window.confirm("Remove " + member.traits.email + "? They can no longer sign in.")) void run(() => removeMember(member.id));
+  // The role select saves as soon as it changes; removing has only the confirm prompt to check.
+  const access = useZodForm(accessSchema, { role: role || "viewer", project_ids: member.project_ids ?? [] });
+  const removal = useForm();
+  const busy = access.formState.isSubmitting || removal.formState.isSubmitting;
+  const saveAccess = access.handleSubmit(async (values) => setState(await saveMemberAccess(member.id, values)));
+  const changeRole = (next: Role) => {
+    // Send the member's current projects: another dialog may have changed them since this row was drawn.
+    access.setValue("role", next);
+    access.setValue("project_ids", member.project_ids ?? []);
+    void saveAccess();
   };
+  const remove = removal.handleSubmit(async () => {
+    if (window.confirm("Remove " + member.traits.email + "? They can no longer sign in.")) setState(await removeMember(member.id));
+  });
 
   return (
     <li className="col-span-full grid grid-cols-subgrid items-center border-t border-foreground/7 px-4 py-3">
@@ -348,7 +380,7 @@ function MemberRow({ member, projects, me }: { member: Member; projects: Project
       <div>
         {me || !role
           ? <span className="inline-flex items-center gap-2 text-[13px] font-medium">{role && <span className={cn("size-[7px] rounded-full", ROLES[role].dot)} />}{role ? roleLabels[role] : "—"}</span>
-          : <Select name="role" aria-label="Role" value={role} disabled={busy} onValueChange={(value) => changeRole(value as Role)}
+          : <Select aria-label="Role" value={role} disabled={busy} onValueChange={(value) => changeRole(value as Role)}
               options={roleOptions} contentClassName="w-[330px] [&_[data-state=checked]]:bg-tonal" className="h-[30px] px-3 text-[13px]"
               icon={<span className={cn("size-[7px] shrink-0 rounded-full", ROLES[role].dot)} />} />}
       </div>
@@ -363,7 +395,7 @@ function MemberRow({ member, projects, me }: { member: Member; projects: Project
               {role && role !== "owner" && <DropdownMenuItem onSelect={() => setDialog("projects")}><FolderOpen />Change projects</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => setDialog("password")}><KeyRound />Set new password</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={remove}><UserMinus />Remove member</DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => void remove()}><UserMinus />Remove member</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -410,33 +442,44 @@ export function MembersPanel({ members, projects, currentId }: { members: Member
 
 export function UserDeleteForm({ projects }: { projects: ProjectOption[] }) {
   const id = useId();
-  const [byEmail, setByEmail] = useState(false);
-  const [state, action, pending] = useActionState(deleteUser, {});
+  const [state, setState] = useState<FormState>({});
+  const form = useZodForm(userDeleteSchema, { project: projects[0]?.id ?? "", identity_type: "user_id", identifier: "" });
+  const { errors, isSubmitting: pending } = form.formState;
+  const byEmail = form.watch("identity_type") === "email";
+  const submit = form.handleSubmit(async (values) => {
+    if (!window.confirm("Delete this user’s ended recordings from the selected project?")) return;
+    setState(await deleteUser(values));
+  });
   return (
     <Section>
       <SectionHeader title="Delete a user’s recordings" description="Only ended sessions are deleted. Live sessions are listed separately."
         tile={<IconTile className={cn(smallTile, "bg-destructive/10 text-destructive shadow-none ring-0")}><UserX /></IconTile>} />
       {projects.length ? (
-        <form action={action} onSubmit={(event) => {
-          if (!window.confirm("Delete this user’s ended recordings from the selected project?")) event.preventDefault();
-        }}>
+        <form onSubmit={submit} noValidate>
           <Row title="Find the user" description={<>For privacy requests. Matches the ID or email passed to <code>identify()</code>. This can’t be undone.</>}>
             <div>
               <label htmlFor={id + "-project"} className={fieldLabel}>Project</label>
-              <Select id={id + "-project"} name="project" defaultValue={projects[0].id} className="w-fit max-w-full" contentClassName="w-[280px]"
-                options={projects.map((project) => ({
-                  value: project.id,
-                  label: <span className="truncate">{project.name}</span>,
-                }))} />
+              <Controller control={form.control} name="project" render={({ field }) => (
+                <Select id={id + "-project"} value={field.value} onValueChange={field.onChange} className="w-fit max-w-full" contentClassName="w-[280px]"
+                  options={projects.map((project) => ({
+                    value: project.id,
+                    label: <span className="truncate">{project.name}</span>,
+                  }))} />
+              )} />
+              <FieldMessage id={id + "-project"} error={errors.project} />
             </div>
             <div>
               <span className={fieldLabel}>Match by</span>
               <div className="flex flex-wrap items-center gap-2.5">
-                <Segmented name="identity_type" label="Match by" defaultValue="user_id" onValueChange={(value) => setByEmail(value === "email")}
-                  options={[{ value: "user_id", label: "User ID" }, { value: "email", label: "Email" }]} />
-                <IconInput icon={byEmail ? <AtSign /> : <User />} name="identifier" required maxLength={512} aria-label="User ID or email"
-                  placeholder={byEmail ? "jane@example.com" : "user-123"} className="min-w-56 flex-1" inputClassName="font-mono text-[13px]" />
+                <Controller control={form.control} name="identity_type" render={({ field }) => (
+                  <Segmented name={id + "-identity-type"} label="Match by" value={field.value} onValueChange={field.onChange}
+                    options={[{ value: "user_id", label: "User ID" }, { value: "email", label: "Email" }]} />
+                )} />
+                <IconInput icon={byEmail ? <AtSign /> : <User />} aria-label="User ID or email"
+                  placeholder={byEmail ? "jane@example.com" : "user-123"} className="min-w-56 flex-1" inputClassName="font-mono text-[13px]"
+                  {...invalid(id + "-identifier", errors.identifier)} {...form.register("identifier")} />
               </div>
+              <FieldMessage id={id + "-identifier"} error={errors.identifier} />
             </div>
             {state.message && (
               <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-box px-3.5 py-2.5 text-[13px]">

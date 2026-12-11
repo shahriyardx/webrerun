@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Overview redesign (mockup 21)</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting (the app does the same in public/theme.js).
+  (() => {
+    const saved = localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from sc-dash globals.css + surfaces.css ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root { --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); }
+  /* Derived soft tones used by badges and tiles */
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --quiet-hover: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+    --hot: var(--chart-5);
+    --hot-soft: color-mix(in srgb, var(--chart-5) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  .mono { font-family: "Geist Mono", monospace; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 18px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+  .ms.fill { font-variation-settings: "FILL" 1, "opsz" 20; }
+
+  /* ---------- Mockup frame (not part of the design) ---------- */
+  .top { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--border); }
+  .top h1 { font-size: 15px; font-weight: 600; }
+  .top p { font-size: 13px; color: var(--muted-foreground); }
+  .theme { margin-left: auto; display: inline-flex; padding: 3px; border-radius: 999px; background: var(--field-card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .theme button { width: 30px; height: 28px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button[aria-checked="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.12); }
+  .dark .theme button[aria-checked="true"] { background: var(--background); }
+  .frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .frame { position: relative; display: grid; place-items: center; padding: 56px 32px 64px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .frame.wide { grid-column: 1 / -1; place-items: start center; }
+  .tag { position: absolute; left: 20px; top: 16px; font-size: 12px; color: var(--muted-foreground); }
+  .tag b { color: var(--foreground); font-weight: 600; margin-right: 6px; }
+
+  .f { display: grid; gap: 6px; }
+  .f label, .lbl { font-size: 13px; font-weight: 500; }
+  .hint { font-size: 12px; color: var(--muted-foreground); }
+  .in { position: relative; display: flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 8px; background: var(--surface-1); color: var(--muted-foreground);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .in { background: var(--surface-2); }
+  .in.focus { box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); color: var(--foreground); }
+  .in .v { color: var(--foreground); }
+  .in .eye { margin-left: auto; width: 28px; height: 28px; margin-right: -8px; border-radius: 6px; display: grid; place-items: center; }
+  .in .eye:hover { background: var(--surface-2); color: var(--foreground); }
+  .b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 500; white-space: nowrap; }
+  .b.sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+  .b.primary { color: var(--primary-foreground); background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255/.12), rgb(0 0 0/.04)); box-shadow: inset 0 1px 0 rgb(255 255 255/.2), 0 1px 2px rgb(0 0 0/.12); }
+  .b.quiet { background: var(--surface-1); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .b.quiet { background: var(--surface-2); }
+  .b.quiet:hover { color: var(--primary); }
+  .b.quiet .ms { color: var(--muted-foreground); }
+  .b.ghost { color: var(--muted-foreground); } .b.ghost:hover { background: var(--surface-2); color: var(--foreground); }
+  .b.bad { color: var(--destructive); } .b.bad:hover { background: var(--bad-soft); }
+  .b.wide { width: 100%; }
+
+
+  /* ---------- Overview ---------- */
+  .frame.wide { padding: 56px 32px 72px; }
+  .page { width: min(1180px, 100%); margin: 0 auto; display: grid; gap: 16px; }
+  .page-h { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 2px; flex-wrap: wrap; }
+  .page-h h2 { font-size: 26px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+  .page-h p { margin-top: 5px; font-size: 13.5px; color: var(--muted-foreground); }
+  .acts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .pill-tabs { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface-2); }
+  .pill-tabs span { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--muted-foreground); }
+  .pill-tabs .on { background: var(--background); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.2); }
+  .card { background: var(--surface-1); border-radius: 16px; box-shadow: var(--hairline); overflow: hidden; min-width: 0; }
+  .ch { display: flex; align-items: center; gap: 10px; padding: 16px 20px 8px; flex-wrap: wrap; }
+  .ch h3 { font-size: 15px; font-weight: 600; }
+  .ch p { font-size: 12.5px; color: var(--muted-foreground); }
+  .ch .r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .line { border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px 12px 20px; font-size: 12.5px; color: var(--muted-foreground); }
+  .foot .b { margin-left: auto; }
+  .link { color: var(--primary); font-weight: 500; display: inline-flex; align-items: center; gap: 2px; font-size: 13px; }
+  .link .ms { font-size: 16px; }
+  .meter { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 999px; background: var(--chart-1); }
+  .meter.red i { background: var(--destructive); }
+  .bad { color: var(--destructive); } .okc { color: var(--ok); } .warnc { color: var(--warn); }
+
+  /* Stat strip: one card, five cells */
+  .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .strip > * { padding: 15px 20px 16px; display: grid; gap: 3px; align-content: start; border-left: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .strip > *:first-child { border-left: 0; }
+  .strip .k { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted-foreground); font-weight: 500; }
+  .strip .k .ms { font-size: 16px; }
+  .strip .v { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 24px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .strip small { font-size: 12px; color: var(--muted-foreground); }
+  .strip a { text-decoration: none; }
+  .strip .door { position: relative; }
+  .strip .door .go { position: absolute; right: 14px; top: 14px; font-size: 16px; color: var(--muted-foreground); }
+  .strip .door.hov { background: color-mix(in srgb, var(--surface-tint) 5%, transparent); }
+  .strip .door.hov .go { color: var(--primary); }
+  .chip { display: inline-flex; align-items: center; gap: 1px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 500; letter-spacing: 0; }
+  .chip .ms { font-size: 13px; }
+  .chip.good { color: var(--ok); background: var(--ok-soft); }
+  .chip.worse { color: var(--destructive); background: var(--bad-soft); }
+  .chip.flat { color: var(--muted-foreground); background: var(--surface-2); }
+  .ico-blue { color: var(--chart-1); } .ico-green { color: var(--chart-2); } .ico-red { color: var(--destructive); } .ico-amber { color: var(--warn); } .ico-violet { color: var(--chart-4); }
+
+  /* Bar chart (CSS only) */
+  .chart { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; padding: 10px 20px 16px 14px; --h: 210px; }
+  .chart.nogrid { grid-template-columns: minmax(0, 1fr); padding: 8px 20px 14px; }
+  .yax { height: calc(var(--h) + 14px); margin-top: -7px; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; line-height: 14px; color: var(--muted-foreground); text-align: right; font-variant-numeric: tabular-nums; }
+  .plot { position: relative; height: var(--h); display: flex; align-items: flex-end; gap: 10px;
+    background-image: linear-gradient(to top, color-mix(in srgb, var(--foreground) 8%, transparent) 1px, transparent 1px); background-size: 100% 25%; }
+  .plot.thin { gap: 4px; }
+  .plot.flatbg { background: none; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); }
+  .c { position: relative; flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-radius: 8px 8px 0 0; }
+  .c .num { font-size: 11px; color: var(--muted-foreground); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+  .c .bar { width: min(100%, 56px); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--chart-1) 78%, transparent); }
+  .plot.thin .c .bar { border-radius: 3px 3px 1px 1px; }
+  .c .bar i { display: block; min-height: 2px; background: var(--destructive); }
+  .c .bar.zero { height: 2px; background: color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .c.hov { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+  .c.hov .bar { background: var(--chart-1); }
+  .c.hov .num { color: var(--foreground); font-weight: 600; }
+  .tip { position: absolute; z-index: 2; top: -4px; left: calc(100% + 8px); padding: 8px 11px; border-radius: 12px; font-size: 12px; white-space: nowrap; background: var(--popover); color: var(--foreground);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 12px 32px -12px rgb(0 0 0/.35); }
+  .tip b { display: block; font-weight: 600; margin-bottom: 3px; }
+  .tip span { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
+  .tip em { font-style: normal; color: var(--foreground); margin-left: auto; padding-left: 14px; font-variant-numeric: tabular-nums; }
+  .sw { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none; }
+  .xax { grid-column: -2 / -1; display: flex; gap: 10px; margin-top: 8px; font-size: 11px; color: var(--muted-foreground); }
+  .xax.thin { gap: 4px; }
+  .xax span { flex: 1; text-align: center; white-space: nowrap; }
+  .xax.thin span { overflow: visible; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted-foreground); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Ranked lists */
+  .rank { display: grid; gap: 12px; padding: 8px 20px 16px; }
+  .rank li { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; font-size: 13px; }
+  .rank .t { font-family: "Geist Mono", monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank a.t { text-decoration: none; }
+  .rank .n { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rank .n small { font-weight: 400; color: var(--muted-foreground); margin-left: 6px; }
+  .rank .meter { grid-column: 1 / -1; height: 5px; }
+  .rank .lab { font-size: 13px; }
+
+  /* Slim "all clear" row */
+  .slim { display: flex; align-items: center; gap: 10px; padding: 12px 16px 12px 18px; font-size: 13px; }
+  .slim .ms { font-size: 18px; }
+  .slim .muted { font-size: 12.5px; }
+  .slim .link { margin-left: auto; }
+
+  /* Storage */
+  .store { padding: 6px 20px 18px; display: grid; gap: 12px; }
+  .store .tot { font-size: 24px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .store .tot small { font-size: 12.5px; font-weight: 400; color: var(--muted-foreground); letter-spacing: 0; margin-left: 6px; }
+  .split { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--surface-2); gap: 2px; }
+  .split i { display: block; height: 100%; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tiles div { border-radius: 12px; background: var(--surface-box); padding: 8px 12px; }
+  .tiles dt { font-size: 12px; color: var(--muted-foreground); display: flex; align-items: center; gap: 6px; }
+  .tiles dd { font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .facts { display: grid; gap: 7px; font-size: 13px; }
+  .facts div { display: flex; align-items: center; gap: 8px; }
+  .facts dt { color: var(--muted-foreground); display: flex; align-items: center; gap: 7px; }
+  .facts dd { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* Sessions table */
+  .st { display: grid; }
+  .st-a { grid-template-columns: minmax(0, 1.5fr) 104px 150px minmax(0, 1.3fr) 150px 150px; }
+  .st-b { grid-template-columns: minmax(0, 1.5fr) 96px 146px minmax(0, 1.2fr) 124px; }
+  .st > div { display: contents; }
+  .st > div > span { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; padding: 9px 16px; white-space: nowrap; font-size: 13px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .st > div > span:first-child { padding-left: 20px; }
+  .st .h > span { font-size: 12px; color: var(--muted-foreground); font-weight: 500; padding-top: 8px; padding-bottom: 8px; }
+  .st .row:hover > span, .st .row.hov > span { background: color-mix(in srgb, var(--surface-tint) 4%, transparent); }
+  .av { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; flex: none; font-size: 11.5px; font-weight: 600; color: #fff; }
+  .av.anon { background: var(--surface-2); color: var(--muted-foreground); }
+  .who { min-width: 0; line-height: 1.3; }
+  .who b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+  .who small { display: block; font-size: 12px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; }
+  .when { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .len .meter { width: 54px; height: 5px; flex: none; }
+  .len span { font-variant-numeric: tabular-nums; }
+  .dots { display: inline-flex; gap: 3px; flex: none; }
+  .dots i { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 60%, transparent); }
+  .pth { font-family: "Geist Mono", monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .pc { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; flex: none; }
+  .sig { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500; }
+  .sig .ms { font-size: 13px; }
+  .sig.err { color: var(--destructive); background: var(--bad-soft); }
+  .sig.fail { color: var(--warn); background: var(--warn-soft); }
+  .none { color: color-mix(in srgb, var(--muted-foreground) 60%, transparent); }
+  .dev { color: var(--muted-foreground); font-size: 12.5px; }
+  .dev .ms { font-size: 16px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500; color: var(--ok); background: var(--ok-soft); }
+  .live::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; font-weight: 500; background: var(--quiet-bg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .ctl .ms { font-size: 15px; color: var(--muted-foreground); }
+  .ctl:hover { color: var(--primary); }
+  .livepill { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--ok-soft); color: var(--ok); }
+  .livepill::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); }
+  .livepill span { color: var(--foreground); }
+
+  /* Layout rows */
+  .row2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 16px; }
+  .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .row2e { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .col { display: flex; flex-direction: column; }
+  .col > .fill { flex: 1; }
+  .main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
+  .rail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .rail > .grow { flex: 1; display: flex; flex-direction: column; }
+  .rail > .grow .chart { flex: 1; display: flex; flex-direction: column; }
+  .rail > .grow .plot { flex: 1; height: auto; min-height: 110px; }
+  .tri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tri > div { border-left: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .tri > div:first-child { border-left: 0; }
+  .tri .ch { padding-top: 14px; }
+  .note1 { font-size: 13px; color: var(--muted-foreground); padding: 4px 20px 16px; }
+  @media (max-width: 1100px) { .strip, .row3, .tri { grid-template-columns: repeat(2, minmax(0, 1fr)); } .row2, .main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div><h1>21 · Overview</h1><p>Today: five tall stat cards that repeat "No baseline", a spiky hourly chart for 7d/30d, an empty Top errors card, and a donut that shows one browser at 100%.</p></div>
+    <div class="theme" role="radiogroup" aria-label="Theme">
+      <button role="radio" data-theme="light" aria-label="Light"><span class="ms">light_mode</span></button>
+      <button role="radio" data-theme="dark" aria-label="Dark"><span class="ms">dark_mode</span></button>
+    </div>
+  </div>
+  <div class="frames">
+
+    <!-- ===================== A1 ===================== -->
+    <section class="frame wide">
+      <span class="tag"><b>A1 · Clean-up, normal week</b>Same parts as today. Changed: stats in one short strip, trend shown only with a baseline · one bar per day for 7d/30d (hourly only for 24h) · donut → bar list · even card heights.</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>Overview</h2><p>Dec 4 – 11, 2026 · UTC · Compared with the previous 7 days</p></div>
+          <div class="acts">
+            <span class="pill-tabs"><span>24h</span><span class="on">7d</span><span>30d</span></span>
+            <button class="b primary"><span class="ms">code</span>Install recorder</button>
+          </div>
+        </div>
+
+        <section class="card strip" aria-label="Overview metrics">
+          <div><span class="k"><span class="ms ico-blue">videocam</span>Sessions</span><span class="v">12,242 <span class="chip good"><span class="ms">arrow_upward</span>8.4%</span></span><small>vs last week</small></div>
+          <div><span class="k"><span class="ms ico-green">group</span>Unique users</span><span class="v">3,918 <span class="chip good"><span class="ms">arrow_upward</span>5.1%</span></span><small>61% of sessions identified</small></div>
+          <div><span class="k"><span class="ms ico-red">bug_report</span>Sessions with errors</span><span class="v">4.1% <span class="chip good"><span class="ms">arrow_downward</span>0.6 pt</span></span><small>507 affected sessions</small></div>
+          <div><span class="k"><span class="ms ico-amber">cloud_off</span>Failed requests</span><span class="v">1,284 <span class="chip worse"><span class="ms">arrow_upward</span>12%</span></span><small>0.9% of requests</small></div>
+          <div><span class="k"><span class="ms ico-violet">schedule</span>Median session</span><span class="v">3m 42s <span class="chip flat">0%</span></span><small>4.6 pages per session</small></div>
+        </section>
+
+        <div class="row2">
+          <section class="card">
+            <div class="ch"><div><h3>Sessions per day</h3><p>Daily · UTC · hover a day for the hourly detail</p></div>
+              <div class="r legend"><span><i class="sw" style="background:var(--chart-1)"></i>Sessions</span><span><i class="sw" style="background:var(--destructive)"></i>With errors</span></div></div>
+            <div class="chart">
+              <div class="yax"><span>2.4k</span><span>1.8k</span><span>1.2k</span><span>600</span><span>0</span></div>
+              <div class="plot">
+                <div class="c"><span class="num">1,904</span><div class="bar" style="height:79%"><i style="height:4.2%"></i></div></div>
+                <div class="c"><span class="num">1,230</span><div class="bar" style="height:51%"><i style="height:4.2%"></i></div></div>
+                <div class="c"><span class="num">1,186</span><div class="bar" style="height:49%"><i style="height:4%"></i></div></div>
+                <div class="c hov"><span class="num">2,140</span><div class="bar" style="height:89%"><i style="height:4.4%"></i></div>
+                  <div class="tip"><b>Mon, Dec 7</b><span><i class="sw" style="background:var(--chart-1)"></i>Sessions<em>2,140</em></span><span><i class="sw" style="background:var(--destructive)"></i>With errors<em>95 · 4.4%</em></span></div></div>
+                <div class="c"><span class="num">2,010</span><div class="bar" style="height:84%"><i style="height:4%"></i></div></div>
+                <div class="c"><span class="num">1,960</span><div class="bar" style="height:82%"><i style="height:3.9%"></i></div></div>
+                <div class="c"><span class="num">1,812</span><div class="bar" style="height:75.5%"><i style="height:4.1%"></i></div></div>
+              </div>
+              <div class="xax"><span>Fri, Dec 4</span><span>Sat, Dec 5</span><span>Sun, Dec 6</span><span>Mon, Dec 7</span><span>Tue, Dec 8</span><span>Wed, Dec 9</span><span>Thu, Dec 10</span></div>
+            </div>
+          </section>
+
+          <section class="card col">
+            <div class="ch"><div><h3>Top errors</h3><p>By affected sessions</p></div></div>
+            <ul class="rank fill">
+              <li><a class="t" href="#" title="TypeError: Cannot read properties of undefined (reading 'total')">TypeError: Cannot read properties of undefined (reading 'total')</a><span class="n">212</span><span class="meter red"><i style="width:100%"></i></span></li>
+              <li><a class="t" href="#">TypeError: Failed to fetch</a><span class="n">141</span><span class="meter red"><i style="width:66%"></i></span></li>
+              <li><a class="t" href="#">ChunkLoadError: Loading chunk 412 failed</a><span class="n">66</span><span class="meter red"><i style="width:31%"></i></span></li>
+              <li><a class="t" href="#">ResizeObserver loop completed with undelivered notifications</a><span class="n">49</span><span class="meter red"><i style="width:23%"></i></span></li>
+              <li><a class="t" href="#">AbortError: The user aborted a request</a><span class="n">21</span><span class="meter red"><i style="width:10%"></i></span></li>
+            </ul>
+            <div class="foot line"><span>507 sessions had errors</span><a class="link" href="#" style="margin-left:auto">Open sessions<span class="ms">arrow_forward</span></a></div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="ch"><div><h3>Recent sessions</h3><p>12,242 in range · click a row to watch it</p></div>
+            <div class="r"><span class="ctl"><span class="ms">ads_click</span>Rage clicks</span><span class="ctl"><span class="ms">mouse</span>Dead clicks</span><span class="ctl"><span class="ms">bug_report</span>Has errors</span><span class="ctl"><span class="ms">cloud_off</span>Failed requests</span></div></div>
+          <div class="st st-a" style="margin-top:6px">
+            <div class="h"><span>User</span><span>Started</span><span>Length</span><span>Pages</span><span>Signals</span><span>Device</span></div>
+            <div class="row"><span><span class="av" style="background:var(--chart-1)">MC</span><span class="who"><b>Maya Chen</b><small>maya@example.com</small></span></span><span class="when">4 min ago</span><span class="len"><span class="meter"><i style="width:62%"></i></span><span>6m 12s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i><i></i></span><span class="pc">7</span><span class="pth">/checkout</span></span><span><span class="sig err"><span class="ms">bug_report</span>2</span><span class="sig fail"><span class="ms">cloud_off</span>1</span></span><span class="dev"><span class="ms">desktop_windows</span>Chrome · macOS</span></div>
+            <div class="row hov"><span><span class="av anon"><span class="ms" style="font-size:16px">person</span></span><span class="who"><b>Anonymous</b><small class="mono">7f3a…c21e</small></span></span><span class="when">9 min ago</span><span class="len"><span class="meter"><i style="width:9%"></i></span><span>1m 05s</span></span><span><span class="dots"><i></i><i></i></span><span class="pc">2</span><span class="pth">/pricing</span></span><span class="none">—</span><span class="dev"><span class="ms">smartphone</span>Safari · iOS</span></div>
+            <div class="row"><span><span class="av" style="background:var(--chart-2)">JW</span><span class="who"><b>Jonas Weber</b><small>jonas@example.org</small></span></span><span class="when">14 min ago</span><span class="len"><span class="meter"><i style="width:100%"></i></span><span>12m 40s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i><i></i></span><span class="pc">15</span><span class="pth">/dashboard/reports</span></span><span><span class="sig fail"><span class="ms">cloud_off</span>3</span></span><span class="dev"><span class="ms">desktop_windows</span>Firefox · Windows</span></div>
+            <div class="row"><span><span class="av" style="background:var(--chart-4)">P</span><span class="who"><b>priya@example.net</b><small>user_8812</small></span></span><span class="when">22 min ago</span><span class="len"><span class="meter"><i style="width:26%"></i></span><span>3m 18s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i></span><span class="pc">4</span><span class="pth">/settings/billing</span></span><span><span class="sig err"><span class="ms">bug_report</span>1</span></span><span class="dev"><span class="ms">smartphone</span>Chrome · Android</span></div>
+            <div class="row"><span><span class="av anon"><span class="ms" style="font-size:16px">person</span></span><span class="who"><b>Anonymous</b><small class="mono">b81e…04d9</small></span></span><span class="when">31 min ago</span><span class="len"><span class="meter"><i style="width:6%"></i></span><span>0m 42s</span></span><span><span class="dots"><i></i></span><span class="pc">1</span><span class="pth">/</span></span><span class="none">—</span><span class="dev"><span class="ms">desktop_windows</span>Edge · Windows</span></div>
+            <div class="row"><span><span class="av" style="background:var(--chart-3)">LM</span><span class="who"><b>Leo Martins</b><small>leo@example.com</small></span></span><span class="when">48 min ago</span><span class="len"><span class="meter"><i style="width:63%"></i></span><span>8m 02s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i><i></i></span><span class="pc">9</span><span class="pth">/checkout</span></span><span><span class="sig err"><span class="ms">bug_report</span>1</span><span class="sig fail"><span class="ms">cloud_off</span>2</span></span><span class="dev"><span class="ms">desktop_windows</span>Chrome · macOS</span></div>
+          </div>
+          <div class="foot line"><span>Showing the 6 newest</span><button class="b quiet sm">View all sessions<span class="ms">arrow_forward</span></button></div>
+        </section>
+
+        <div class="row3">
+          <section class="card">
+            <div class="ch"><div><h3>Browsers</h3><p>Share of sessions</p></div></div>
+            <ul class="rank">
+              <li><span class="lab">Chrome</span><span class="n">67.9%<small>8,310</small></span><span class="meter"><i style="width:68%"></i></span></li>
+              <li><span class="lab">Safari</span><span class="n">17.5%<small>2,140</small></span><span class="meter"><i style="width:17.5%"></i></span></li>
+              <li><span class="lab">Firefox</span><span class="n">8.5%<small>1,040</small></span><span class="meter"><i style="width:8.5%"></i></span></li>
+              <li><span class="lab">Edge</span><span class="n">5.1%<small>620</small></span><span class="meter"><i style="width:5.1%"></i></span></li>
+              <li><span class="lab">Other browsers</span><span class="n">1.1%<small>132</small></span><span class="meter"><i style="width:1.1%"></i></span></li>
+            </ul>
+          </section>
+          <section class="card">
+            <div class="ch"><div><h3>Most visited pages</h3><p>Page views</p></div></div>
+            <ul class="rank">
+              <li><span class="t">/</span><span class="n">9,840</span><span class="meter"><i style="width:100%"></i></span></li>
+              <li><span class="t">/pricing</span><span class="n">5,120</span><span class="meter"><i style="width:52%"></i></span></li>
+              <li><span class="t">/dashboard</span><span class="n">4,410</span><span class="meter"><i style="width:45%"></i></span></li>
+              <li><span class="t">/checkout</span><span class="n">3,860</span><span class="meter"><i style="width:39%"></i></span></li>
+              <li><span class="t">/settings/billing</span><span class="n">1,530</span><span class="meter"><i style="width:16%"></i></span></li>
+            </ul>
+          </section>
+          <section class="card">
+            <div class="ch"><div><h3>Storage</h3><p>All projects · recordings and index</p></div></div>
+            <div class="store">
+              <div class="tot">4.8 GB<small>retained</small></div>
+              <div class="split"><i style="width:81%;background:var(--chart-1)"></i><i style="flex:1;background:var(--chart-2)"></i></div>
+              <dl class="tiles">
+                <div><dt><i class="sw" style="background:var(--chart-1)"></i>Screen data</dt><dd>3.9 GB</dd></div>
+                <div><dt><i class="sw" style="background:var(--chart-2)"></i>Search index</dt><dd>0.9 GB</dd></div>
+                <div><dt>Avg. per session</dt><dd>118 KB</dd></div>
+                <div><dt>Oldest session</dt><dd>Sep 12, 2026</dd></div>
+              </dl>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== A2 ===================== -->
+    <section class="frame wide">
+      <span class="tag"><b>A2 · Clean-up, quiet first day</b>No baseline → said once in the header, no chip per card · 24h stays hourly · no errors and one browser each become a slim row instead of a near-empty card.</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>Overview</h2><p>Dec 10 – 11, 2026 · UTC · No earlier data to compare with yet</p></div>
+          <div class="acts">
+            <span class="pill-tabs"><span class="on">24h</span><span>7d</span><span>30d</span></span>
+            <button class="b primary"><span class="ms">code</span>Install recorder</button>
+          </div>
+        </div>
+
+        <section class="card strip" aria-label="Overview metrics">
+          <div><span class="k"><span class="ms ico-blue">videocam</span>Sessions</span><span class="v">38</span><small>in the last 24 hours</small></div>
+          <div><span class="k"><span class="ms ico-green">group</span>Unique users</span><span class="v">21</span><small>55% of sessions identified</small></div>
+          <div><span class="k"><span class="ms ico-red">bug_report</span>Sessions with errors</span><span class="v">0%</span><small>0 affected sessions</small></div>
+          <div><span class="k"><span class="ms ico-amber">cloud_off</span>Failed requests</span><span class="v">0</span><small>0% of requests</small></div>
+          <div><span class="k"><span class="ms ico-violet">schedule</span>Median session</span><span class="v">1m 58s</span><small>2.3 pages per session</small></div>
+        </section>
+
+        <section class="card">
+          <div class="ch"><div><h3>Sessions per hour</h3><p>Last 24 hours · UTC</p></div>
+            <div class="r legend"><span><i class="sw" style="background:var(--chart-1)"></i>Sessions</span><span><i class="sw" style="background:var(--destructive)"></i>With errors</span></div></div>
+          <div class="chart" style="--h:150px">
+            <div class="yax"><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></div>
+            <div class="plot thin">
+              <div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar zero"></div></div>
+              <div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar" style="height:50%"></div></div><div class="c"><div class="bar" style="height:75%"></div></div><div class="c"><div class="bar" style="height:100%"></div></div><div class="c"><div class="bar" style="height:75%"></div></div><div class="c"><div class="bar" style="height:50%"></div></div>
+              <div class="c"><div class="bar" style="height:100%"></div></div><div class="c"><div class="bar" style="height:75%"></div></div><div class="c"><div class="bar" style="height:50%"></div></div><div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar" style="height:75%"></div></div><div class="c"><div class="bar" style="height:100%"></div></div>
+              <div class="c"><div class="bar" style="height:50%"></div></div><div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar" style="height:25%"></div></div>
+            </div>
+            <div class="xax thin"><span>00:00</span><span></span><span></span><span></span><span>04:00</span><span></span><span></span><span></span><span>08:00</span><span></span><span></span><span></span><span>12:00</span><span></span><span></span><span></span><span>16:00</span><span></span><span></span><span></span><span>20:00</span><span></span><span></span><span></span></div>
+          </div>
+        </section>
+
+        <div class="row2e">
+          <section class="card slim"><span class="ms fill okc">check_circle</span><span>No console errors</span><span class="muted">in the last 24 hours</span></section>
+          <section class="card slim"><span class="ms muted">public</span><span>All 38 sessions used Chrome</span><span class="muted">one browser, so no breakdown</span></section>
+        </div>
+
+        <section class="card">
+          <div class="ch"><div><h3>Recent sessions</h3><p>38 in range · click a row to watch it</p></div>
+            <div class="r"><span class="ctl"><span class="ms">ads_click</span>Rage clicks</span><span class="ctl"><span class="ms">mouse</span>Dead clicks</span><span class="ctl"><span class="ms">bug_report</span>Has errors</span><span class="ctl"><span class="ms">cloud_off</span>Failed requests</span></div></div>
+          <div class="st st-a" style="margin-top:6px">
+            <div class="h"><span>User</span><span>Started</span><span>Length</span><span>Pages</span><span>Signals</span><span>Device</span></div>
+            <div class="row"><span><span class="av anon"><span class="ms" style="font-size:16px">person</span></span><span class="who"><b>Anonymous</b><small class="mono">e20c…7a13</small></span></span><span><span class="live">Live</span></span><span class="len"><span class="meter"><i style="width:30%"></i></span><span>2m 40s</span></span><span><span class="dots"><i></i><i></i><i></i></span><span class="pc">3</span><span class="pth">/docs</span></span><span class="none">—</span><span class="dev"><span class="ms">desktop_windows</span>Chrome · Linux</span></div>
+            <div class="row"><span><span class="av" style="background:var(--chart-2)">AK</span><span class="who"><b>Alex Kim</b><small>alex@example.com</small></span></span><span class="when">38 min ago</span><span class="len"><span class="meter"><i style="width:45%"></i></span><span>4m 01s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i></span><span class="pc">4</span><span class="pth">/pricing</span></span><span class="none">—</span><span class="dev"><span class="ms">desktop_windows</span>Chrome · macOS</span></div>
+            <div class="row"><span><span class="av anon"><span class="ms" style="font-size:16px">person</span></span><span class="who"><b>Anonymous</b><small class="mono">91fd…0b6c</small></span></span><span class="when">1 h ago</span><span class="len"><span class="meter"><i style="width:12%"></i></span><span>1m 02s</span></span><span><span class="dots"><i></i></span><span class="pc">1</span><span class="pth">/</span></span><span class="none">—</span><span class="dev"><span class="ms">smartphone</span>Chrome · Android</span></div>
+          </div>
+          <div class="foot line"><span>Showing the 3 newest</span><button class="b quiet sm">View all sessions<span class="ms">arrow_forward</span></button></div>
+        </section>
+
+        <div class="row2e">
+          <section class="card">
+            <div class="ch"><div><h3>Most visited pages</h3><p>Page views</p></div></div>
+            <ul class="rank">
+              <li><span class="t">/</span><span class="n">41</span><span class="meter"><i style="width:100%"></i></span></li>
+              <li><span class="t">/pricing</span><span class="n">22</span><span class="meter"><i style="width:54%"></i></span></li>
+              <li><span class="t">/docs</span><span class="n">14</span><span class="meter"><i style="width:34%"></i></span></li>
+            </ul>
+          </section>
+          <section class="card">
+            <div class="ch"><div><h3>Storage</h3><p>All projects · recordings and index</p></div></div>
+            <div class="store">
+              <div class="tot">6.2 MB<small>retained</small></div>
+              <div class="split"><i style="width:82%;background:var(--chart-1)"></i><i style="flex:1;background:var(--chart-2)"></i></div>
+              <dl class="tiles" style="grid-template-columns:repeat(4,1fr)">
+                <div><dt>Screen data</dt><dd>5.1 MB</dd></div>
+                <div><dt>Search index</dt><dd>1.1 MB</dd></div>
+                <div><dt>Avg. per session</dt><dd>134 KB</dd></div>
+                <div><dt>Oldest</dt><dd>Dec 10</dd></div>
+              </dl>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== B1 ===================== -->
+    <section class="frame wide">
+      <span class="tag"><b>B1 · Replay first, normal week</b>Bolder. Changed: sessions are the main column, errors sit beside them, the chart shrinks into the side · error and failed-request stats open the matching session list · pages, browsers and storage share one low card.</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>Overview</h2><p>Dec 4 – 11, 2026 · UTC · Compared with the previous 7 days</p></div>
+          <div class="acts">
+            <span class="pill-tabs"><span>24h</span><span class="on">7d</span><span>30d</span></span>
+            <button class="b primary"><span class="ms">code</span>Install recorder</button>
+          </div>
+        </div>
+
+        <section class="card strip" aria-label="Overview metrics">
+          <div><span class="k"><span class="ms ico-blue">videocam</span>Sessions</span><span class="v">12,242 <span class="chip good"><span class="ms">arrow_upward</span>8.4%</span></span><small>vs last week</small></div>
+          <div><span class="k"><span class="ms ico-green">group</span>Unique users</span><span class="v">3,918 <span class="chip good"><span class="ms">arrow_upward</span>5.1%</span></span><small>61% identified</small></div>
+          <a class="door hov" href="#"><span class="k"><span class="ms ico-red">bug_report</span>Sessions with errors</span><span class="v">4.1% <span class="chip good"><span class="ms">arrow_downward</span>0.6 pt</span></span><small>507 sessions · open list</small><span class="ms go">arrow_forward</span></a>
+          <a class="door" href="#"><span class="k"><span class="ms ico-amber">cloud_off</span>Failed requests</span><span class="v">1,284 <span class="chip worse"><span class="ms">arrow_upward</span>12%</span></span><small>0.9% of requests · open list</small><span class="ms go">arrow_forward</span></a>
+          <div><span class="k"><span class="ms ico-violet">schedule</span>Median session</span><span class="v">3m 42s <span class="chip flat">0%</span></span><small>4.6 pages per session</small></div>
+        </section>
+
+        <div class="main">
+          <section class="card">
+            <div class="ch"><div><h3>Recent sessions</h3><p>Newest first · click a row to watch it</p></div>
+              <div class="r"><span class="ctl"><span class="ms">ads_click</span>Rage clicks</span><span class="ctl"><span class="ms">mouse</span>Dead clicks</span><span class="ctl"><span class="ms">bug_report</span>Has errors</span><span class="ctl"><span class="ms">cloud_off</span>Failed</span></div></div>
+            <div class="st st-b" style="margin-top:6px">
+              <div class="h"><span>User</span><span>Started</span><span>Length</span><span>Pages</span><span>Signals</span></div>
+              <div class="row"><span><span class="av anon"><span class="ms" style="font-size:16px">person</span></span><span class="who"><b>Anonymous</b><small>Chrome · Linux · desktop</small></span></span><span><span class="live">Live</span></span><span class="len"><span class="meter"><i style="width:18%"></i></span><span>2m 14s</span></span><span><span class="dots"><i></i><i></i></span><span class="pc">2</span><span class="pth">/docs/install</span></span><span class="none">—</span></div>
+              <div class="row"><span><span class="av" style="background:var(--chart-1)">MC</span><span class="who"><b>Maya Chen</b><small>Chrome · macOS · desktop</small></span></span><span class="when">4 min ago</span><span class="len"><span class="meter"><i style="width:62%"></i></span><span>6m 12s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i><i></i></span><span class="pc">7</span><span class="pth">/checkout</span></span><span><span class="sig err"><span class="ms">bug_report</span>2</span><span class="sig fail"><span class="ms">cloud_off</span>1</span></span></div>
+              <div class="row hov"><span><span class="av anon"><span class="ms" style="font-size:16px">person</span></span><span class="who"><b>Anonymous</b><small>Safari · iOS · mobile</small></span></span><span class="when">9 min ago</span><span class="len"><span class="meter"><i style="width:9%"></i></span><span>1m 05s</span></span><span><span class="dots"><i></i><i></i></span><span class="pc">2</span><span class="pth">/pricing</span></span><span class="none">—</span></div>
+              <div class="row"><span><span class="av" style="background:var(--chart-2)">JW</span><span class="who"><b>Jonas Weber</b><small>Firefox · Windows · desktop</small></span></span><span class="when">14 min ago</span><span class="len"><span class="meter"><i style="width:100%"></i></span><span>12m 40s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i><i></i></span><span class="pc">15</span><span class="pth">/dashboard/reports</span></span><span><span class="sig fail"><span class="ms">cloud_off</span>3</span></span></div>
+              <div class="row"><span><span class="av" style="background:var(--chart-4)">P</span><span class="who"><b>priya@example.net</b><small>Chrome · Android · mobile</small></span></span><span class="when">22 min ago</span><span class="len"><span class="meter"><i style="width:26%"></i></span><span>3m 18s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i></span><span class="pc">4</span><span class="pth">/settings/billing</span></span><span><span class="sig err"><span class="ms">bug_report</span>1</span></span></div>
+              <div class="row"><span><span class="av anon"><span class="ms" style="font-size:16px">person</span></span><span class="who"><b>Anonymous</b><small>Edge · Windows · desktop</small></span></span><span class="when">31 min ago</span><span class="len"><span class="meter"><i style="width:6%"></i></span><span>0m 42s</span></span><span><span class="dots"><i></i></span><span class="pc">1</span><span class="pth">/</span></span><span class="none">—</span></div>
+              <div class="row"><span><span class="av" style="background:var(--chart-3)">LM</span><span class="who"><b>Leo Martins</b><small>Chrome · macOS · desktop</small></span></span><span class="when">48 min ago</span><span class="len"><span class="meter"><i style="width:63%"></i></span><span>8m 02s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i><i></i></span><span class="pc">9</span><span class="pth">/checkout</span></span><span><span class="sig err"><span class="ms">bug_report</span>1</span><span class="sig fail"><span class="ms">cloud_off</span>2</span></span></div>
+              <div class="row"><span><span class="av" style="background:var(--chart-5)">SH</span><span class="who"><b>Sara Holm</b><small>Chrome · Linux · desktop</small></span></span><span class="when">1 h ago</span><span class="len"><span class="meter"><i style="width:44%"></i></span><span>5m 30s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i><i></i></span><span class="pc">6</span><span class="pth">/dashboard</span></span><span class="none">—</span></div>
+            </div>
+            <div class="foot line"><span>12,242 sessions in range</span><button class="b quiet sm">View all sessions<span class="ms">arrow_forward</span></button></div>
+          </section>
+
+          <div class="rail">
+            <section class="card">
+              <div class="ch"><div><h3>Top errors</h3><p>By affected sessions</p></div></div>
+              <ul class="rank">
+                <li><a class="t" href="#" title="TypeError: Cannot read properties of undefined (reading 'total')">TypeError: Cannot read properties of undefined (reading 'total')</a><span class="n">212</span><span class="meter red"><i style="width:100%"></i></span></li>
+                <li><a class="t" href="#">TypeError: Failed to fetch</a><span class="n">141</span><span class="meter red"><i style="width:66%"></i></span></li>
+                <li><a class="t" href="#">ChunkLoadError: Loading chunk 412 failed</a><span class="n">66</span><span class="meter red"><i style="width:31%"></i></span></li>
+                <li><a class="t" href="#">ResizeObserver loop completed with undelivered notifications</a><span class="n">49</span><span class="meter red"><i style="width:23%"></i></span></li>
+                <li><a class="t" href="#">AbortError: The user aborted a request</a><span class="n">21</span><span class="meter red"><i style="width:10%"></i></span></li>
+              </ul>
+            </section>
+            <section class="card grow">
+              <div class="ch"><div><h3>Sessions per day</h3><p>Red: share with errors</p></div></div>
+              <div class="chart nogrid">
+                <div class="plot flatbg" style="gap:8px">
+                  <div class="c"><div class="bar" style="height:85%"><i style="height:4.2%"></i></div></div>
+                  <div class="c"><div class="bar" style="height:55%"><i style="height:4.2%"></i></div></div>
+                  <div class="c"><div class="bar" style="height:53%"><i style="height:4%"></i></div></div>
+                  <div class="c"><div class="bar" style="height:96%"><i style="height:4.4%"></i></div></div>
+                  <div class="c"><div class="bar" style="height:90%"><i style="height:4%"></i></div></div>
+                  <div class="c"><div class="bar" style="height:88%"><i style="height:3.9%"></i></div></div>
+                  <div class="c"><div class="bar" style="height:81%"><i style="height:4.1%"></i></div></div>
+                </div>
+                <div class="xax" style="gap:8px"><span>F</span><span>S</span><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span></div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <section class="card tri">
+          <div>
+            <div class="ch"><div><h3>Most visited pages</h3><p>Page views</p></div></div>
+            <ul class="rank">
+              <li><span class="t">/</span><span class="n">9,840</span><span class="meter"><i style="width:100%"></i></span></li>
+              <li><span class="t">/pricing</span><span class="n">5,120</span><span class="meter"><i style="width:52%"></i></span></li>
+              <li><span class="t">/dashboard</span><span class="n">4,410</span><span class="meter"><i style="width:45%"></i></span></li>
+              <li><span class="t">/checkout</span><span class="n">3,860</span><span class="meter"><i style="width:39%"></i></span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="ch"><div><h3>Browsers</h3><p>Share of sessions</p></div></div>
+            <ul class="rank">
+              <li><span class="lab">Chrome</span><span class="n">67.9%</span><span class="meter"><i style="width:68%"></i></span></li>
+              <li><span class="lab">Safari</span><span class="n">17.5%</span><span class="meter"><i style="width:17.5%"></i></span></li>
+              <li><span class="lab">Firefox</span><span class="n">8.5%</span><span class="meter"><i style="width:8.5%"></i></span></li>
+              <li><span class="lab">Edge and others</span><span class="n">6.2%</span><span class="meter"><i style="width:6.2%"></i></span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="ch"><div><h3>Storage</h3><p>All projects</p></div></div>
+            <div class="store">
+              <div class="tot">4.8 GB<small>retained</small></div>
+              <div class="split"><i style="width:81%;background:var(--chart-1)"></i><i style="flex:1;background:var(--chart-2)"></i></div>
+              <dl class="facts">
+                <div><dt><i class="sw" style="background:var(--chart-1)"></i>Screen data</dt><dd>3.9 GB</dd></div>
+                <div><dt><i class="sw" style="background:var(--chart-2)"></i>Search index</dt><dd>0.9 GB</dd></div>
+                <div><dt>Oldest session</dt><dd>Sep 12, 2026</dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ===================== B2 ===================== -->
+    <section class="frame wide">
+      <span class="tag"><b>B2 · Replay first, quiet first day</b>No baseline → one header line, no chips · no errors → a one-line card, so the hourly chart takes the side column · one browser → a sentence, not a chart.</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>Overview</h2><p>Dec 10 – 11, 2026 · UTC · No earlier data to compare with yet</p></div>
+          <div class="acts">
+            <span class="pill-tabs"><span class="on">24h</span><span>7d</span><span>30d</span></span>
+            <button class="b primary"><span class="ms">code</span>Install recorder</button>
+          </div>
+        </div>
+
+        <section class="card strip" aria-label="Overview metrics">
+          <div><span class="k"><span class="ms ico-blue">videocam</span>Sessions</span><span class="v">38</span><small>in the last 24 hours</small></div>
+          <div><span class="k"><span class="ms ico-green">group</span>Unique users</span><span class="v">21</span><small>55% identified</small></div>
+          <a class="door" href="#"><span class="k"><span class="ms ico-red">bug_report</span>Sessions with errors</span><span class="v">0%</span><small>0 sessions</small><span class="ms go">arrow_forward</span></a>
+          <a class="door" href="#"><span class="k"><span class="ms ico-amber">cloud_off</span>Failed requests</span><span class="v">0</span><small>0% of requests</small><span class="ms go">arrow_forward</span></a>
+          <div><span class="k"><span class="ms ico-violet">schedule</span>Median session</span><span class="v">1m 58s</span><small>2.3 pages per session</small></div>
+        </section>
+
+        <div class="main">
+          <section class="card">
+            <div class="ch"><div><h3>Recent sessions</h3><p>Newest first · click a row to watch it</p></div>
+              <div class="r"><span class="ctl"><span class="ms">ads_click</span>Rage clicks</span><span class="ctl"><span class="ms">mouse</span>Dead clicks</span><span class="ctl"><span class="ms">bug_report</span>Has errors</span><span class="ctl"><span class="ms">cloud_off</span>Failed</span></div></div>
+            <div class="st st-b" style="margin-top:6px">
+              <div class="h"><span>User</span><span>Started</span><span>Length</span><span>Pages</span><span>Signals</span></div>
+              <div class="row"><span><span class="av anon"><span class="ms" style="font-size:16px">person</span></span><span class="who"><b>Anonymous</b><small>Chrome · Linux · desktop</small></span></span><span><span class="live">Live</span></span><span class="len"><span class="meter"><i style="width:30%"></i></span><span>2m 40s</span></span><span><span class="dots"><i></i><i></i><i></i></span><span class="pc">3</span><span class="pth">/docs</span></span><span class="none">—</span></div>
+              <div class="row"><span><span class="av" style="background:var(--chart-2)">AK</span><span class="who"><b>Alex Kim</b><small>Chrome · macOS · desktop</small></span></span><span class="when">38 min ago</span><span class="len"><span class="meter"><i style="width:45%"></i></span><span>4m 01s</span></span><span><span class="dots"><i></i><i></i><i></i><i></i></span><span class="pc">4</span><span class="pth">/pricing</span></span><span class="none">—</span></div>
+              <div class="row"><span><span class="av anon"><span class="ms" style="font-size:16px">person</span></span><span class="who"><b>Anonymous</b><small>Chrome · Android · mobile</small></span></span><span class="when">1 h ago</span><span class="len"><span class="meter"><i style="width:12%"></i></span><span>1m 02s</span></span><span><span class="dots"><i></i></span><span class="pc">1</span><span class="pth">/</span></span><span class="none">—</span></div>
+              <div class="row"><span><span class="av" style="background:var(--chart-4)">RN</span><span class="who"><b>Rui Nakamura</b><small>Chrome · Windows · desktop</small></span></span><span class="when">2 h ago</span><span class="len"><span class="meter"><i style="width:22%"></i></span><span>1m 58s</span></span><span><span class="dots"><i></i><i></i></span><span class="pc">2</span><span class="pth">/pricing</span></span><span class="none">—</span></div>
+            </div>
+            <div class="foot line"><span>38 sessions in range</span><button class="b quiet sm">View all sessions<span class="ms">arrow_forward</span></button></div>
+          </section>
+
+          <div class="rail">
+            <section class="card slim"><span class="ms fill okc">check_circle</span><span>No console errors</span><span class="muted">in 24 hours</span></section>
+            <section class="card grow">
+              <div class="ch"><div><h3>Sessions per hour</h3><p>Last 24 hours · UTC</p></div></div>
+              <div class="chart nogrid">
+                <div class="plot thin flatbg" style="gap:3px">
+                  <div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar zero"></div></div>
+                  <div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar" style="height:50%"></div></div><div class="c"><div class="bar" style="height:75%"></div></div><div class="c"><div class="bar" style="height:100%"></div></div><div class="c"><div class="bar" style="height:75%"></div></div><div class="c"><div class="bar" style="height:50%"></div></div>
+                  <div class="c"><div class="bar" style="height:100%"></div></div><div class="c"><div class="bar" style="height:75%"></div></div><div class="c"><div class="bar" style="height:50%"></div></div><div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar" style="height:75%"></div></div><div class="c"><div class="bar" style="height:100%"></div></div>
+                  <div class="c"><div class="bar" style="height:50%"></div></div><div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar" style="height:25%"></div></div><div class="c"><div class="bar zero"></div></div><div class="c"><div class="bar" style="height:25%"></div></div>
+                </div>
+                <div class="xax" style="justify-content:space-between"><span style="flex:none">00:00</span><span style="flex:none">06:00</span><span style="flex:none">12:00</span><span style="flex:none">18:00</span><span style="flex:none">now</span></div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <section class="card tri">
+          <div>
+            <div class="ch"><div><h3>Most visited pages</h3><p>Page views</p></div></div>
+            <ul class="rank">
+              <li><span class="t">/</span><span class="n">41</span><span class="meter"><i style="width:100%"></i></span></li>
+              <li><span class="t">/pricing</span><span class="n">22</span><span class="meter"><i style="width:54%"></i></span></li>
+              <li><span class="t">/docs</span><span class="n">14</span><span class="meter"><i style="width:34%"></i></span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="ch"><div><h3>Browsers</h3><p>Share of sessions</p></div></div>
+            <p class="note1">All 38 sessions used <b style="color:var(--foreground);font-weight:500">Chrome</b>. A breakdown appears once a second browser shows up.</p>
+          </div>
+          <div>
+            <div class="ch"><div><h3>Storage</h3><p>All projects</p></div></div>
+            <div class="store">
+              <div class="tot">6.2 MB<small>retained</small></div>
+              <div class="split"><i style="width:82%;background:var(--chart-1)"></i><i style="flex:1;background:var(--chart-2)"></i></div>
+              <dl class="facts">
+                <div><dt><i class="sw" style="background:var(--chart-1)"></i>Screen data</dt><dd>5.1 MB</dd></div>
+                <div><dt><i class="sw" style="background:var(--chart-2)"></i>Search index</dt><dd>1.1 MB</dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+<script>
+  const root = document.documentElement;
+  const sync = () => document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-checked", String(root.classList.contains("dark") === (b.dataset.theme === "dark"))));
+  document.querySelectorAll(".theme button").forEach(b => b.onclick = () => { root.classList.toggle("dark", b.dataset.theme === "dark"); localStorage.setItem("wr-theme", b.dataset.theme); sync(); });
+  sync();
+</script>
+</body>
+</html>

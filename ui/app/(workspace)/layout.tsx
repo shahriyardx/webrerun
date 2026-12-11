@@ -14,7 +14,7 @@ export default function WorkspaceLayout() {
   const settings = useApi<Settings>(me.data?.role === "owner" ? "/api/settings" : null);
   const error = me.error ?? projects.error;
   if (error) return <main className="grid min-h-dvh place-items-center p-6"><PageError message={error.message} /></main>;
-  if (!me.data || !projects.data) return <Loading />;
+  if (!me.data || !projects.data) return <Loading shape="app" />;
   const user = me.data;
 
   return (

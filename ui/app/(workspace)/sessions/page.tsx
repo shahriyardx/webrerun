@@ -35,7 +35,7 @@ export default function SessionsPage() {
             {filters.project && <SavedSearches key={query} project={filters.project} query={query} searches={saved.data ?? []} />}
           </Filters>
           {sessions.error ? <p role="alert" className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">{sessions.error.message}</p> :
-            sessions.loading ? <Loading /> :
+            sessions.loading ? <Loading shape="rows" /> :
             <div><SessionTable key={"recordings:" + query} initial={initial} filters={filters} header={
               <header className="flex flex-wrap items-center gap-3 px-[22px] pt-5 pb-4">
                 <h2 className="flex items-baseline gap-2.5 text-base font-semibold tracking-[-0.01em]">

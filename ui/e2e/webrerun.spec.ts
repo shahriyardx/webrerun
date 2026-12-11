@@ -220,7 +220,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
       await page.reload();
       await expect(page.getByText(/Synthetic demo error/)).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 18_000 });
-    for (const title of ["Sessions over time", "Recent sessions", "Browsers", "Most visited pages", "Storage"]) {
+    for (const title of ["Sessions per day", "Recent sessions", "Browsers", "Most visited pages", "Storage"]) {
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     }
     await expect(page.getByRole("row").filter({ hasText: "Demo Visitor" })).toBeVisible();

@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Link, useNavigate } from "react-router";
 import { Calendar, Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "cn";
+import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RangeCalendar } from "@/components/ui/range-calendar";
 import { sessionQuery, type SessionFilters } from "@/lib/filters";
+import { useZodForm } from "@/lib/form";
 import { decodeQuery, describeQuery, encodeQuery, fromFlat } from "@/lib/query";
 import { QueryBuilder } from "./query-builder";
 
@@ -46,6 +48,9 @@ export const barMenuHeading = "px-2 pt-1.5 pb-1 text-[11.5px] font-medium text-m
 const field = "flex h-8 cursor-text items-center gap-2 rounded-[8px] bg-field px-2.5 text-muted-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:shadow-(--quiet-hover) [&_svg]:size-[17px] [&_svg]:shrink-0";
 const bare = "w-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden";
 const keyHint = "h-[18px] bg-surface-high px-1.5 font-normal text-muted-foreground shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)]";
+// The user search; an empty box removes the filter. The input's maxLength keeps it within what the API takes.
+const searchSchema = z.object({ user: z.string().trim().transform((user) => user || undefined) });
+
 const separator = <span aria-hidden className="mx-[3px] h-5 w-px bg-border" />;
 
 function DateRange({ filters, go }: { filters: SessionFilters; go: (next: SessionFilters) => void }) {
@@ -81,6 +86,8 @@ function DateRange({ filters, go }: { filters: SessionFilters; go: (next: Sessio
 
 export function Filters({ filters, children }: { filters: SessionFilters; children?: ReactNode }) {
   const navigate = useNavigate();
+  const form = useZodForm(searchSchema, { user: filters.user ?? "" });
+  const { ref: registerUser, ...user } = form.register("user");
   const userField = useRef<HTMLInputElement>(null);
   const go = (next: SessionFilters) => navigate("/sessions?" + sessionQuery(next));
   const applied = flatChips.filter(({ key }) => filters[key]);
@@ -98,22 +105,17 @@ export function Filters({ filters, children }: { filters: SessionFilters; childr
     return () => document.removeEventListener("keydown", slash);
   }, []);
 
-  // Fields in the form (user search, and More filters while open) replace their keys; the rest stay as they are.
+  // The user search replaces its key; the other filters stay as they are.
   function submit(event: FormEvent<HTMLFormElement>) {
     // React bubbles submits from portaled child forms (the saved-search popup) through this form; let those run.
     if (event.target !== event.currentTarget) return;
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const next = { ...filters };
-    if (data.has("user")) next.user = String(data.get("user")).trim() || undefined;
-    go(next);
+    void form.handleSubmit(({ user }) => go({ ...filters, user }))(event);
   }
 
   return (
     <>
-    <form action="/sessions" aria-label="Search sessions" onSubmit={submit}
+    <form aria-label="Search sessions" onSubmit={submit} noValidate
       className="relative z-10 mb-3 flex animate-in flex-wrap items-center gap-1.5 duration-500 fade-in-0 slide-in-from-bottom-[6px]">
-      {filters.project && <input type="hidden" name="project" value={filters.project} />}
       <DateRange filters={filters} go={go} />
       {separator}
       {toggles.map(([key, label]) => {
@@ -156,8 +158,8 @@ export function Filters({ filters, children }: { filters: SessionFilters; childr
       </div>
       <label className={cn(field, "ml-auto max-w-[210px] min-w-[150px] flex-1")}>
         <Search aria-hidden />
-        <input ref={userField} name="user" type="search" aria-label="User" placeholder="Search users"
-          defaultValue={filters.user} maxLength={512} className={bare} />
+        <input type="search" aria-label="User" placeholder="Search users" maxLength={512} className={bare}
+          {...user} ref={(input) => { registerUser(input); userField.current = input; }} />
         <Kbd className={keyHint}>/</Kbd>
       </label>
       {children}

@@ -12,7 +12,10 @@ import type { FormState } from "./actions";
 export const fieldLabel = "mb-1.5 block text-[13px] font-medium";
 export const hint = "text-[12.5px] text-muted-foreground [&_code]:font-mono [&_code]:text-xs";
 export const fieldSurface =
-  "bg-field shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_7%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:bg-surface focus-within:shadow-(--quiet-hover)";
+  "bg-field shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_7%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:bg-surface focus-within:shadow-(--quiet-hover) " +
+  // Invalid: the field itself, or a wrapper around one (IconInput, the steppers), gets the destructive ring of ui/input.
+  "aria-invalid:shadow-[0_0_0_1px_var(--destructive)] aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 " +
+  "has-[input[aria-invalid=true]]:shadow-[0_0_0_1px_var(--destructive)] has-[input[aria-invalid=true]]:ring-3 has-[input[aria-invalid=true]]:ring-destructive/20 dark:has-[input[aria-invalid=true]]:ring-destructive/40";
 export const noSpinner = "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 export const smallTile = "size-7 rounded-[9px] [&_svg]:size-4";
 
@@ -91,18 +94,17 @@ export function IconInput({ icon, className, inputClassName, children, ...props 
   );
 }
 
-/** Pill segmented control over native radios, so it posts with the form. */
-/** One-of-many pill; stacks one option per line when its row is narrower than 32rem. */
-export function Segmented({ name, label, options, defaultValue, onValueChange }: {
-  name: string; label: string; defaultValue: string; onValueChange?: (value: string) => void;
+/** One-of-many pill over native radios; stacks one option per line when its row is narrower than 32rem. */
+export function Segmented({ name, label, options, value, onValueChange }: {
+  name: string; label: string; value: string; onValueChange: (value: string) => void;
   options: { value: string; label: string; icon?: React.ReactNode }[];
 }) {
   return (
     <div role="radiogroup" aria-label={label} className="inline-flex h-10 w-fit max-w-full shrink-0 rounded-full @max-lg:h-auto @max-lg:w-full @max-lg:flex-col @max-lg:rounded-[18px] bg-field p-1 shadow-[inset_0_1px_1px_rgb(0_0_0/0.04),0_0_0_1px_color-mix(in_srgb,var(--border)_50%,transparent)]">
       {options.map((option) => (
         <label key={option.value} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 @max-lg:h-9 @max-lg:rounded-[14px] text-sm font-medium whitespace-nowrap text-foreground/60 transition hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-[0_1px_2px_rgb(0_0_0/0.12),inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_color-mix(in_srgb,var(--border)_60%,transparent)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 dark:has-checked:bg-background [&_svg]:size-[18px]">
-          <input type="radio" className="sr-only" name={name} value={option.value} defaultChecked={option.value === defaultValue}
-            onChange={(event) => onValueChange?.(event.target.value)} />
+          <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value}
+            onChange={(event) => onValueChange(event.target.value)} />
           {option.icon}{option.label}
         </label>
       ))}
@@ -111,8 +113,8 @@ export function Segmented({ name, label, options, defaultValue, onValueChange }:
 }
 
 /** A switch row: icon, title, help text and the switch on the right. */
-export function Toggle({ name, icon, title, description, defaultChecked }: {
-  name: string; icon: React.ReactNode; title: string; description: React.ReactNode; defaultChecked?: boolean;
+export function Toggle({ icon, title, description, checked, onCheckedChange }: {
+  icon: React.ReactNode; title: string; description: React.ReactNode; checked: boolean; onCheckedChange: (checked: boolean) => void;
 }) {
   return (
     <label className="flex cursor-pointer items-start gap-3.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-box [&>svg]:mt-px [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-muted-foreground">
@@ -121,7 +123,7 @@ export function Toggle({ name, icon, title, description, defaultChecked }: {
         <span className="font-semibold">{title}</span>
         <span className="text-[13px] text-muted-foreground [&_code]:font-mono [&_code]:text-xs">{description}</span>
       </span>
-      <Switch name={name} defaultChecked={defaultChecked} className="mt-0.5 ml-auto" />
+      <Switch checked={checked} onCheckedChange={onCheckedChange} className="mt-0.5 ml-auto" />
     </label>
   );
 }

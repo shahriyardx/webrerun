@@ -49,7 +49,7 @@ test("funnel results show KPIs, the worst step and drop-off replays", async () =
   expect(html).toContain("Biggest drop-off");
   expect(html).toContain("75.0<small"); // 45 of 60 left after /cart
   expect(html).toContain('href="/sessions/123456789abc/aaaaaaaaaaaaaaaa"');
-  expect(html.match(/name="step"/g)).toHaveLength(3);
+  expect(screen.getAllByRole("textbox", { name: /^Step \d page path$/ })).toHaveLength(3);
 });
 
 test("click map lists the most clicked elements and links them to Sessions", async () => {
@@ -124,4 +124,40 @@ test("a typed page path loads its map on Enter", async () => {
   fireEvent.submit(input.closest("form")!);
   await screen.findByText("Most clicked elements");
   expect(clickMapCalls()).toEqual(["/api/analytics/click-map?project=123456789abc&days=1&path=%2Fcheckout&device=desktop"]);
+});
+
+test("funnel step errors show under each step and clear when fixed", async () => {
+  await renderAnalytics({ project: project.id }, "Map a journey to see where people leave");
+  fireEvent.click(screen.getByRole("button", { name: "Run funnel" }));
+  expect((await screen.findAllByText("Enter a page path.")).map((p) => p.id)).toEqual(["funnel-step-0-error", "funnel-step-1-error"]);
+
+  const first = screen.getByLabelText("Step 1 page path"), second = screen.getByLabelText("Step 2 page path");
+  fireEvent.change(first, { target: { value: "products" } });
+  await screen.findByText("Start the path with /.");
+  expect(first.getAttribute("aria-describedby")).toBe("funnel-step-0-error");
+  fireEvent.change(first, { target: { value: "/products" } });
+  fireEvent.change(second, { target: { value: "/cart" } });
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(first.getAttribute("aria-invalid")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Add step" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Step 3 page path"));
+  fireEvent.click(screen.getByRole("button", { name: "Remove step 3" }));
+  fireEvent.click(screen.getByRole("button", { name: "Run funnel" }));
+  await screen.findByText("Conversion funnel");
+  expect(api).toHaveBeenCalledWith("/api/analytics/funnel?project=123456789abc&days=7&step=%2Fproducts&step=%2Fcart", expect.anything());
+});
+
+test("a bad page path shows under the page box and clears when fixed", async () => {
+  await renderAnalytics({ project: project.id, view: "click-map" }, "Pages with the most visits");
+  const input = screen.getByLabelText("Page path");
+  fireEvent.change(input, { target: { value: "checkout?x=1" } });
+  fireEvent.submit(input.closest("form")!);
+  expect((await screen.findByText("Start the path with /.")).id).toBe("click-map-path-error");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.change(input, { target: { value: "/checkout?x=1" } });
+  await screen.findByText("Leave out ?, #, spaces and backslashes.");
+  fireEvent.change(input, { target: { value: "/checkout" } });
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(clickMapCalls()).toEqual([]);
 });

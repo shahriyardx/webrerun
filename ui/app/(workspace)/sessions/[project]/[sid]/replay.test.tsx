@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, expect, test, vi } from "vitest";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
-vi.mock("./note-actions", () => ({ changeNote: vi.fn() }));
 vi.mock("rrweb-player", () => ({
   default: class Player {
     goto = goto;

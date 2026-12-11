@@ -1,9 +1,12 @@
-import { api, apiMessage } from "@/lib/http";
+import { api, ApiError, apiMessage } from "@/lib/http";
+import type { Settings } from "@/lib/models";
 import { refresh } from "@/lib/use-api";
-import { formText, readMemberAccess, readSettings } from "./form-data";
+import type { Access, NewMember, ProjectBody, UserDelete } from "./form-data";
 
 export interface FormState {
   error?: string;
+  /** HTTP status of a failed request, so a form can put the error under the field it belongs to. */
+  status?: number;
   message?: string;
   skipped?: string[];
 }
@@ -14,62 +17,27 @@ async function mutate(path: string, method: string, body: unknown, message: stri
     refresh();
     return { message };
   } catch (error) {
-    return { error: apiMessage(error) };
+    return { error: apiMessage(error), status: error instanceof ApiError ? error.status : undefined };
   }
 }
 
-export async function saveSettings(_state: FormState, form: FormData): Promise<FormState> {
-  let settings;
-  try {
-    settings = readSettings(form);
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "Invalid recording settings." };
-  }
+export async function saveSettings(settings: Settings): Promise<FormState> {
   return mutate("/api/settings", "PUT", settings, "Settings saved.");
 }
 
-export async function saveProject(id: string, _state: FormState, form: FormData): Promise<FormState> {
-  const rate = Number(formText(form, "sample_rate"));
-  if (!Number.isFinite(rate) || rate < 0 || rate > 100) return { error: "Record rate must be between 0% and 100%." };
-  return mutate(id ? "/api/projects/" + encodeURIComponent(id) : "/api/projects", id ? "PUT" : "POST", {
-    name: formText(form, "name"),
-    origins: formText(form, "origins").split(/[\s,]+/).filter(Boolean),
-    sample_rate: rate,
-    mask_inputs: form.has("mask_inputs"),
-    network_bodies: form.has("network_bodies"),
-    recording_mode: formText(form, "recording_mode") || "all",
-    require_identity: form.has("require_identity"),
-    require_consent: form.has("require_consent"),
-    path_prefixes: formText(form, "path_prefixes").split(/\r?\n/).map((path) => path.trim()).filter(Boolean),
-    backend_session_header: form.has("backend_session_header"),
-  }, id ? "Project saved." : "Project created.");
+export async function saveProject(id: string, project: ProjectBody): Promise<FormState> {
+  return mutate(id ? "/api/projects/" + encodeURIComponent(id) : "/api/projects", id ? "PUT" : "POST", project, id ? "Project saved." : "Project created.");
 }
 
 export async function deleteProject(id: string): Promise<FormState> {
   return mutate("/api/projects/" + encodeURIComponent(id), "DELETE", undefined, "Project deleted.");
 }
 
-export async function addMember(_state: FormState, form: FormData): Promise<FormState> {
-  let access;
-  try {
-    access = readMemberAccess(form);
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "Invalid member access." };
-  }
-  return mutate("/api/admins", "POST", {
-    email: formText(form, "email").trim(),
-    password: formText(form, "password"),
-    ...access,
-  }, "Member added.");
+export async function addMember(member: NewMember): Promise<FormState> {
+  return mutate("/api/admins", "POST", member, "Member added.");
 }
 
-export async function saveMemberAccess(id: string, _state: FormState, form: FormData): Promise<FormState> {
-  let access;
-  try {
-    access = readMemberAccess(form);
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "Invalid member access." };
-  }
+export async function saveMemberAccess(id: string, access: Access): Promise<FormState> {
   return mutate("/api/admins/" + encodeURIComponent(id), "PUT", access, "Member access saved.");
 }
 
@@ -77,16 +45,15 @@ export async function removeMember(id: string): Promise<FormState> {
   return mutate("/api/admins/" + encodeURIComponent(id), "DELETE", undefined, "Member removed.");
 }
 
-export async function resetPassword(id: string, _state: FormState, form: FormData): Promise<FormState> {
-  return mutate("/api/admins/" + encodeURIComponent(id) + "/password", "PUT", { password: formText(form, "password") }, "Password reset.");
+export async function resetPassword(id: string, password: string): Promise<FormState> {
+  return mutate("/api/admins/" + encodeURIComponent(id) + "/password", "PUT", { password }, "Password reset.");
 }
 
-export async function deleteUser(_state: FormState, form: FormData): Promise<FormState> {
-  const field = formText(form, "identity_type") === "email" ? "email" : "user_id";
+export async function deleteUser({ project, identity_type, identifier }: UserDelete): Promise<FormState> {
   try {
     const result = await api<{ deleted: number; skipped: string[] }>("/api/users/delete", {
       method: "POST",
-      body: JSON.stringify({ project: formText(form, "project"), [field]: formText(form, "identifier").trim() }),
+      body: JSON.stringify({ project, [identity_type]: identifier }),
     });
     refresh();
     return {

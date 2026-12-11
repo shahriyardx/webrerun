@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/go-webauthn/webauthn/webauthn"
+
 	"webrerun/internal/auth"
 	"webrerun/internal/httpx"
 	"webrerun/internal/kv"
@@ -24,11 +26,16 @@ type API struct {
 	limiter   *auth.Limiter
 	cache     userCache
 	newID     func(email string) string
+
+	webauthn    *webauthn.WebAuthn
+	webauthnErr error
 }
 
 func New(store *kv.Store, users Users, retention retention, data *Data, opt Options) *API {
-	return &API{store: store, users: users, retention: retention, data: data, opt: opt,
+	a := &API{store: store, users: users, retention: retention, data: data, opt: opt,
 		limiter: auth.NewLimiter(signInAttempts, signInWindow), newID: func(string) string { return randomID() }}
+	a.webauthn, a.webauthnErr = newWebAuthn(opt.Origin)
+	return a
 }
 
 // Handler serves /api/* and /auth/*.
@@ -38,6 +45,8 @@ func (a *API) Handler() http.Handler {
 		httpx.JSON(w, 200, actor(r.Context()))
 	})
 	protected.HandleFunc("PUT /api/me/password", a.changePassword)
+	protected.HandleFunc("GET /api/me/passkeys", a.listPasskeys)
+	protected.HandleFunc("DELETE /api/me/passkeys/{id}", a.deletePasskey)
 	protected.HandleFunc("GET /api/meta", a.meta)
 	protected.HandleFunc("GET /api/settings", ownerOnly(func(w http.ResponseWriter, r *http.Request) { httpx.JSON(w, 200, a.store.Settings()) }))
 	protected.HandleFunc("PUT /api/settings", ownerOnly(a.putSettings))
@@ -66,6 +75,10 @@ func (a *API) Handler() http.Handler {
 	public.HandleFunc("POST /auth/login", a.login)
 	public.HandleFunc("POST /auth/logout", a.logout)
 	public.Handle("POST /auth/logout-everywhere", a.withSession(http.HandlerFunc(a.logoutEverywhere)))
+	public.HandleFunc("POST /auth/passkey/login/begin", a.passkeyLoginBegin)
+	public.HandleFunc("POST /auth/passkey/login/finish", a.passkeyLoginFinish)
+	public.Handle("POST /auth/passkey/register/begin", a.withSession(http.HandlerFunc(a.passkeyRegisterBegin)))
+	public.Handle("POST /auth/passkey/register/finish", a.withSession(http.HandlerFunc(a.passkeyRegisterFinish)))
 	public.HandleFunc("/auth/", notFound)
 	public.Handle("/api/", a.withSession(protected))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

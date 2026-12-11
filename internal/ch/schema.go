@@ -50,6 +50,10 @@ func (c *Client) Migrate(ctx context.Context, days int) error {
 	if err != nil {
 		return err
 	}
+	// Account tables keep no TTL and no partitions, so they stay out of schema.
+	if err := c.migrateAccounts(ctx); err != nil {
+		return err
+	}
 	for _, t := range schema {
 		sql := fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (project_id String, session_id String, %s)
 		ENGINE = %s PARTITION BY toDate(%s) ORDER BY (%s)

@@ -1,8 +1,15 @@
 .git/
+.claude/
 .superpowers/
 .env
 deploy/.env.test
-ui/
+deploy/.env.test.*
 spool/
 blobs/
-deploy/.env.test.*
+web/dist/
+ui/node_modules/
+ui/test-results/
+ui/playwright-report/
+ui/.env.*
+ui/*.tsbuildinfo
+packages/*/node_modules/

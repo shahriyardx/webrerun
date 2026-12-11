@@ -22,32 +22,30 @@ Not in scope: heatmaps, funnels, alerts, mobile app recording.
 
 | Part | Job | Idle RAM (measured or target) |
 |---|---|---|
-| `webrerun` (Go, one binary) | Ingest, writer, private JSON API | target ≤ 50 MB |
-| `webrerun-ui` (Next.js server) | Viewer and admin panel; the only thing admins' browsers talk to | ~100–200 MB (estimate) |
-| Ory Kratos (Go) | Login, sessions, 2FA, passkeys, password reset, admin accounts | ~30–60 MB (estimate) |
-| PostgreSQL | Kratos's database (accounts and sessions only) | ~32 MB measured idle |
+| `webrerun` (Go, one binary) | Ingest, writer, API, sign-in, and the dashboard files | target ≤ 50 MB |
 | NATS JetStream | Queue between ingest and writer; shared settings | ~15–30 MB |
-| ClickHouse | Search index: sessions, logs, network, pages | ~170 MB measured idle |
+| ClickHouse | Search index and user accounts | ~170 MB measured idle |
 | Local disk or S3 (R2, AWS S3, Backblaze, SeaweedFS, Garage) | Recordings | 0 on the server for cloud S3 |
 
-Small setup: one server, `docker compose up`, six containers (webrerun, webrerun-ui,
-kratos, postgres, nats, clickhouse). Minimum 2 GB RAM.
+Small setup: one server, `docker compose up`, three containers (webrerun, nats,
+clickhouse). Minimum 2 GB RAM.
 
 Big setup: the same parts with more copies. Several `webrerun` nodes (each can run
-one role or all roles), several `webrerun-ui` and Kratos nodes behind a load
-balancer, a NATS cluster (3 or 5 nodes), a ClickHouse cluster, Postgres with a
-replica, and S3. More than one writer node requires S3, because every node must see
-the same recordings.
+one role or all roles) behind a load balancer, a NATS cluster (3 or 5 nodes), a
+ClickHouse cluster, and S3. More than one writer node requires S3, because every
+node must see the same recordings.
 
-Public surface: only two things face the internet.
+Public surface: port 8080 of `webrerun`, on one hostname.
 
-- `webrerun` ingest: `POST /v1/ingest`, `GET /v1/config`, `GET /r.js` (called by the
+- Ingest: `POST /v1/ingest`, `GET /v1/config`, `GET /r.js` (called by the
   recorded websites).
-- `webrerun-ui`: the viewer, the admin panel, and Kratos's public API proxied under
-  `/.ory/` on the same domain (so the login cookie is first-party).
+- `/auth/*`: sign-in, sign-out, first-run setup and passkeys.
+- `/api/*`: the dashboard API, behind the session cookie.
+- Every other `GET`: the dashboard (a Vite build embedded in the binary). Unknown
+  paths return `index.html`, so client-side routes load.
 
-The Go API (`/api/*`, `/internal/*`), Kratos's admin API, Postgres, NATS, and
-ClickHouse stay on the private network.
+Port 8081 (`/healthz`, `/internal/*`), NATS and ClickHouse stay on the private
+network.
 
 ```
 Browser (r.js)  ──every 10 s, gzip──▶  ingest  ──▶  NATS stream "REC"
@@ -58,12 +56,9 @@ Browser (r.js)  ──every 10 s, gzip──▶  ingest  ──▶  NATS stream 
                                                      │            ▼
                                                      │       blob store (disk or S3): one file per part
                                                      ▼
-                                                  ClickHouse (sessions, logs, network, pageviews, signals)
+                                                  ClickHouse (sessions, logs, network, pageviews, signals, users)
                                                      ▲
-  admin's browser ──▶ webrerun-ui (Next.js) ──▶ Go API ──▶ blob store + live parts from writers
-                         │  /.ory/* proxy          │ "is this session valid?"
-                         ▼                         ▼
-                      Kratos public API ◀──── Kratos (whoami / admin API) ──▶ Postgres
+  admin's browser ──▶ webrerun :8080 (dashboard, /auth, /api) ──▶ blob store + live parts from writers
 ```
 
 ## 3. Recording in the browser
@@ -170,7 +165,7 @@ stop scripts that fake the header; the rate limit and size limits cover that cas
   NATS server `max_payload` is set to 8 MB.
 - Key-value buckets: `wr_settings`, `wr_projects`, and `wr_secrets` (no expiry),
   `wr_leases` and `wr_nodes` (15 seconds), `wr_progress` (36 hours), and
-  `wr_deleted` (the maximum retention window). Admin accounts live in Kratos.
+  `wr_deleted` (the maximum retention window). User accounts live in ClickHouse.
 - Every node watches settings and projects, so admin changes apply everywhere within
   a second.
 - The internal key (used between `webrerun` nodes for live parts) is created once
@@ -264,38 +259,39 @@ A session is live when its `last_seen` is newer than idle timeout + 1 minute.
 
 ## 8. Auth, API, viewer, and admin panel
 
-Auth (Ory Kratos v26.2.0, Apache-2.0):
+Sign-in (built into `webrerun`):
 
-- Kratos does all of it: password hashing, sessions, 2FA (TOTP), passkeys, password
-  reset, email verification, and account storage (in Postgres). We write no crypto.
-- Self-registration is off. The first owner is created on a first-run setup page:
-  `webrerun-ui` calls the Go API `POST /api/setup`, and Go creates the account through
-  Kratos's admin API only if no account exists yet.
+- Email and password, and passkeys. No 2-step codes, and no emails for sign-in.
+- Users and passkeys are two small `ReplacingMergeTree` tables in ClickHouse
+  (`users`, `passkeys`). Reads use `FINAL`. A change writes a newer row.
+- Passwords use bcrypt (cost 12) and must be 8 to 72 bytes. Emails are
+  trimmed and lower-cased.
+- The session cookie `wr_session` holds the user id, an expiry (30 days) and
+  the user's session epoch, signed with HMAC-SHA256. The key lives in
+  `wr_secrets`. It is `HttpOnly`, `SameSite=Lax`, and `Secure` on https.
+  Changing a password, an owner reset, or "Sign out everywhere" raises the
+  epoch, so old cookies stop working. A removed user's cookies stop working too.
+- `POST`, `PUT` and `DELETE` on `/api/*` and `/auth/*` must send an `Origin`
+  equal to `WR_UI_ORIGIN`. With `SameSite=Lax` this blocks cross-site requests.
+- After 10 wrong passwords in 15 minutes for one IP or one email, sign-in
+  answers 429 until the window passes.
+- Passkeys use `go-webauthn`. The relying party is the host of `WR_UI_ORIGIN`.
+  Sign-in uses discoverable credentials. The challenge is kept in a short
+  signed cookie (`wr_webauthn`, 5 minutes). Adding a passkey needs a sign-in
+  from the last 10 minutes.
+- Self-registration is off. The first owner is created on `/setup` while no
+  user exists. After that, setup is refused.
 - Each installation has one organization. Owners manage members, all projects,
   and installation settings. Admins manage and replay recordings in assigned
   projects. Viewers can search and replay their assigned projects.
-- Owners add, edit, and remove members under Administration. On upgrade, existing
-  administrator accounts become owners to preserve their access. An installation
-  must retain at least one owner.
-- Login, logout, 2FA, and recovery use Kratos browser flows. `webrerun-ui` proxies
-  Kratos's public API under `/.ory/` (with `@ory/nextjs`) and draws the forms with
-  `@ory/elements-react`, styled with Tailwind to match shadcn.
-- Kratos's session cookie (`ory_kratos_session`) lives on the `webrerun-ui` domain.
-  For every Go API call, the Next.js server forwards that one cookie.
-- The Go API checks every `/api/*` call (except `GET/POST /api/setup`) by calling
-  Kratos `GET /sessions/whoami` with the forwarded cookie. Valid answers are cached
-  for 30 seconds per cookie hash. Role and project access are read separately from
-  the JetStream stream leader on every request, so access changes take effect
-  independently of the Kratos session cache. The grants are backed up with
-  `wr_secrets`.
-- The UI proxy rate-limits login submissions to the self-hosted Kratos service.
-  Kratos enforces the highest enrolled authenticator assurance level.
-- The Go API is never exposed publicly. Next.js server actions and route handlers are
-  the only callers. Next.js checks the `Origin` header on server actions, which
-  covers CSRF.
+- Owners add, edit, and remove members, and can set a new password for a
+  member (this also removes the member's passkeys). An installation must
+  retain at least one owner. `webrerun reset-password <email>` sets a new
+  password from the server shell.
 
-Viewer (`webrerun-ui`: Next.js App Router, Tailwind CSS v4, shadcn/ui, BoardUI free
-components (MIT) for dashboard cards and charts):
+Viewer (Vite, React, react-router, Tailwind CSS v4, shadcn/ui, BoardUI free
+components (MIT) for dashboard cards and charts; built into `web/dist` and
+served by Go):
 
 - Overview shows scoped recording activity by hour, period comparisons, supplied
   user identities, error groups, browser share, and page views. Identified share
@@ -322,13 +318,13 @@ Admin panel:
 - Projects: name, allowed websites, record %, mask inputs, save network bodies, the
   script snippet, the identify snippet, session count, and storage used.
 - Members: owners can add accounts, assign roles and projects, and revoke access.
-- Account: change password, set up 2FA or a passkey (Kratos settings flow).
+- Account: change password, add and remove passkeys, sign out everywhere.
 - Delete all sessions of one user (by user id or email) in a project. Live sessions
   are skipped and reported.
 
 All recorded and user-entered text is rendered as React text, never with
-`dangerouslySetInnerHTML`. `webrerun-ui` sends a Content-Security-Policy that allows
-scripts only from itself (with Next.js nonces).
+`dangerouslySetInnerHTML`. Go sends a Content-Security-Policy with the dashboard
+that allows scripts only from itself and no inline scripts.
 
 Call `webrerun.track("checkout_started", {plan: "pro"})` on an instrumented site.
 Use an event name of at most 64 ASCII letters, digits, periods, underscores,
@@ -352,8 +348,8 @@ CLS above 0.25, or INP above 500 ms.
 | Variable | Default | Meaning |
 |---|---|---|
 | `WR_ROLE` | `all` | `all`, `ingest`, `writer`, or `api` |
-| `WR_ADDR` | `:8080` | Listen address |
-| `WR_API_ADDR` | `:8081` | Private listener: `/api/*`, `/internal/*`, `/healthz` (never expose publicly) |
+| `WR_ADDR` | `:8080` | Public listener: ingest, dashboard, `/api/*`, `/auth/*` |
+| `WR_API_ADDR` | `:8081` | Private listener: `/internal/*`, `/healthz` (never expose publicly) |
 | `WR_NATS_URL` | `nats://127.0.0.1:4222` | NATS server(s) |
 | `WR_NATS_REPLICAS` | `1` | 1, 3, or 5 |
 | `WR_CLICKHOUSE_URL` | `http://default:@127.0.0.1:8123/webrerun` | ClickHouse HTTP URL with user, password, database |
@@ -364,16 +360,8 @@ CLS above 0.25, or INP above 500 ms.
 | `WR_INGEST_RATE` | `20` | Ingest requests per second per IP |
 | `WR_NODE_ID` | hostname | Unique per node |
 | `WR_INTERNAL_URL` | `http://127.0.0.1:8081` | How other nodes reach this node |
-| `WR_KRATOS_PUBLIC_URL` | `http://127.0.0.1:4433` | Kratos public API (for `/sessions/whoami`) |
-| `WR_KRATOS_ADMIN_URL` | `http://127.0.0.1:4434` | Kratos admin API (private; create and delete admins) |
-
-`webrerun-ui` settings:
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `WR_API_URL` | `http://webrerun:8081` | Private Go API |
-| `ORY_SDK_URL` | `http://kratos:4433` | Kratos public API, proxied under `/.ory/` |
-| `WR_PUBLIC_INGEST_URL` | `http://localhost:8080` | Public ingest URL shown in the script snippet |
+| `WR_UI_ORIGIN` | `http://localhost:8080` | Public dashboard origin; also the passkey host and the allowed `Origin` |
+| `WR_PUBLIC_INGEST_URL` | `WR_UI_ORIGIN` | Public ingest URL shown in the script snippet |
 
 ## 11. Measured so far (2026-12-09, this machine, default settings)
 
@@ -394,7 +382,7 @@ and Kratos 29.44 MiB.
 
 ### Release checks
 
-The six-service Compose stack started from empty volumes. Chromium verified
+For v0.2.0, the six-service Compose stack started from empty volumes. Chromium verified
 administrator setup and sign-in, session recording and replay, tab isolation,
 reload continuation, idle rollover and spool upload, administrator revocation,
 the last-administrator guard, retention changes, and deletion of an archived
@@ -409,7 +397,7 @@ the partition, and verified exactly two ordered batches in replay after the
 killed writer’s persistent spool recovered into shared S3 storage. The frontend passed lint,
 type checking, unit tests, and the production build.
 
-The following idle measurements come from `docker stats --no-stream` on the
+The following v0.2.0 idle measurements come from `docker stats --no-stream` on the
 local 16-CPU Docker host, after 60 seconds with no benchmark traffic.
 
 | Compose service | Idle memory |

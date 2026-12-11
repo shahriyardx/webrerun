@@ -9,6 +9,9 @@ const adminPassword = process.env.WR_TEST_ADMIN_PASSWORD;
 const nextEmail = process.env.WR_TEST_NEXT_EMAIL;
 const nextPassword = process.env.WR_TEST_NEXT_PASSWORD;
 
+/** The replay events API for a /sessions/{project}/{sid} page path. */
+const eventsPath = (replayPath: string) => replayPath.replace("/sessions/", "/api/sessions/") + "/events";
+
 function compose(service: string, command: string) {
   return execFileSync("docker", [
     "compose", "--env-file", "deploy/.env.test",
@@ -19,14 +22,29 @@ function compose(service: string, command: string) {
 
 async function signIn(page: Page, email: string, password: string) {
   await page.goto("/login");
-  await page.locator('input[name="identifier"]').first().fill(email);
-  await page.locator('input[name="password"]').first().fill(password);
-  await page.getByRole("button", { name: /sign in with password/i }).click();
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   return page.waitForURL(/\/sessions/, { timeout: 5000 }).then(() => true, () => false);
 }
 
 async function login(page: Page, email: string, password: string) {
   expect(await signIn(page, email, password), "sign in as " + email).toBe(true);
+}
+
+async function signOut(page: Page) {
+  await page.locator(".sidebar-account summary").click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain("wr_session");
+}
+
+async function changePassword(page: Page, current: string, password: string) {
+  await page.goto("/settings");
+  await page.getByLabel("Current password").fill(current);
+  await page.getByLabel("New password").fill(password);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Password changed." })).toBeVisible();
 }
 
 async function sessionID(page: Page, key: string) {
@@ -45,7 +63,8 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
       await page.getByLabel("Email address").fill(adminEmail);
       await page.getByLabel("Password", { exact: true }).fill(adminPassword);
       await page.getByRole("button", { name: "Create owner account" }).click();
-      await expect(page).toHaveURL(/\/login$/);
+      // Setup signs the new owner in.
+      await expect(page).toHaveURL(/\/sessions$/);
     }
     if (!(await signIn(page, adminEmail, adminPassword))) {
       // A finished run leaves the second account as the only owner. Bring the first owner back
@@ -67,7 +86,52 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
       await previous.getByRole("button", { name: "Remove member" }).click();
       await expect(previous).toHaveCount(0);
     }
-    await expect(page.context().cookies()).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ name: "ory_kratos_session" })]));
+    await expect(page.context().cookies()).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ name: "wr_session", httpOnly: true, sameSite: "Lax" })]));
+  });
+
+  await test.step("change the password, sign out, and sign in with the new one", async () => {
+    const changed = adminPassword + "-changed";
+    await changePassword(page, adminPassword, changed);
+    await signOut(page);
+    expect(await signIn(page, adminEmail, adminPassword), "the old password no longer works").toBe(false);
+    await expect(page.getByRole("alert")).toContainText("wrong email or password");
+    await login(page, adminEmail, changed);
+    await changePassword(page, changed, adminPassword);
+  });
+
+  await test.step("add a passkey, sign in with it, and remove it", async () => {
+    // Chromium's virtual authenticator stands in for a fingerprint reader on this page.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
+    });
+    // Adding a passkey needs a recent sign-in; the previous step just signed in.
+    await page.goto("/settings");
+    await page.getByLabel("Name for the new passkey").fill("Test authenticator");
+    await page.getByRole("button", { name: "Add passkey" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Passkey “Test authenticator” added." })).toBeVisible();
+    const passkeys = page.getByRole("list", { name: "Your passkeys" });
+    await expect(passkeys.getByRole("listitem")).toHaveCount(1);
+    await expect(passkeys).toContainText("Test authenticator");
+    expect((await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials).toHaveLength(1);
+
+    await signOut(page);
+    await page.getByRole("button", { name: "Sign in with passkey" }).click();
+    await expect(page).toHaveURL(/\/sessions$/);
+    await expect(page.context().cookies()).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ name: "wr_session" })]));
+
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Remove Test authenticator" }).click();
+    await expect(page.getByText("No passkeys yet.")).toBeVisible();
+    // The authenticator still holds the credential, but the server no longer accepts it.
+    await signOut(page);
+    await page.getByRole("button", { name: "Sign in with passkey" }).click();
+    await expect(page.getByRole("alert")).toContainText("passkey not accepted");
+    await expect(page).toHaveURL(/\/login$/);
+    await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
+    await cdp.detach();
+    await login(page, adminEmail, adminPassword);
   });
 
   let replayPage = "";
@@ -275,7 +339,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(page.getByRole("status").filter({ hasText: /Replay link copied|\/sessions\/.+\?t=/ })).toBeVisible();
 
     replayPage = new URL(page.url()).pathname;
-    const path = replayPage.replace("/sessions/", "/replay/");
+    const path = eventsPath(replayPage);
     const response = await page.request.get(path);
     expect(response.ok()).toBe(true);
     const events = JSON.stringify(await response.json());
@@ -302,18 +366,20 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await recorded.close();
   });
 
+  // The owner gives the new member a first password, then resets it to nextPassword.
+  const firstPassword = nextPassword + "-first";
   const next = await browser.newContext();
   const nextPage = await next.newPage();
   nextPage.on("dialog", (dialog) => dialog.accept());
   await test.step("assign a viewer, change project access, and protect the last owner", async () => {
     await page.goto("/admin#team");
     await page.getByLabel("Member email").fill(nextEmail);
-    await page.getByLabel("Initial password").fill(nextPassword);
+    await page.getByLabel("Initial password").fill(firstPassword);
     await page.getByRole("checkbox", { name: projectName, exact: true }).check();
     await page.getByRole("button", { name: "Add member" }).click();
     const newMember = page.getByRole("listitem").filter({ hasText: nextEmail });
     await expect(newMember).toContainText("Viewer");
-    await login(nextPage, nextEmail, nextPassword);
+    await login(nextPage, nextEmail, firstPassword);
     await nextPage.goto(replayPage);
     await expect(nextPage.locator("[data-replay-player] iframe").first()).toBeVisible();
     await expect(nextPage.getByRole("button", { name: "Delete session" })).toHaveCount(0);
@@ -323,6 +389,17 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(nextPage.getByRole("heading", { name: "Recent sessions" })).toBeVisible();
     await expect(nextPage.getByRole("heading", { name: "Storage", exact: true })).toHaveCount(0);
     await expect(nextPage.getByRole("link", { name: /Install recorder/ })).toHaveCount(0);
+
+    // The owner resets the member's password: the member is signed out and signs in with the new one.
+    await newMember.getByRole("button", { name: "Reset password" }).click();
+    await page.getByLabel("New password").fill(nextPassword);
+    await page.getByRole("button", { name: "Save password" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Password reset." })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await nextPage.goto("/sessions");
+    await expect(nextPage).toHaveURL(/\/login$/);
+    expect(await signIn(nextPage, nextEmail, firstPassword), "the first password no longer works").toBe(false);
+    await login(nextPage, nextEmail, nextPassword);
 
     await newMember.getByLabel("Role", { exact: true }).click();
     await page.getByRole("option", { name: /^Admin/ }).click();
@@ -360,7 +437,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await nextPage.getByRole("button", { name: "Save settings" }).click();
     await expect.poll(() => compose("clickhouse", 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "SHOW CREATE TABLE webrerun.sessions"')).toMatch(/toIntervalDay\((?:_CAST\()?29/);
     await expect.poll(() => compose("webrerun", "find /var/lib/webrerun/blobs -type f -name '*.gz' | grep /" + sid + "/ || true"), { timeout: 165_000, intervals: [1000, 3000, 5000] }).toMatch(new RegExp("/" + sid + "/"));
-    const response = await nextPage.request.get(replayPage.replace("/sessions/", "/replay/"));
+    const response = await nextPage.request.get(eventsPath(replayPage));
     expect(response.ok()).toBe(true);
     expect(await response.json()).toEqual(expect.arrayContaining([expect.objectContaining({ type: 2 })]));
     await nextPage.screenshot({ path: testInfo.outputPath("admin.png"), fullPage: true });
@@ -375,7 +452,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await deleteSession.click();
     await expect(nextPage).toHaveURL(/\/sessions\?project=/);
     expect(compose("webrerun", "find /var/lib/webrerun/blobs -type f | grep /" + sid + "/ || true")).toBe("");
-    const deleted = await nextPage.request.get(replayPage.replace("/sessions/", "/replay/"));
+    const deleted = await nextPage.request.get(eventsPath(replayPage));
     expect(deleted.status()).toBe(404);
   });
   await next.close();

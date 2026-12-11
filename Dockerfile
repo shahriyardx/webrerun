@@ -1,3 +1,12 @@
+# The dashboard is built first and embedded into the Go binary (web/dist).
+FROM node:24.23.0-alpine AS ui
+RUN npm install --global pnpm@12.18.0
+WORKDIR /src/ui
+COPY ui/package.json ui/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY ui ./
+RUN pnpm build
+
 FROM golang:1.27.5-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -5,6 +14,7 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 COPY web ./web
+COPY --from=ui /src/web/dist ./web/dist
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/webrerun ./cmd/webrerun
 
 FROM alpine:3.24

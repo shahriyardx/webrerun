@@ -1,22 +1,20 @@
 name: webrerun
 services:
   webrerun:
-    image: ghcr.io/shahriyardx/webrerun:${WR_VERSION:-v0.2.0}
+    image: ghcr.io/shahriyardx/webrerun:${WR_VERSION:-v0.3.0}
     restart: unless-stopped
     depends_on:
       - nats
       - clickhouse
-      - kratos
     environment:
       WR_NATS_URL: nats://nats:4222
       WR_CLICKHOUSE_URL: http://webrerun:${WR_CH_PASSWORD:?set WR_CH_PASSWORD in .env}@clickhouse:8123/webrerun
-      WR_KRATOS_PUBLIC_URL: http://kratos:4433
-      WR_KRATOS_ADMIN_URL: http://kratos:4434
       WR_INTERNAL_URL: http://webrerun:8081
       WR_BLOB_URL: ${WR_BLOB_URL:-file:///var/lib/webrerun/blobs}
       WR_TRUST_PROXY: ${WR_TRUST_PROXY:-false}
       WR_INGEST_RATE: ${WR_INGEST_RATE:-20}
-      WR_UI_ORIGIN: ${WR_UI_ORIGIN:-http://localhost:3000}
+      WR_UI_ORIGIN: ${WR_UI_ORIGIN:-http://localhost:8080}
+      WR_PUBLIC_INGEST_URL: ${WR_PUBLIC_INGEST_URL:-${WR_UI_ORIGIN:-http://localhost:8080}}
       WR_ALERT_WEBHOOKS: ${WR_ALERT_WEBHOOKS:-}
       WR_ALERT_EMAILS: ${WR_ALERT_EMAILS:-}
       WR_ALERT_SMTP_URL: ${WR_ALERT_SMTP_URL:-}
@@ -25,30 +23,13 @@ services:
       - recordings:/var/lib/webrerun/blobs
       - spool:/var/lib/webrerun/spool
     ports:
-      - "${WR_BIND_ADDRESS:-127.0.0.1}:${WR_INGEST_PORT:-8080}:8080"
+      - "${WR_BIND_ADDRESS:-127.0.0.1}:${WR_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
       interval: 5s
       timeout: 3s
       retries: 20
     stop_grace_period: 25s
-
-  webrerun-ui:
-    image: ghcr.io/shahriyardx/webrerun-ui:${WR_VERSION:-v0.2.0}
-    restart: unless-stopped
-    depends_on:
-      webrerun:
-        condition: service_healthy
-      kratos:
-        condition: service_healthy
-    environment:
-      WR_API_URL: http://webrerun:8081
-      WR_TRUST_PROXY: ${WR_TRUST_PROXY:-false}
-      ORY_SDK_URL: http://kratos:4433
-      WR_UI_ORIGIN: ${WR_UI_ORIGIN:-http://localhost:3000}
-      WR_PUBLIC_INGEST_URL: ${WR_PUBLIC_INGEST_URL:-http://localhost:8080}
-    ports:
-      - "${WR_BIND_ADDRESS:-127.0.0.1}:${WR_UI_PORT:-3000}:3000"
 
   nats:
     image: nats:2.12.15-alpine
@@ -70,58 +51,8 @@ services:
       - ./deploy/clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
       - clickhouse:/var/lib/clickhouse
 
-  postgres:
-    image: postgres:19.0-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: kratos
-      POSTGRES_DB: kratos
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-    volumes:
-      - postgres:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "kratos", "-d", "kratos"]
-      interval: 2s
-      timeout: 3s
-      retries: 15
-
-  kratos:
-    image: oryd/kratos:v26.2.0
-    restart: unless-stopped
-    entrypoint: ["/bin/sh", "/etc/config/kratos/start.sh"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      WR_UI_ORIGIN: ${WR_UI_ORIGIN:-http://localhost:3000}
-      DSN: postgresql://kratos:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/kratos?sslmode=disable
-      SECRETS_COOKIE: ${KRATOS_COOKIE_SECRET:?set KRATOS_COOKIE_SECRET in .env}
-      SECRETS_CIPHER: ${KRATOS_CIPHER_SECRET:?set KRATOS_CIPHER_SECRET in .env}
-      SERVE_PUBLIC_BASE_URL: ${WR_UI_ORIGIN:-http://localhost:3000}/.ory/
-      SELFSERVICE_DEFAULT_BROWSER_RETURN_URL: ${WR_UI_ORIGIN:-http://localhost:3000}/sessions
-      SELFSERVICE_ALLOWED_RETURN_URLS: ${WR_UI_ORIGIN:-http://localhost:3000}
-      SELFSERVICE_FLOWS_LOGIN_UI_URL: ${WR_UI_ORIGIN:-http://localhost:3000}/login
-      SELFSERVICE_FLOWS_RECOVERY_UI_URL: ${WR_UI_ORIGIN:-http://localhost:3000}/recovery
-      SELFSERVICE_FLOWS_SETTINGS_UI_URL: ${WR_UI_ORIGIN:-http://localhost:3000}/settings
-      SELFSERVICE_FLOWS_VERIFICATION_UI_URL: ${WR_UI_ORIGIN:-http://localhost:3000}/verification
-      SELFSERVICE_FLOWS_ERROR_UI_URL: ${WR_UI_ORIGIN:-http://localhost:3000}/error
-      SELFSERVICE_METHODS_PASSKEY_CONFIG_RP_ID: ${WR_KRATOS_RP_ID:-localhost}
-      SELFSERVICE_METHODS_PASSKEY_CONFIG_RP_ORIGINS: ${WR_UI_ORIGIN:-http://localhost:3000}
-      SELFSERVICE_METHODS_WEBAUTHN_CONFIG_RP_ID: ${WR_KRATOS_RP_ID:-localhost}
-      SELFSERVICE_METHODS_WEBAUTHN_CONFIG_RP_ORIGINS: ${WR_UI_ORIGIN:-http://localhost:3000}
-      COURIER_SMTP_CONNECTION_URI: ${WR_SMTP_URI:-smtp://localhost:1025/?disable_starttls=true}
-      COURIER_SMTP_FROM_ADDRESS: ${WR_SMTP_FROM:-webrerun@localhost}
-    volumes:
-      - ./deploy/kratos:/etc/config/kratos:ro
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4433/health/ready"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
 volumes:
   nats:
-  postgres:
   clickhouse:
   spool:
   recordings:

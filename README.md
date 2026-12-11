@@ -14,23 +14,22 @@ root. The default Compose stack pulls Linux amd64 images.
 ```sh
 (
   umask 077
-  if [ ! -f .env ]; then
-    {
-      printf 'WR_CH_PASSWORD=%s\n' "$(openssl rand -hex 24)"
-      printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)"
-      printf 'KRATOS_COOKIE_SECRET=%s\n' "$(openssl rand -hex 32)"
-      printf 'KRATOS_CIPHER_SECRET=%s\n' "$(openssl rand -hex 16)"
-    } > .env
-  fi
+  [ -f .env ] || printf 'WR_CH_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
   docker compose up -d
 )
 ```
 
-1. Open the [local dashboard](http://localhost:3000) and create the first administrator.
-2. Create a project in **Admin** and add your website's exact origin.
+This starts three containers: `webrerun`, `clickhouse` and `nats`.
+
+1. Open the [local dashboard](http://localhost:8080) and create the owner account.
+2. Create a project in **Projects** and add your website's exact origin.
 3. Copy the project's recorder snippet into your site, or use the
    [`webrerun` npm package](packages/webrerun/README.md), and visit a page to
    start recording.
+
+If you lose the owner password, run
+`docker compose exec webrerun webrerun reset-password you@example.com`.
+It prints a new password.
 
 For a source build, public HTTPS, or S3 setup, see the
 [deployment guide](deploy/README.md).

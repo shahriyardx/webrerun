@@ -12,28 +12,6 @@ services:
       CLICKHOUSE_PASSWORD: webrerun-dev
     volumes: ["./clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro", "clickhouse:/var/lib/clickhouse"]
     ports: ["127.0.0.1:8123:8123"]
-  postgres:
-    image: postgres:19-alpine
-    environment:
-      POSTGRES_PASSWORD: webrerun-dev
-    volumes: ["postgres:/var/lib/postgresql"]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 2s
-  kratos:
-    image: oryd/kratos:v26.2.0
-    entrypoint: ["/bin/sh", "-ec"]
-    command: ["kratos -c /etc/config/kratos/kratos.yml migrate sql -e --yes && exec kratos -c /etc/config/kratos/kratos.yml serve --dev --watch-courier"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DSN: postgresql://postgres:webrerun-dev@postgres:5432/postgres?sslmode=disable
-      SECRETS_COOKIE: insecure-development-cookie-secret
-      SECRETS_CIPHER: development-cipher-32-bytes-long
-    volumes: ["./kratos:/etc/config/kratos:ro"]
-    ports: ["127.0.0.1:4433:4433", "127.0.0.1:4434:4434"]
 volumes:
   nats:
   clickhouse:
-  postgres:

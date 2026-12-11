@@ -12,7 +12,7 @@ export default defineConfig({
   workers: 1,
   timeout: 240_000,
   use: {
-    baseURL: process.env.WR_TEST_UI_URL ?? "http://localhost:3000",
+    baseURL: process.env.WR_TEST_UI_URL ?? "http://localhost:8080",
     viewport: { width: 1380, height: 900 },
     launchOptions: { executablePath: process.env.WR_BROWSER_PATH },
   },

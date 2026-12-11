@@ -5,30 +5,32 @@ configuration and administrator.
 
 ## Public HTTPS deployment
 
-Keep the Compose listeners on loopback. Put HTTPS in front of the dashboard
-and recorder endpoints, then set these values in `.env`.
+WebRerun serves the dashboard, the API, sign-in and the recorder on one port,
+8080. Keep that port on loopback and put HTTPS in front of it, on one hostname.
+Then set these values in `.env`:
 
 | Variable | Example |
 | --- | --- |
 | `WR_UI_ORIGIN` | `https://replay.example.com` |
-| `WR_PUBLIC_INGEST_URL` | `https://record.example.com` |
-| `WR_KRATOS_RP_ID` | `replay.example.com` |
-| `WR_SMTP_URI` | Your SMTP connection URI for recovery and verification codes |
-| `WR_SMTP_FROM` | `replay@example.com` |
+| `WR_TRUST_PROXY` | `true` |
 
-Keep the proxy's host header set to the browser's host. Behind an HTTPS reverse
-proxy, `WR_TRUST_PROXY=true` is required, and the proxy must append the client IP
-to `X-Forwarded-For` so WebRerun can rate-limit sign-in by client IP.
-The UI and ingest listen on host ports 3000 and 8080 by default. Override them with
-`WR_UI_PORT` and `WR_INGEST_PORT`. Allow traffic to the UI and the public ingest
-listener only. The Go API and service ports are internal to the Compose network.
+`WR_PUBLIC_INGEST_URL` defaults to `WR_UI_ORIGIN`. Set it only if recorded
+sites should send data to a second hostname that also points at port 8080.
+
+Keep the proxy's `Host` header set to the browser's host. With
+`WR_TRUST_PROXY=true`, the proxy must append the client IP to
+`X-Forwarded-For`, so WebRerun can slow down repeated wrong passwords per IP.
+Set `WR_PORT` to use another host port. NATS and ClickHouse stay inside the
+Compose network.
+
+Passkeys need HTTPS. They work on `http://localhost` for testing only. A
+passkey belongs to the host in `WR_UI_ORIGIN`; if you change the hostname,
+users add their passkeys again.
 
 ### nginx
 
-Use two DNS-only records when Cloudflare manages DNS. Point both records at
-the host, obtain HTTPS certificates, and set `WR_TRUST_PROXY=true` in `.env`
-with the two origins above. Keep the Compose ports on loopback. This example
-uses separate certificate files for each hostname.
+When Cloudflare manages DNS, use a DNS-only record. Point it at the host and
+get an HTTPS certificate.
 
 ```nginx
 server {
@@ -36,22 +38,6 @@ server {
     server_name replay.example.com;
     ssl_certificate /etc/letsencrypt/live/replay.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/replay.example.com/privkey.pem;
-
-    location / {
-        proxy_pass http://127.0.0.1:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_buffering off;
-    }
-}
-
-server {
-    listen 443 ssl;
-    server_name record.example.com;
-    ssl_certificate /etc/letsencrypt/live/record.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/record.example.com/privkey.pem;
     client_max_body_size 6m;
 
     location / {
@@ -66,21 +52,31 @@ server {
 
 ### Caddy
 
-Caddy obtains certificates when both DNS records resolve to the host and ports
-80 and 443 are reachable. Use the same Compose environment settings. Caddy's
-reverse proxy sets `X-Forwarded-For` and `X-Forwarded-Proto` directly.
+Caddy gets a certificate when the DNS record points at the host and ports 80
+and 443 are open. Caddy sets `X-Forwarded-For` and `X-Forwarded-Proto` itself.
 
 ```caddyfile
 replay.example.com {
-    reverse_proxy 127.0.0.1:3000
-}
-
-record.example.com {
     request_body {
         max_size 6MB
     }
     reverse_proxy 127.0.0.1:8080
 }
+```
+
+## Accounts
+
+The first visit to the dashboard opens **Set up WebRerun**, which creates the
+owner. After that, only the owner adds people, under **Administration → Team**.
+WebRerun sends no emails for sign-in: share a first password with each person
+yourself. They can change it, and add passkeys, on the **Account** page.
+
+The owner can set a new password for a member. This signs the member out and
+removes their passkeys. If the only owner loses their password, run this on
+the server. It prints a new password and signs out every old session:
+
+```sh
+docker compose exec webrerun webrerun reset-password owner@example.com
 ```
 
 ## Record a website
@@ -90,7 +86,7 @@ origin in the allowed origins, such as `https://app.example.com`. If the site
 uses CSP, allow the ingest origin in both `script-src` and `connect-src`.
 
 ```html
-<script src="https://record.example.com/r.js" data-key="PROJECT_KEY" async></script>
+<script src="https://replay.example.com/r.js" data-key="PROJECT_KEY" async></script>
 ```
 
 Identify a visitor after the recorder loads, or assign the same fields to
@@ -185,14 +181,15 @@ switching the URL.
 
 See [configuration and architecture](../DESIGN.md) for the role and environment
 reference. Run additional Go instances with `WR_ROLE=ingest`, `writer`, or
-`api`. Balance requests across public ingest nodes and run UI instances in front
-of private API nodes. Assign every writer a unique `WR_NODE_ID`, a reachable
+`api`. An `ingest` node serves only the recorder routes on port 8080. An `api`
+node serves the dashboard, `/api` and `/auth` on port 8080. Route `/r.js` and
+`/v1/` to ingest nodes and everything else to API nodes. Assign every writer a unique `WR_NODE_ID`, a reachable
 private `WR_INTERNAL_URL`, and its own persistent spool. Writers share one S3
 bucket and balance JetStream partitions through expiring leases.
 
 Use the same `WR_PARTITIONS` value across all nodes and keep it fixed for that
 installation. For JetStream clustering, set `WR_NATS_REPLICAS` consistently and
-use shared Postgres for Kratos and a shared ClickHouse database for the index.
+use one shared ClickHouse database for the index and for accounts.
 Multi-node ClickHouse replication and routing are configured by the operator.
 The bundled ClickHouse starts with a 307 MiB server memory cap. Set
 `WR_CH_MEMORY_BYTES=1073741824` in Compose's environment to use the 1 GiB cap
@@ -200,14 +197,13 @@ from the higher-concurrency benchmarks.
 
 ## Back up and upgrade
 
-- Back up Kratos with a PostgreSQL dump and retain the Kratos cookie and cipher
-  secrets with it. Store secrets separately from application source.
+- Back up ClickHouse. It holds the search index and the user accounts and
+  passkeys.
 - Back up the JetStream streams and key-value buckets, including settings,
-  projects, and shared secrets. Use JetStream backups or a consistent snapshot
+  projects, and shared secrets (the session cookie key is one of them). Use JetStream backups or a consistent snapshot
   of the NATS data volume.
 - Copy the recording bucket or take a consistent snapshot of the local
-  recording volume. Back up the ClickHouse index as well, since it contains
-  searchable console, network, page, and signal data.
+  recording volume.
 - Keep the writer spool on persistent storage. Shut down writers cleanly or
   include the spool in a consistent backup so outstanding parts can be recovered.
   The spool database reuses space from removed parts. To reclaim that space or
@@ -216,20 +212,49 @@ from the higher-concurrency benchmarks.
   compacted file for the backup, or replace `spool.db` with it before restarting.
 - Before upgrading, read the changes and back up the data. Then
   set `WR_VERSION` to the new release tag and run `docker compose pull && docker compose up -d`.
-  Kratos and ClickHouse migrations run at startup.
+  ClickHouse migrations run at startup.
+
+## Upgrade from v0.2.0
+
+v0.3.0 removes Kratos, Postgres and the separate `webrerun-ui` container.
+Sign-in is now built into `webrerun`, and the dashboard is on port 8080.
+Projects, settings, issues, saved searches and recordings stay. User accounts
+do not move over: you create the owner again and add the team again.
+
+1. Back up your data (see above).
+2. Replace `docker-compose.yml` with the one from v0.3.0.
+3. In `.env`, keep `WR_CH_PASSWORD`. Remove `POSTGRES_PASSWORD`,
+   `KRATOS_COOKIE_SECRET`, `KRATOS_CIPHER_SECRET`, `WR_KRATOS_RP_ID`,
+   `WR_SMTP_URI`, `WR_SMTP_FROM`, `WR_UI_PORT` and `WR_INGEST_PORT`. Keep
+   `WR_UI_ORIGIN` as your dashboard origin. If recorded sites use a separate
+   ingest hostname, set `WR_PUBLIC_INGEST_URL` to it. Set `WR_VERSION=v0.3.0`
+   if you pin it.
+4. Run `docker compose up -d --remove-orphans`. This also removes the old
+   `webrerun-ui`, `kratos` and `postgres` containers.
+5. Delete the Postgres volume: `docker volume rm webrerun_postgres`. The
+   prefix is your Compose project name.
+6. Point your proxy at port 8080 only. The dashboard hostname and any ingest
+   hostname both go to 8080. Port 3000 is no longer used.
+7. Open the dashboard. It shows **Set up WebRerun**: create the owner, then add
+   the team under **Administration → Team**.
 
 ## Development
 
 Run these commands from the repository root.
 
-Start infrastructure with `docker compose -f deploy/docker-compose.dev.yml up -d`.
+Start NATS and ClickHouse with `docker compose -f deploy/docker-compose.dev.yml up -d`.
 The development services publish loopback ports for local integration tests.
 To run the current checkout from source, use
 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 Run `go vet ./...` and `go test ./...` from the root. Configure
 `WR_TEST_CLICKHOUSE` and `WR_TEST_S3` to enable the live integration suites.
 From `ui/`, run `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
-and `pnpm build`. Browser and load checks are described in
+and `pnpm build`. `pnpm build` writes the dashboard to `web/dist`, which the Go
+binary embeds; without it, the dashboard answers "dashboard not built".
+
+To work on the dashboard, run Go with `WR_UI_ORIGIN=http://localhost:5173` and
+run `pnpm dev` in `ui/`. Vite sends `/api`, `/auth`, `/v1` and `/r.js` to Go on
+port 8080. Browser and load checks are described in
 [verification](../DESIGN.md#release-checks).
 
 WebRerun is licensed under [AGPL-3.0-only](../LICENSE). The bundled rrweb recorder is MIT
@@ -246,7 +271,7 @@ check, and deletes its demo recording. Use fresh volumes for each full run.
 
 ```sh
 ./deploy/generate-test-env.sh
-docker compose --env-file deploy/.env.test -f docker-compose.yml -f docker-compose.build.yml -p webrerun-check up -d --build
+docker compose --env-file deploy/.env.test -f docker-compose.yml -f docker-compose.build.yml -p webrerun-check up -d --build --wait
 cd ui
 pnpm exec playwright install chromium
 WR_TEST_COMPOSE_PROJECT=webrerun-check pnpm exec playwright test

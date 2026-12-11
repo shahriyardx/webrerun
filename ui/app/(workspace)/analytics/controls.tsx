@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AppWindow, ArrowRight, Calendar, CalendarDays, CalendarRange, Check, ChevronDown, Clock, Info, Link2, Monitor, MousePointerClick, Play, Plus, Smartphone, X } from "lucide-react";

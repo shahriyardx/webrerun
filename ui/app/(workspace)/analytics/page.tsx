@@ -1,10 +1,13 @@
-import Link from "next/link";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { ArrowDownRight, ArrowRight, CircleAlert, Flag, Funnel, LogIn, MousePointerClick, Percent, SearchX, TrendingDown, CircleCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
-import { api, ApiError } from "@/lib/api";
+import { Loading } from "@/components/page-state";
 import type { Project } from "@/lib/models";
+import { useApi } from "@/lib/use-api";
+import { useWorkspace } from "../workspace";
 import { cn } from "@/lib/utils";
 import { ClickMapView } from "./click-map";
 import { ClickMapForm, FunnelBuilder } from "./controls";
@@ -17,15 +20,15 @@ const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFracti
 const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 const DAY = 86_400_000;
 
-export default async function AnalyticsPage({ searchParams }: PageProps<"/analytics">) {
-  const [params, projects] = await Promise.all([searchParams, api<Project[]>("/api/projects")]);
-  const project = projects.find(({ id }) => id === params.project) ?? projects[0];
-  const view = params.view === "click-map" ? "click-map" : "funnel";
-  const days = params.days === "1" || params.days === "30" ? params.days : "7";
-  const path = typeof params.path === "string" ? params.path.trim() : "";
-  const device = params.device === "mobile" ? "mobile" : "desktop";
-  const steps = (Array.isArray(params.step) ? params.step : typeof params.step === "string" ? [params.step] : [])
-    .map((s) => s.trim()).filter(Boolean).slice(0, 8);
+export default function AnalyticsPage() {
+  const [params] = useSearchParams();
+  const { projects } = useWorkspace();
+  const project = projects.find(({ id }) => id === params.get("project")) ?? projects[0];
+  const view = params.get("view") === "click-map" ? "click-map" : "funnel";
+  const days = params.get("days") === "1" || params.get("days") === "30" ? params.get("days")! : "7";
+  const path = params.get("path")?.trim() ?? "";
+  const device = params.get("device") === "mobile" ? "mobile" : "desktop";
+  const steps = params.getAll("step").map((s) => s.trim()).filter(Boolean).slice(0, 8);
   const query = new URLSearchParams({ project: project?.id ?? "", days });
   if (view === "click-map" && path) {
     query.set("path", path);
@@ -33,33 +36,21 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
   }
   if (view === "funnel") steps.forEach((step) => query.append("step", step));
 
-  let funnel: FunnelStep[] | undefined;
-  let clickMap: ClickMap | undefined;
-  let pages: { url: string; views: number }[] = [];
-  let error = "";
-  if (project) {
-    const tolerate = (cause: unknown) => { if (!(cause instanceof ApiError)) throw cause; return undefined; };
-    try {
-      if (view === "funnel" && steps.length >= 2) funnel = await api<FunnelStep[]>("/api/analytics/funnel?" + query);
-      if (view === "click-map") {
-        // Most viewed pages feed the page picker; the picker still works on typed paths without them.
-        const [map, overview] = await Promise.all([
-          path ? api<ClickMap>("/api/analytics/click-map?" + query) : undefined,
-          api<{ pages: { url: string; views: number }[] }>("/api/overview?" + new URLSearchParams({ project: project.id, days })).catch(tolerate),
-        ]);
-        clickMap = map;
-        pages = overview?.pages ?? [];
-      }
-    } catch (cause) {
-      tolerate(cause);
-      error = (cause as ApiError).message;
-    }
-  }
+  const funnelResult = useApi<FunnelStep[]>(project && view === "funnel" && steps.length >= 2 ? "/api/analytics/funnel?" + query : null);
+  const clickMapResult = useApi<ClickMap>(project && view === "click-map" && path ? "/api/analytics/click-map?" + query : null);
+  // Most viewed pages feed the page picker; the picker still works on typed paths without them.
+  const overview = useApi<{ pages: { url: string; views: number }[] }>(project && view === "click-map"
+    ? "/api/overview?" + new URLSearchParams({ project: project.id, days }) : null);
+  const funnel = funnelResult.data;
+  const clickMap = clickMapResult.data;
+  const pages = overview.data?.pages ?? [];
+  const error = (funnelResult.error ?? clickMapResult.error)?.message ?? "";
+  const loading = funnelResult.loading || clickMapResult.loading;
 
-  const { now, ranges } = dateRanges();
+  const [{ now, ranges }] = useState(dateRanges);
   const tab = (id: typeof view, label: string, Icon: typeof Funnel) => (
     <Link className="tabs-pill-item" aria-current={view === id ? "page" : undefined}
-      href={"/analytics?" + new URLSearchParams({ project: project?.id ?? "", days, ...(id === "click-map" && { view: id }) })}>
+      to={"/analytics?" + new URLSearchParams({ project: project?.id ?? "", days, ...(id === "click-map" && { view: id }) })}>
       <Icon className="size-4" /><span>{label}</span>
     </Link>
   );
@@ -77,7 +68,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
         <>
           <FunnelBuilder key={query.toString()} project={project.id} days={days} steps={steps} ranges={ranges} ran={!!funnel} />
           {error && <ErrorNote message={error} />}
-          {funnel ? <FunnelResults steps={funnel} project={project.id} days={days} /> : !error && (
+          {loading ? <Loading /> : funnel ? <FunnelResults steps={funnel} project={project.id} days={days} /> : !error && (
             <section className={card}>
               <EmptyBox art={<GhostFunnel />} title="Map a journey to see where people leave">
                 Add at least two page paths in the order visitors take them, then run the funnel.
@@ -89,7 +80,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
         <>
           <ClickMapForm key={query.toString()} project={project.id} days={days} path={path} device={device} pages={pages} />
           {error && <ErrorNote message={error} />}
-          {clickMap ? <ClickMapResults data={clickMap} path={path} project={project} days={days} device={device} now={now} /> : !error && (
+          {loading ? <Loading /> : clickMap ? <ClickMapResults data={clickMap} path={path} project={project} days={days} device={device} now={now} /> : !error && (
             <section className={card}>
               <EmptyBox art={<IconTile tone="primary" size="md"><MousePointerClick /></IconTile>} title="Pick a page to see where people click">
                 Choose a page path and a device type. We plot every recorded click on that page.
@@ -102,7 +93,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
   );
 }
 
-/** Server render time and the "Dec 3 – 10" span each range covers (the API counts back from now, in UTC). */
+/** Page load time and the "Dec 3 – 10" span each range covers (the API counts back from now, in UTC). */
 function dateRanges() {
   const now = Date.now();
   return { now, ranges: Object.fromEntries(Object.keys(DAY_LABELS).map((d) => [d, shortDate.formatRange(now - Number(d) * DAY, now)])) };
@@ -235,7 +226,7 @@ function FunnelResults({ steps, project, days }: { steps: FunnelStep[]; project:
                   <b className={cn("font-semibold text-foreground tabular-nums", i === worst && "text-destructive")}>{integer.format(step.dropped)}</b> left here · {percent(step.dropped, step.reached)}%
                 </span>
                 {step.replays[0] && (
-                  <Link href={`/sessions/${project}/${step.replays[0]}`} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">
+                  <Link to={`/sessions/${project}/${step.replays[0]}`} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">
                     <PlayDot />Watch drop-offs
                   </Link>
                 )}

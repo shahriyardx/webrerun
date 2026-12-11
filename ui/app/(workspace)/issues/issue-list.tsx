@@ -1,7 +1,5 @@
-"use client";
-
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { Link } from "react-router";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import {
   ArrowDown, ArrowDownWideNarrow, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, BellOff, ChartColumn, Check,
@@ -199,7 +197,7 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
 
 function PageLink({ href, children }: { href: string; children: React.ReactNode }) {
   if (!href) return <Button variant="outline" size="sm" disabled>{children}</Button>;
-  return <Button variant="outline" size="sm" asChild><Link href={href}>{children}</Link></Button>;
+  return <Button variant="outline" size="sm" asChild><Link to={href}>{children}</Link></Button>;
 }
 
 function IssueRow({ issue, project, canManage, now, tab, open, onToggle, onChange }: {
@@ -256,7 +254,7 @@ function IssueRow({ issue, project, canManage, now, tab, open, onToggle, onChang
         >
           {replay && (
             <Button variant="outline" size="sm" className="h-[30px]" asChild>
-              <Link href={replay} aria-label={"Open replay at " + clock(issue.replay_offset)} title="Open replay at the error">
+              <Link to={replay} aria-label={"Open replay at " + clock(issue.replay_offset)} title="Open replay at the error">
                 <Play data-icon="inline-start" className="fill-current" aria-hidden />Replay
               </Link>
             </Button>
@@ -341,7 +339,7 @@ function IssueDetail({ issue, replay, now, canManage, pending, save }: {
               <span className="font-mono">{shortTime(issue.last_seen, now).replace("Today ", "")}</span>
             </div>
             <Button size="sm" className="w-full" asChild>
-              <Link href={replay}><Play data-icon="inline-start" className="fill-current" aria-hidden />Open replay at <span className="font-mono">{clock(issue.replay_offset)}</span></Link>
+              <Link to={replay}><Play data-icon="inline-start" className="fill-current" aria-hidden />Open replay at <span className="font-mono">{clock(issue.replay_offset)}</span></Link>
             </Button>
           </div>
         )}

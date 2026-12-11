@@ -1,12 +1,13 @@
-import Link from "next/link";
+import { Link, useSearchParams } from "react-router";
 import { ArrowRight, Bug, CloudOff, Code2, Film, MousePointerClick, MousePointer2 } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { api, ApiError } from "@/lib/api";
+import { Loading } from "@/components/page-state";
 import { cn } from "@/lib/utils";
 import type { SessionFilters } from "@/lib/filters";
-import type { CurrentUser, Project } from "@/lib/models";
+import { useApi } from "@/lib/use-api";
+import { useWorkspace } from "../workspace";
 import { SessionTable } from "../sessions/session-table";
 import { ActivityChart } from "./activity-chart";
 import { BrowserShare, type Overview, OverviewStats, sessionListHref, StorageBreakdown, TopErrors, VisitedPages } from "./panels";
@@ -19,27 +20,15 @@ function overviewQuery(project: string, days: number) {
   return new URLSearchParams({ project, days: String(days) }).toString();
 }
 
-export default async function OverviewPage({ searchParams }: PageProps<"/overview">) {
-  const [params, projects, user] = await Promise.all([
-    searchParams,
-    api<Pick<Project, "id">[]>("/api/projects"),
-    api<Pick<CurrentUser, "role">>("/api/me"),
-  ]);
+export default function OverviewPage() {
+  const [params] = useSearchParams();
+  const { user, projects } = useWorkspace();
   const owner = user.role === "owner";
   const canInstall = owner || user.role === "admin";
-  const project = projects.find((candidate) => candidate.id === params.project) ?? projects[0];
-  const days = ranges.find((range) => String(range.days) === params.days)?.days ?? 7;
-  let overview: Overview | undefined;
-  let error: string | undefined;
-
-  if (project) {
-    try {
-      overview = await api<Overview>("/api/overview?" + overviewQuery(project.id, days));
-    } catch (cause) {
-      if (!(cause instanceof ApiError)) throw cause;
-      error = cause.message;
-    }
-  }
+  const project = projects.find((candidate) => candidate.id === params.get("project")) ?? projects[0];
+  const days = ranges.find((range) => String(range.days) === params.get("days"))?.days ?? 7;
+  const { data: overview, error: failed, loading } = useApi<Overview>(project ? "/api/overview?" + overviewQuery(project.id, days) : null);
+  const error = failed?.message;
 
   return (
     <div className="grid gap-4">
@@ -54,7 +43,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
           <div className="flex flex-wrap items-center gap-2">
             <nav aria-label="Reporting period" className="tabs-pill">
               {ranges.map((range) => (
-                <Link key={range.days} href={"/overview?" + overviewQuery(project.id, range.days)}
+                <Link key={range.days} to={"/overview?" + overviewQuery(project.id, range.days)}
                   aria-current={range.days === days ? "page" : undefined} className="tabs-pill-item">
                   {range.label}
                 </Link>
@@ -62,7 +51,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
             </nav>
             {canInstall && (
               <Button asChild>
-                <Link href="/projects"><Code2 data-icon="inline-start" />Install recorder</Link>
+                <Link to="/projects"><Code2 data-icon="inline-start" />Install recorder</Link>
               </Button>
             )}
           </div>
@@ -75,11 +64,13 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
           <h2>{owner ? "No projects yet" : "No projects assigned"}</h2>
           <p>{owner ? "Create a project and install its recorder snippet to see recording activity here." :
             "Ask the workspace owner to assign you a project."}</p>
-          {owner && <Button asChild className="mt-2"><Link href="/projects">Create a project <ArrowRight data-icon="inline-end" /></Link></Button>}
+          {owner && <Button asChild className="mt-2"><Link to="/projects">Create a project <ArrowRight data-icon="inline-end" /></Link></Button>}
         </section>
       )}
 
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+
+      {loading && <Loading />}
 
       {project && overview && <Dashboard overview={overview} project={project.id} days={days} owner={owner} />}
     </div>
@@ -118,10 +109,10 @@ function Dashboard({ overview, project, days, owner }: { overview: Overview; pro
               <p className="text-[13px] text-muted-foreground">{numbers.format(overview.current.sessions)} in range · click a row to watch it</p>
             </div>
             <div className="flex flex-wrap items-center gap-2" aria-label="Explore sessions">
-              <Button asChild variant="outline" size="sm"><Link href={sessionListHref({ ...filters, rage_clicks: "true" })}><MousePointerClick data-icon="inline-start" />Rage clicks</Link></Button>
-              <Button asChild variant="outline" size="sm"><Link href={sessionListHref({ ...filters, dead_clicks: "true" })}><MousePointer2 data-icon="inline-start" />Dead clicks</Link></Button>
-              <Button asChild variant="outline" size="sm"><Link href={sessionListHref({ ...filters, errors: "true" })}><Bug data-icon="inline-start" />Has errors</Link></Button>
-              <Button asChild variant="outline" size="sm"><Link href={sessionListHref({ ...filters, failed: "true" })}><CloudOff data-icon="inline-start" />Failed requests</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to={sessionListHref({ ...filters, rage_clicks: "true" })}><MousePointerClick data-icon="inline-start" />Rage clicks</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to={sessionListHref({ ...filters, dead_clicks: "true" })}><MousePointer2 data-icon="inline-start" />Dead clicks</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to={sessionListHref({ ...filters, errors: "true" })}><Bug data-icon="inline-start" />Has errors</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to={sessionListHref({ ...filters, failed: "true" })}><CloudOff data-icon="inline-start" />Failed requests</Link></Button>
             </div>
           </div>
         }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "react-router";
 import { ArrowDownRight, ArrowUpRight, Bug, Clock3, CloudOff, Database, FileText, Globe, TriangleAlert, Users, Video } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -160,7 +160,7 @@ function Rankings({ title, description, entries, empty, errors = false, icon: Ic
             {entries.map(({ label, value, href }) => (
               <li key={label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
                 {href ? (
-                  <Link href={href} className="truncate rounded-sm font-mono text-xs hover:text-primary hover:underline" title={label}>{label}</Link>
+                  <Link to={href} className="truncate rounded-sm font-mono text-xs hover:text-primary hover:underline" title={label}>{label}</Link>
                 ) : <span className="truncate font-mono text-xs" title={label}>{label}</span>}
                 <span className="text-xs font-semibold tabular-nums">{integer.format(value)}</span>
                 <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>

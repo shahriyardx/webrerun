@@ -1,5 +1,3 @@
-"use client";
-
 import { useId } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 

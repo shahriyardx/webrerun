@@ -1,7 +1,5 @@
-"use client";
-
 import { Fragment, useState } from "react";
-import Link from "next/link";
+import { Link } from "react-router";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -71,7 +69,7 @@ export function DropoffTable({ steps, worst, project }: { steps: FunnelStep[]; w
                         <div className="flex flex-wrap items-center gap-1.5 bg-surface-box pr-3.5 pb-3.5 pl-[52px]">
                           <span className="mr-1 text-[12.5px] text-muted-foreground">Latest sessions that left after <span className="font-mono">{step.path}</span>:</span>
                           {shown.map((sid) => (
-                            <Link key={sid} href={`/sessions/${project}/${sid}`} className={chip} title={`Replay session ${sid}`}>
+                            <Link key={sid} to={`/sessions/${project}/${sid}`} className={chip} title={`Replay session ${sid}`}>
                               <PlayDot />{sid.slice(-8)}
                             </Link>
                           ))}

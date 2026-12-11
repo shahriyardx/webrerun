@@ -15,7 +15,7 @@ export type ClickMap = {
 
 const decimal = new Intl.NumberFormat("en", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const integer = new Intl.NumberFormat("en");
-// Lives here, not in the client controls, so server components can read the labels.
+// Shared by the page and the controls.
 export const DAY_LABELS: Record<string, string> = { "1": "Last 24 hours", "7": "Last 7 days", "30": "Last 30 days" };
 /** "56.5" / "100.0" — a share as a percentage number, without the sign. */
 export const percent = (part: number, whole: number) => decimal.format(whole ? (100 * part) / whole : 0);

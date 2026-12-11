@@ -10,6 +10,10 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// PasswordCost is the bcrypt cost for new hashes. Tests lower it: at 12 the
+// sign-in tests spend minutes hashing under the race detector.
+var PasswordCost = 12
+
 var (
 	ErrPassword = errors.New("password must be 8 to 72 bytes")
 	ErrEmail    = errors.New("enter a valid email address")
@@ -31,7 +35,7 @@ func HashPassword(p string) (string, error) {
 	if len(p) < 8 || len(p) > 72 {
 		return "", ErrPassword
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(p), 12)
+	hash, err := bcrypt.GenerateFromPassword([]byte(p), PasswordCost)
 	return string(hash), err
 }
 

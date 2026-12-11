@@ -13,3 +13,5 @@ ui/.env.*
 deploy/.env.test.*
 packages/webrerun/node_modules/
 packages/webrerun/dist/
+web/dist/*
+!web/dist/.gitkeep

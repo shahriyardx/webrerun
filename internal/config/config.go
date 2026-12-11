@@ -33,7 +33,7 @@ func Load() (Config, error) {
 		NATSURL: env("WR_NATS_URL", "nats://127.0.0.1:4222"), ClickHouseURL: env("WR_CLICKHOUSE_URL", "http://default:@127.0.0.1:8123/webrerun"),
 		BlobURL: env("WR_BLOB_URL", "file:///var/lib/webrerun/blobs"), SpoolDir: env("WR_SPOOL_DIR", "/var/lib/webrerun/spool"),
 		NodeID: env("WR_NODE_ID", host), InternalURL: env("WR_INTERNAL_URL", "http://127.0.0.1:8081"),
-		UIOrigin: env("WR_UI_ORIGIN", "http://localhost:3000"), AlertWebhooks: env("WR_ALERT_WEBHOOKS", ""),
+		UIOrigin: env("WR_UI_ORIGIN", "http://localhost:8080"), AlertWebhooks: env("WR_ALERT_WEBHOOKS", ""),
 		AlertEmails: env("WR_ALERT_EMAILS", ""), AlertSMTPURL: env("WR_ALERT_SMTP_URL", ""), AlertEmailFrom: env("WR_ALERT_EMAIL_FROM", ""),
 	}
 	c.PublicIngestURL = env("WR_PUBLIC_INGEST_URL", c.UIOrigin)
@@ -75,6 +75,15 @@ func Load() (Config, error) {
 		if err != nil || u.Host == "" || (u.Scheme != "nats" && u.Scheme != "tls" && u.Scheme != "ws" && u.Scheme != "wss") {
 			return c, fmt.Errorf("WR_NATS_URL must contain NATS URLs")
 		}
+	}
+	// The dashboard origin is compared byte for byte with the Origin header and
+	// gives the passkey relying party ID, so it must be a bare origin.
+	if u, err := url.Parse(c.UIOrigin); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") ||
+		u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || u.Opaque != "" {
+		return c, fmt.Errorf("WR_UI_ORIGIN must be an http(s) origin such as https://rerun.example.com, with no path")
+	}
+	if u, err := url.Parse(c.PublicIngestURL); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return c, fmt.Errorf("WR_PUBLIC_INGEST_URL must be an HTTP URL")
 	}
 	u, err := url.Parse(c.BlobURL)
 	if err != nil || (u.Scheme != "file" && u.Scheme != "s3") ||

@@ -31,6 +31,13 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if len(os.Args) > 1 && os.Args[1] == "reset-password" {
+		if err := runResetPassword(ctx, os.Args[2:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "reset-password:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		slog.Error("WebRerun stopped", "error", err)
 		os.Exit(1)
@@ -68,9 +75,17 @@ func run(parent context.Context) error {
 	}
 	defer state.Close()
 
-	public := cfg.Role == "all" || cfg.Role == "ingest"
+	ingestRole := cfg.Role == "all" || cfg.Role == "ingest"
 	writes := cfg.Role == "all" || cfg.Role == "writer"
 	apiRole := cfg.Role == "all" || cfg.Role == "api"
+	// The public port serves intake, the API, sign-in and the dashboard; the
+	// private port keeps only health and writer failover.
+	public := http.NewServeMux()
+	if ingestRole {
+		intake := ingest.New(state, cfg.Partitions, cfg.IngestRate, cfg.TrustProxy, web.Recorder())
+		public.Handle("/v1/", intake)
+		public.Handle("/r.js", intake)
+	}
 	private := http.NewServeMux()
 	private.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if !nc.IsConnected() {
@@ -127,8 +142,11 @@ func run(parent context.Context) error {
 				return err
 			}
 			data := api.NewData(state, storage, index, key, cfg.Partitions)
-			private.Handle("/api/", api.New(state, index, index, data, api.Options{Origin: cfg.UIOrigin, IngestURL: cfg.PublicIngestURL,
-				TrustProxy: cfg.TrustProxy, Signer: auth.NewSigner([]byte(sessionKey))}).Handler())
+			dashboard := api.New(state, index, index, data, api.Options{Origin: cfg.UIOrigin, IngestURL: cfg.PublicIngestURL,
+				TrustProxy: cfg.TrustProxy, Signer: auth.NewSigner([]byte(sessionKey))}).Handler()
+			public.Handle("/api/", dashboard)
+			public.Handle("/auth/", dashboard)
+			public.Handle("/", web.UI())
 			jobs = append(jobs, janitor.New(state, storage).Run)
 			alerts, err := api.NewAlerts(state, index, cfg.UIOrigin, cfg.AlertWebhooks)
 			if err != nil {
@@ -146,9 +164,14 @@ func run(parent context.Context) error {
 
 	privateServer := &http.Server{Addr: cfg.APIAddr, Handler: private, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 5 * time.Minute, IdleTimeout: 60 * time.Second}
 	servers := []*http.Server{privateServer}
-	if public {
-		servers = append(servers, &http.Server{Addr: cfg.Addr, Handler: ingest.New(state, cfg.Partitions, cfg.IngestRate, cfg.TrustProxy, web.Recorder()),
-			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second})
+	if ingestRole || apiRole {
+		// Recording exports from the API can take minutes to stream.
+		write := 20 * time.Second
+		if apiRole {
+			write = 5 * time.Minute
+		}
+		servers = append(servers, &http.Server{Addr: cfg.Addr, Handler: public,
+			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: write, IdleTimeout: 60 * time.Second})
 	}
 
 	listeners := make([]net.Listener, 0, len(servers))

@@ -1,36 +1,72 @@
-import { getLoginFlow, type OryPageParams } from "@ory/nextjs/app";
-import { redirect } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
+import { CircleAlert, Fingerprint } from "lucide-react";
 
-import { AuthCard } from "@/components/auth/auth-card";
-import { FlowForm, FlowScripts } from "@/components/auth/flow-form";
-import type { UiContainer } from "@/components/auth/kratos-types";
-import { api } from "@/lib/api";
-import { oryConfig, scriptNonce, withFlow } from "@/lib/auth";
+import { AuthCard, authButton, authField } from "@/components/auth/auth-card";
+import { PasswordInput } from "@/components/password-input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { api } from "@/lib/http";
+import { canSignInWithPasskey, passkeyError, signInWithPasskey } from "@/lib/passkey";
 
-export default async function LoginPage({ searchParams }: OryPageParams) {
-  const params = await withFlow(searchParams);
-  if (!params.flow) {
-    const { needed } = await api<{ needed: boolean }>("/api/setup");
-    if (needed) redirect("/setup");
-  }
-  const flow = await getLoginFlow(oryConfig(), params);
-  if (!flow) return null;
-  const ui = flow.ui as UiContainer;
-  const secondFactor = flow.requested_aal === "aal2";
-  const nonce = await scriptNonce();
-  const form = <>
-    <FlowScripts nodes={ui.nodes} nonce={nonce} />
-    <FlowForm ui={ui} divider={false} links={{ password: { href: "/recovery", label: "Forgot?" } }} />
-  </>;
+/** Mockup 18, frames A and A2. */
+export default function LoginPage() {
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [passkeys] = useState(canSignInWithPasskey);
 
-  if (secondFactor) {
-    return (
-      <AuthCard title="Two-step check" description="Confirm it is you with your authenticator app or passkey."
-        note={<a href="/logout">Use another account</a>}>{form}</AuthCard>
-    );
+  useEffect(() => {
+    api<{ needed: boolean }>("/auth/setup").then(({ needed }) => { if (needed) navigate("/setup", { replace: true }); }, () => undefined);
+  }, [navigate]);
+
+  async function run(signIn: () => Promise<unknown>) {
+    setPending(true);
+    setError("");
+    try {
+      await signIn();
+      navigate("/sessions", { replace: true });
+    } catch (cause) {
+      setError(passkeyError(cause));
+      setPending(false);
+    }
   }
-  if (flow.refresh) {
-    return <AuthCard title="Confirm it is you" description="Sign in again to continue.">{form}</AuthCard>;
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void run(() => api("/auth/login", {
+      method: "POST", body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
+    }));
   }
-  return <AuthCard note="Need an account? Ask your admin.">{form}</AuthCard>;
+
+  return (
+    <AuthCard note="Need an account? Ask your admin.">
+      <form onSubmit={submit} className="grid gap-4">
+        {error && (
+          <p role="alert" className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2.5 text-[13px] text-destructive">
+            <CircleAlert className="size-4 shrink-0" aria-hidden />{error}
+          </p>
+        )}
+        <div className="grid gap-1.5">
+          <Label htmlFor="login-email">Email</Label>
+          <Input id="login-email" name="email" type="email" autoComplete="username webauthn" required autoFocus className={authField} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="login-password">Password</Label>
+          <PasswordInput id="login-password" name="password" autoComplete="current-password" required className={authField} />
+        </div>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={pending} className={authButton}>Sign in</Button>
+        </div>
+        {passkeys && <>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or</div>
+          <Button type="button" variant="outline" disabled={pending} className={authButton} onClick={() => void run(signInWithPasskey)}>
+            <Fingerprint data-icon="inline-start" />Sign in with passkey
+          </Button>
+        </>}
+      </form>
+    </AuthCard>
+  );
 }

@@ -1,12 +1,42 @@
-import { expect, test, vi } from "vitest";
-vi.mock("@/lib/api", () => ({ api: async () => ({ needed: false }) }));
-vi.mock("next/navigation", () => ({
-  redirect: (url: string) => { throw new Error(url); },
-}));
-vi.mock("./actions", () => ({ setup: vi.fn() }));
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+const { api } = vi.hoisted(() => ({ api: vi.fn() }));
+vi.mock("@/lib/http", async (load) => ({ ...await load<typeof import("@/lib/http")>(), api }));
 
 import SetupPage from "./page";
 
+afterEach(() => { cleanup(); api.mockReset(); });
+
+function renderSetup() {
+  render(
+    <MemoryRouter initialEntries={["/setup"]}>
+      <Routes>
+        <Route path="/setup" element={<SetupPage />} />
+        <Route path="/login" element={<p>Login page</p>} />
+        <Route path="/sessions" element={<p>Sessions page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 test("setup redirects away when an admin already exists", async () => {
-  await expect(SetupPage()).rejects.toThrow("/login");
+  api.mockResolvedValue({ needed: false });
+  renderSetup();
+  await screen.findByText("Login page");
+});
+
+test("setup creates the owner, who is then signed in", async () => {
+  api.mockImplementation(async (path: string) => path === "/auth/setup" ? { needed: true } : undefined);
+  renderSetup();
+  fireEvent.change(await screen.findByLabelText("Email address"), { target: { value: "owner@example.test" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create owner account" }));
+  await screen.findByText("Sessions page");
+  expect(api).toHaveBeenLastCalledWith("/auth/setup", {
+    method: "POST", body: JSON.stringify({ email: "owner@example.test", password: "correct horse" }),
+  });
 });

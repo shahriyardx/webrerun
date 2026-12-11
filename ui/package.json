@@ -6,7 +6,7 @@
   "packageManager": "pnpm@12.18.0",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && touch ../web/dist/.gitkeep",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

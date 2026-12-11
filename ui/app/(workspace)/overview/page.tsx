@@ -87,11 +87,6 @@ function Dashboard({ overview, project, days, owner }: { overview: Overview; pro
 
   return (
     <>
-      <p className={cn("inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold",
-        overview.live_sessions ? "bg-success-soft text-success" : "bg-muted text-muted-foreground")}>
-        <span className={cn("size-2 rounded-full", overview.live_sessions ? "animate-pulse bg-success" : "bg-muted-foreground/40")} aria-hidden />
-        {numbers.format(overview.live_sessions)} live {overview.live_sessions === 1 ? "session" : "sessions"} started in this period
-      </p>
       <OverviewStats overview={overview} days={days} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
         <ActivityChart data={overview.hourly} dailyLabels={days !== 1} />

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"time"
 
 	"webrerun/internal/ch"
 	"webrerun/internal/httpx"
@@ -16,6 +17,7 @@ type identityKey struct{}
 type member struct {
 	Identity
 	kv.Access
+	CreatedAt time.Time `json:"created_at,omitzero"`
 }
 
 func actor(ctx context.Context) member {

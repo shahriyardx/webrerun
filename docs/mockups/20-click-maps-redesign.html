@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Click maps redesign (mockup 20)</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting (the app does the same in public/theme.js).
+  (() => {
+    const saved = localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from sc-dash globals.css + surfaces.css ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root { --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); }
+  /* Derived soft tones used by badges and tiles */
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --quiet-hover: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+    --hot: var(--chart-5);
+    --hot-soft: color-mix(in srgb, var(--chart-5) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  .mono { font-family: "Geist Mono", monospace; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 18px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+  .ms.fill { font-variation-settings: "FILL" 1, "opsz" 20; }
+
+  /* ---------- Mockup frame (not part of the design) ---------- */
+  .top { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--border); }
+  .top h1 { font-size: 15px; font-weight: 600; }
+  .top p { font-size: 13px; color: var(--muted-foreground); }
+  .theme { margin-left: auto; display: inline-flex; padding: 3px; border-radius: 999px; background: var(--field-card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .theme button { width: 30px; height: 28px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button[aria-checked="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.12); }
+  .dark .theme button[aria-checked="true"] { background: var(--background); }
+  .frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .frame { position: relative; display: grid; place-items: center; padding: 56px 32px 64px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .frame.wide { grid-column: 1 / -1; place-items: start center; }
+  .tag { position: absolute; left: 20px; top: 16px; font-size: 12px; color: var(--muted-foreground); }
+  .tag b { color: var(--foreground); font-weight: 600; margin-right: 6px; }
+
+  .f { display: grid; gap: 6px; }
+  .f label, .lbl { font-size: 13px; font-weight: 500; }
+  .hint { font-size: 12px; color: var(--muted-foreground); }
+  .in { position: relative; display: flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 8px; background: var(--surface-1); color: var(--muted-foreground);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .in { background: var(--surface-2); }
+  .in.focus { box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); color: var(--foreground); }
+  .in .v { color: var(--foreground); }
+  .in .eye { margin-left: auto; width: 28px; height: 28px; margin-right: -8px; border-radius: 6px; display: grid; place-items: center; }
+  .in .eye:hover { background: var(--surface-2); color: var(--foreground); }
+  .b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 500; white-space: nowrap; }
+  .b.sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+  .b.primary { color: var(--primary-foreground); background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255/.12), rgb(0 0 0/.04)); box-shadow: inset 0 1px 0 rgb(255 255 255/.2), 0 1px 2px rgb(0 0 0/.12); }
+  .b.quiet { background: var(--surface-1); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .b.quiet { background: var(--surface-2); }
+  .b.quiet:hover { color: var(--primary); }
+  .b.quiet .ms { color: var(--muted-foreground); }
+  .b.ghost { color: var(--muted-foreground); } .b.ghost:hover { background: var(--surface-2); color: var(--foreground); }
+  .b.bad { color: var(--destructive); } .b.bad:hover { background: var(--bad-soft); }
+  .b.wide { width: 100%; }
+
+
+  /* ---------- Click maps ---------- */
+  .frame.wide { padding: 56px 32px 72px; }
+  .page { width: min(1180px, 100%); margin: 0 auto; }
+  .page-h { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 18px; }
+  .page-h h2 { font-size: 26px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+  .page-h p { margin-top: 5px; font-size: 13.5px; color: var(--muted-foreground); }
+  .pill-tabs { margin-left: auto; display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface-2); }
+  .pill-tabs span { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--muted-foreground); }
+  .pill-tabs .on { background: var(--background); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.2); }
+  .card { background: var(--surface-1); border-radius: 16px; box-shadow: var(--hairline); overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 12px; flex-wrap: wrap; }
+  .ctl { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--quiet-bg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .ctl .ms { font-size: 17px; color: var(--muted-foreground); }
+  .ctl .k { color: var(--muted-foreground); font-weight: 400; }
+  .ctl.path { min-width: 300px; }
+  .ctl.path .v { font-family: "Geist Mono", monospace; font-size: 12.5px; }
+  .ctl.path .dd { margin-left: auto; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); }
+  .seg span { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--muted-foreground); }
+  .seg .on { background: var(--background); color: var(--foreground); }
+  .seg .ms { font-size: 16px; }
+  .grow { flex: 1; }
+  .note { font-size: 12.5px; color: var(--muted-foreground); }
+  .ch { display: flex; align-items: center; gap: 10px; padding: 16px 20px 6px; }
+  .ch h3 { font-size: 15px; font-weight: 600; }
+  .ch p { font-size: 12.5px; color: var(--muted-foreground); }
+  .ch .r { margin-left: auto; }
+  .tbl { display: grid; grid-template-columns: minmax(0, 1fr) 260px 90px 90px 120px; }
+  .tbl > div { display: contents; }
+  .tbl > div > span { display: flex; white-space: nowrap; align-items: center; padding: 11px 20px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); font-size: 13px; }
+  .tbl .h > span { font-size: 12px; color: var(--muted-foreground); font-weight: 500; padding-top: 9px; padding-bottom: 9px; }
+  .tbl .row:hover > span { background: color-mix(in srgb, var(--surface-tint) 4%, transparent); }
+  .tbl .p { font-family: "Geist Mono", monospace; font-size: 12.5px; gap: 10px; }
+  .tbl .n { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+  .tbl .go { justify-content: flex-end; color: var(--primary); font-weight: 500; gap: 4px; }
+  .meter { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
+  .bad { color: var(--destructive); } .warnc { color: var(--warn); }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; margin-top: 16px; align-items: start; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); padding: 14px 6px 16px; }
+  .stats div { padding: 0 14px; border-left: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .stats div:first-child { border-left: 0; }
+  .stats b { display: block; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  .stats small { font-size: 12px; color: var(--muted-foreground); }
+  .shot { margin: 8px 20px 0; height: 470px; border-radius: 12px; position: relative; overflow: hidden; background: #fff; }
+  .shot .nav { height: 46px; background: #f3f4f6; border-bottom: 1px solid #e5e7eb; }
+  .shot .blk { position: absolute; border-radius: 8px; background: #eef0f3; }
+  .shot .btn { position: absolute; border-radius: 8px; background: #2563eb; }
+  .heat { position: absolute; border-radius: 999px; filter: blur(10px); }
+  .legend { display: flex; align-items: center; gap: 10px; padding: 14px 20px 18px; font-size: 12.5px; color: var(--muted-foreground); }
+  .ramp { width: 150px; height: 8px; border-radius: 999px; background: linear-gradient(90deg, #3b82f6, #22c55e, #eab308, #ef4444); }
+  .els { display: grid; gap: 2px; padding: 6px 10px 12px; }
+  .el { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; font-size: 13px; }
+  .el:hover { background: var(--surface-2); }
+  .el .i { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .el b { font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .el small { display: block; font-family: "Geist Mono", monospace; font-size: 11.5px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .el .c { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .crumb { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted-foreground); margin-bottom: 10px; }
+  .crumb b { color: var(--foreground); font-family: "Geist Mono", monospace; font-weight: 500; font-size: 12.5px; }
+  /* B */
+  .split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .plist { display: grid; gap: 2px; padding: 4px 8px 10px; }
+  .pi { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 9px 10px; border-radius: 10px; font-size: 13px; }
+  .pi:hover { background: var(--surface-2); }
+  .pi.on { background: var(--pri-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent); }
+  .pi .p { font-family: "Geist Mono", monospace; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pi .n { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; text-align: right; }
+  .pi .meter { grid-column: 1 / -1; height: 4px; }
+  .search { margin: 6px 12px 8px; height: 34px; border-radius: 999px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; color: var(--muted-foreground); background: var(--quiet-bg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .search .ms { font-size: 17px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div><h1>20 · Click maps</h1><p>Today the page opens on an empty box, and you must know and type a page path. Both options start from the pages people visit most.</p></div>
+    <div class="theme" role="radiogroup" aria-label="Theme">
+      <button role="radio" data-theme="light" aria-label="Light"><span class="ms">light_mode</span></button>
+      <button role="radio" data-theme="dark" aria-label="Dark"><span class="ms">dark_mode</span></button>
+    </div>
+  </div>
+  <div class="frames">
+    <section class="frame wide">
+      <span class="tag"><b>A1 · Start: top pages</b>No empty box. The most visited pages are listed; one click opens the map. The Page box still takes any path.</span>
+      <div class="page">
+        <div class="page-h"><div><h2>Behavior analytics</h2><p>Follow page journeys and see where visitors click.</p></div>
+          <span class="pill-tabs"><span><span class="ms">filter_alt</span>Funnels</span><span class="on"><span class="ms">ads_click</span>Click maps</span></span></div>
+        <div class="card"><div class="bar">
+          <span class="ctl path"><span class="ms">description</span><span class="k">Page</span><span class="v">Pick a page</span><span class="ms dd">expand_more</span></span>
+          <span class="ctl"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span>
+          <span class="seg"><span class="on"><span class="ms">desktop_windows</span>Desktop</span><span><span class="ms">smartphone</span>Mobile</span></span>
+          <span class="grow"></span><span class="note">Map opens when you pick a page</span>
+        </div></div>
+        <div class="card" style="margin-top:16px">
+          <div class="ch"><div><h3>Pages with the most visits</h3><p>Last 7 days · desktop</p></div></div>
+          <div class="tbl" style="margin-top:8px">
+            <div class="h"><span>Page</span><span>Visits</span><span class="n">Sessions</span><span class="n">Rage clicks</span><span></span></div>
+            <div class="row"><span class="p">/</span><span><span class="meter"><i style="width:96%"></i></span></span><span class="n">4,210</span><span class="n ">0</span><span class="go">Open map<span class="ms" style="font-size:16px">arrow_forward</span></span></div>
+<div class="row"><span class="p">/pricing</span><span><span class="meter"><i style="width:54%"></i></span></span><span class="n">2,380</span><span class="n ">6</span><span class="go">Open map<span class="ms" style="font-size:16px">arrow_forward</span></span></div>
+<div class="row"><span class="p">/checkout</span><span><span class="meter"><i style="width:45%"></i></span></span><span class="n">1,904</span><span class="n bad">38</span><span class="go">Open map<span class="ms" style="font-size:16px">arrow_forward</span></span></div>
+<div class="row"><span class="p">/dashboard</span><span><span class="meter"><i style="width:38%"></i></span></span><span class="n">1,622</span><span class="n ">0</span><span class="go">Open map<span class="ms" style="font-size:16px">arrow_forward</span></span></div>
+<div class="row"><span class="p">/settings/billing</span><span><span class="meter"><i style="width:17%"></i></span></span><span class="n">731</span><span class="n ">0</span><span class="go">Open map<span class="ms" style="font-size:16px">arrow_forward</span></span></div>
+<div class="row"><span class="p">/blog/launch</span><span><span class="meter"><i style="width:9%"></i></span></span><span class="n">402</span><span class="n ">0</span><span class="go">Open map<span class="ms" style="font-size:16px">arrow_forward</span></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="frame wide">
+      <span class="tag"><b>A2 · Map open</b>Picking a page loads the map at once: no "Show clicks" button. Totals and top elements sit on the right.</span>
+      <div class="page">
+        <div class="page-h"><div><h2>Behavior analytics</h2><p>Follow page journeys and see where visitors click.</p></div>
+          <span class="pill-tabs"><span><span class="ms">filter_alt</span>Funnels</span><span class="on"><span class="ms">ads_click</span>Click maps</span></span></div>
+        <div class="card"><div class="bar">
+          <span class="ctl path"><span class="ms">description</span><span class="k">Page</span><span class="v">/checkout</span><span class="ms dd">expand_more</span></span>
+          <span class="ctl"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span>
+          <span class="seg"><span class="on"><span class="ms">desktop_windows</span>Desktop</span><span><span class="ms">smartphone</span>Mobile</span></span>
+          <span class="grow"></span><button class="b quiet sm"><span class="ms">arrow_back</span>All pages</button>
+        </div></div>
+        <div class="cols"><div class="card">
+            <div class="ch"><div><h3>Clicks on <span class="mono">/checkout</span></h3><p><b style="color:var(--foreground)">1,248</b> clicks from 412 desktop sessions</p></div>
+              <span class="r seg"><span class="on"><span class="ms">local_fire_department</span>Heat</span><span><span class="ms">scatter_plot</span>Dots</span></span></div>
+            <div class="shot">
+            <div class="nav"></div>
+            <div class="blk" style="left:6%;top:80px;width:40%;height:34px"></div>
+            <div class="blk" style="left:6%;top:128px;width:60%;height:14px"></div>
+            <div class="blk" style="left:6%;top:180px;width:52%;height:200px"></div>
+            <div class="blk" style="left:62%;top:180px;width:32%;height:150px"></div>
+            <div class="btn" style="left:62%;top:345px;width:32%;height:40px"></div>
+            <div class="heat" style="left:72%;top:340px;width:120px;height:50px;background:rgb(239 68 68/.75)"></div>
+            <div class="heat" style="left:66%;top:350px;width:60px;height:30px;background:rgb(234 179 8/.6)"></div>
+            <div class="heat" style="left:20%;top:250px;width:90px;height:60px;background:rgb(34 197 94/.55)"></div>
+            <div class="heat" style="left:8%;top:12px;width:70px;height:24px;background:rgb(59 130 246/.55)"></div>
+            <div class="heat" style="left:86%;top:12px;width:44px;height:24px;background:rgb(234 179 8/.6)"></div>
+          </div>
+            <div class="legend"><span>Fewer</span><span class="ramp"></span><span>More clicks</span><span style="margin-left:auto">Page from a session on Dec 10 · <b style="color:var(--primary)">Open replay</b></span></div>
+          </div><div style="display:grid;gap:16px">
+            <div class="card stats"><div><b>1,248</b><small>Clicks</small></div><div><b>412</b><small>Sessions</small></div><div><b class="bad">38</b><small>Rage</small></div><div><b class="warnc">21</b><small>Dead</small></div></div>
+            <div class="card"><div class="ch"><div><h3>Most clicked</h3><p>Hover to find it on the page</p></div></div><div class="els"><div class="el"><span class="i">1</span><span><b>Pay now</b><small>button#pay</small></span><span class="c">512</span></div>
+<div class="el"><span class="i">2</span><span><b>Apply coupon</b><small>button.coupon</small></span><span class="c">188</span></div>
+<div class="el"><span class="i">3</span><span><b>Card number</b><small>input[name=card]</small></span><span class="c">140</span></div>
+<div class="el"><span class="i">4</span><span><b>Logo</b><small>a.logo</small></span><span class="c">96</span></div>
+<div class="el"><span class="i">5</span><span><b>Help</b><small>a[href='/help']</small></span><span class="c">71</span></div></div></div>
+          </div></div>
+      </div>
+    </section>
+    <section class="frame wide">
+      <span class="tag"><b>B · Page list on the left</b>Pages stay listed beside the map, so you can jump between them. The map gets less room.</span>
+      <div class="page">
+        <div class="page-h"><div><h2>Behavior analytics</h2><p>Follow page journeys and see where visitors click.</p></div>
+          <span class="pill-tabs"><span><span class="ms">filter_alt</span>Funnels</span><span class="on"><span class="ms">ads_click</span>Click maps</span></span></div>
+        <div class="card"><div class="bar">
+          <span class="ctl"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span>
+          <span class="seg"><span class="on"><span class="ms">desktop_windows</span>Desktop</span><span><span class="ms">smartphone</span>Mobile</span></span>
+        </div></div>
+        <div class="split" style="margin-top:16px">
+          <div class="card"><div class="ch"><div><h3>Pages</h3><p>By visits</p></div></div>
+            <div class="search"><span class="ms">search</span>Find or type a path</div>
+            <div class="plist"><div class="pi "><span class="p">/</span><span class="n">4,210</span><span class="meter"><i style="width:96%"></i></span></div>
+<div class="pi "><span class="p">/pricing</span><span class="n">2,380</span><span class="meter"><i style="width:54%"></i></span></div>
+<div class="pi on"><span class="p">/checkout</span><span class="n">1,904</span><span class="meter"><i style="width:45%"></i></span></div>
+<div class="pi "><span class="p">/dashboard</span><span class="n">1,622</span><span class="meter"><i style="width:38%"></i></span></div>
+<div class="pi "><span class="p">/settings/billing</span><span class="n">731</span><span class="meter"><i style="width:17%"></i></span></div>
+<div class="pi "><span class="p">/blog/launch</span><span class="n">402</span><span class="meter"><i style="width:9%"></i></span></div></div></div>
+          <div class="card">
+            <div class="ch"><div><h3>Clicks on <span class="mono">/checkout</span></h3><p><b style="color:var(--foreground)">1,248</b> clicks from 412 desktop sessions</p></div>
+              <span class="r seg"><span class="on"><span class="ms">local_fire_department</span>Heat</span><span><span class="ms">scatter_plot</span>Dots</span></span></div>
+            <div class="shot">
+            <div class="nav"></div>
+            <div class="blk" style="left:6%;top:80px;width:40%;height:34px"></div>
+            <div class="blk" style="left:6%;top:128px;width:60%;height:14px"></div>
+            <div class="blk" style="left:6%;top:180px;width:52%;height:200px"></div>
+            <div class="blk" style="left:62%;top:180px;width:32%;height:150px"></div>
+            <div class="btn" style="left:62%;top:345px;width:32%;height:40px"></div>
+            <div class="heat" style="left:72%;top:340px;width:120px;height:50px;background:rgb(239 68 68/.75)"></div>
+            <div class="heat" style="left:66%;top:350px;width:60px;height:30px;background:rgb(234 179 8/.6)"></div>
+            <div class="heat" style="left:20%;top:250px;width:90px;height:60px;background:rgb(34 197 94/.55)"></div>
+            <div class="heat" style="left:8%;top:12px;width:70px;height:24px;background:rgb(59 130 246/.55)"></div>
+            <div class="heat" style="left:86%;top:12px;width:44px;height:24px;background:rgb(234 179 8/.6)"></div>
+          </div>
+            <div class="legend"><span>Fewer</span><span class="ramp"></span><span>More clicks</span><span style="margin-left:auto">Page from a session on Dec 10 · <b style="color:var(--primary)">Open replay</b></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+<script>
+  const root = document.documentElement;
+  const sync = () => document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-checked", String(root.classList.contains("dark") === (b.dataset.theme === "dark"))));
+  document.querySelectorAll(".theme button").forEach(b => b.onclick = () => { root.classList.toggle("dark", b.dataset.theme === "dark"); localStorage.setItem("wr-theme", b.dataset.theme); sync(); });
+  sync();
+</script>
+</body>
+</html>

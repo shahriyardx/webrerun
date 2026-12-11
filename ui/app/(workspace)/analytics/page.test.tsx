@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { renderInWorkspace } from "../test-workspace";
@@ -34,7 +34,7 @@ async function renderAnalytics(searchParams: Record<string, string | string[]>, 
       { path: "/thanks", reached: 15, dropped: 0, replays: [] },
     ];
     if (path.startsWith("/api/analytics/click-map?")) return path.includes("path=%2Fnowhere") ? noClicks : clickMap;
-    if (path.startsWith("/api/overview?")) return { pages: [{ url: "/cart", views: 12 }] };
+    if (path.startsWith("/api/overview?")) return { pages: [{ url: "/", views: 24 }, { url: "/cart", views: 12 }] };
     throw new Error("Unexpected API request " + path);
   });
   const query = new URLSearchParams(Object.entries(searchParams).flatMap(([key, value]) => [value].flat().map((v) => [key, v])));
@@ -61,7 +61,7 @@ test("click map lists the most clicked elements and links them to Sessions", asy
   expect(html).toContain("2 rage");
   expect(html).toContain("from 3 mobile sessions");
   expect(html).toMatch(/href="\/sessions\?project=123456789abc&amp;from=[0-9-]+&amp;q=[^"]*clicked_element/);
-  expect(html).toContain('value="mobile"');
+  expect(screen.getByRole("radio", { name: "Mobile" }).getAttribute("aria-checked")).toBe("true");
   expect(html).toContain("shop.example.test");
 });
 
@@ -86,4 +86,42 @@ test("the click map picture loads its snapshot from the replay events API", asyn
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+const clickMapCalls = () => api.mock.calls.map(([path]) => path as string).filter((path) => path.startsWith("/api/analytics/click-map?"));
+
+test("click maps start on the most visited pages without loading a map", async () => {
+  const html = await renderAnalytics({ project: project.id, view: "click-map", days: "30" }, "Pages with the most visits");
+  expect(api).toHaveBeenCalledWith("/api/overview?project=123456789abc&days=30", expect.anything());
+  expect(html).toContain("Last 30 days · visits from all devices");
+  expect(html).toContain("Map opens when you pick a page");
+  expect(html).not.toContain("Show clicks");
+  expect(html).toContain('href="/analytics?project=123456789abc&amp;view=click-map&amp;days=30&amp;device=desktop&amp;path=%2Fcart"');
+  expect(html).toContain("width: 50%"); // /cart has half the visits of /
+  expect(clickMapCalls()).toEqual([]);
+});
+
+test("a page row opens its map at once and All pages goes back to the list", async () => {
+  await renderAnalytics({ project: project.id, view: "click-map", device: "mobile" }, "Pages with the most visits");
+  fireEvent.click(screen.getByRole("link", { name: /^\/cart/ }));
+  await screen.findByText("Most clicked elements");
+  expect(clickMapCalls()).toEqual(["/api/analytics/click-map?project=123456789abc&days=7&path=%2Fcart&device=mobile"]);
+  expect(screen.getByLabelText("Page path")).toHaveProperty("value", "/cart");
+
+  fireEvent.click(screen.getByRole("radio", { name: "Desktop" }));
+  await waitFor(() => expect(clickMapCalls()).toContain("/api/analytics/click-map?project=123456789abc&days=7&path=%2Fcart&device=desktop"));
+
+  fireEvent.click(screen.getByRole("link", { name: "All pages" }));
+  await screen.findByText("Pages with the most visits");
+  expect(screen.getByLabelText("Page path")).toHaveProperty("value", "");
+  expect(screen.queryByText("Most clicked elements")).toBeNull();
+});
+
+test("a typed page path loads its map on Enter", async () => {
+  await renderAnalytics({ project: project.id, view: "click-map", days: "1" }, "Pages with the most visits");
+  const input = screen.getByLabelText("Page path");
+  fireEvent.change(input, { target: { value: " /checkout " } });
+  fireEvent.submit(input.closest("form")!);
+  await screen.findByText("Most clicked elements");
+  expect(clickMapCalls()).toEqual(["/api/analytics/click-map?project=123456789abc&days=1&path=%2Fcheckout&device=desktop"]);
 });

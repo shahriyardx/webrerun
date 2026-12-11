@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -131,4 +132,25 @@ func TestNewMemberNeedsRole(t *testing.T) {
 	// A body without a role must not quietly create an owner.
 	call(t, h, "POST", "/api/admins", "first", second, 400)
 	call(t, h, "POST", "/api/admins", "first", secondOwner, 201)
+}
+
+func TestMembersShowWhenTheyWereAdded(t *testing.T) {
+	h, _, _ := testAPI(t)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	call(t, h, "POST", "/api/admins", "first", secondOwner, 201)
+	var members []struct {
+		ID        string    `json:"id"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+	if err := json.Unmarshal(call(t, h, "GET", "/api/admins", "first", "", 200).Body.Bytes(), &members); err != nil {
+		t.Fatal(err)
+	}
+	if len(members) != 2 {
+		t.Fatalf("members = %d, want 2", len(members))
+	}
+	for _, m := range members {
+		if m.CreatedAt.IsZero() || time.Since(m.CreatedAt) > time.Minute {
+			t.Fatalf("member %s created_at = %v, want the time it was added", m.ID, m.CreatedAt)
+		}
+	}
 }

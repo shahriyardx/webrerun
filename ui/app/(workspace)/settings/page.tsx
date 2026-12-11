@@ -27,7 +27,7 @@ type AddResult = Result & { again?: boolean };
 export default function AccountPage() {
   const { user } = useWorkspace();
   return (
-    <div className="grid w-full max-w-[860px]">
+    <div className="mx-auto grid w-full max-w-[860px]">
       <header className="mt-2 mb-5">
         <h1 className="text-2xl leading-[1.1] font-semibold tracking-[-0.02em]">Account</h1>
         <p className="mt-1 text-[13.5px] text-muted-foreground">

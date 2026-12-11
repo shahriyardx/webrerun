@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const demo = "http://localhost:8090";
 const ingest = process.env.WR_TEST_INGEST_URL ?? "http://localhost:8080";
@@ -39,6 +39,24 @@ async function signOut(page: Page) {
   expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain("wr_session");
 }
 
+/** Team page: the Add member dialog. */
+async function addMember(page: Page, email: string, password: string, role: "Owner" | "Admin" | "Viewer", project?: string) {
+  await page.getByRole("button", { name: "Add member" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add member" });
+  await dialog.getByLabel("Email", { exact: true }).fill(email);
+  await dialog.getByLabel("First password").fill(password);
+  await dialog.getByRole("radio", { name: new RegExp("^" + role) }).check();
+  if (project) await dialog.getByRole("checkbox", { name: project, exact: true }).check();
+  await dialog.getByRole("button", { name: "Add member" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/** Team page: an item from a member row's ⋯ menu. */
+async function memberAction(page: Page, row: Locator, action: string) {
+  await row.getByRole("button", { name: "Member actions" }).click();
+  await page.getByRole("menuitem", { name: action }).click();
+}
+
 async function changePassword(page: Page, current: string, password: string) {
   await page.goto("/settings");
   await page.getByLabel("Current password").fill(current);
@@ -71,19 +89,14 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
       // instead of wiping the stack, so the test can run again on a stack people are using.
       await login(page, nextEmail, nextPassword);
       await page.goto("/admin#team");
-      await page.getByLabel("Member email").fill(adminEmail);
-      await page.getByLabel("Initial password").fill(adminPassword);
-      await page.getByRole("button", { name: "Add member" }).click();
+      await addMember(page, adminEmail, adminPassword, "Owner");
       const owner = page.getByRole("listitem").filter({ hasText: adminEmail });
-      await owner.getByLabel("Role", { exact: true }).click();
-      await page.getByRole("option", { name: /^Owner/ }).click();
-      await owner.getByRole("button", { name: "Save access" }).click();
       await expect(owner.getByLabel("Role", { exact: true })).toContainText("Owner");
       await page.context().clearCookies();
       await login(page, adminEmail, adminPassword);
       await page.goto("/admin#team");
       const previous = page.getByRole("listitem").filter({ hasText: nextEmail });
-      await previous.getByRole("button", { name: "Remove member" }).click();
+      await memberAction(page, previous, "Remove member");
       await expect(previous).toHaveCount(0);
     }
     await expect(page.context().cookies()).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ name: "wr_session", httpOnly: true, sameSite: "Lax" })]));
@@ -150,7 +163,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
       await project.getByLabel("Allowed websites").press("Enter");
     }
     await project.getByRole("button", { name: "Create project" }).click();
-    await project.getByRole("button", { name: projectName }).click();
+    await expect(project.getByLabel("Project", { exact: true })).toContainText(projectName);
     await expect(project.getByRole("heading", { name: projectName })).toBeVisible();
     const snippet = await project.locator("pre").first().textContent();
     key = snippet?.match(/data-key="([a-f0-9]{24})"/)?.[1] ?? "";
@@ -232,9 +245,9 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
   await test.step("map recorded clicks on a picture of the page", async () => {
     await page.getByRole("link", { name: "Analytics", exact: true }).click();
     await page.getByRole("link", { name: "Click maps" }).click();
-    await page.getByLabel("Page path", { exact: true }).fill("/");
     await page.getByRole("radio", { name: "Desktop" }).click();
-    await page.getByRole("button", { name: "Show clicks" }).click();
+    await page.getByLabel("Page path", { exact: true }).fill("/");
+    await page.getByLabel("Page path", { exact: true }).press("Enter");
     await expect(page).toHaveURL(/device=desktop/);
     await expect(page.getByRole("img", { name: "Clicks on the page /" })).toBeVisible();
     await expect(page.getByText(/Page from a session on/)).toBeVisible({ timeout: 20_000 });
@@ -302,6 +315,17 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await page.keyboard.press("Escape");
     await row.getByRole("link", { name: /Demo Visitor/ }).click();
     await expect(page.locator("[data-replay-player] iframe").first()).toBeVisible();
+    // Full screen takes the whole playback panel, controls included, and draws the recording larger.
+    const frameWidth = async () => (await page.locator("[data-replay-player] .rr-player__frame").boundingBox())?.width ?? 0;
+    const normal = await frameWidth();
+    await page.bringToFront(); // a background tab may not enter full screen
+    await page.getByRole("button", { name: "Full screen" }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute("aria-label"))).toBe("Session playback");
+    await expect.poll(frameWidth).toBeGreaterThan(normal + 100);
+    await expect(page.getByRole("button", { name: "Full screen" })).toBeVisible();
+    const full = await frameWidth();
+    await page.evaluate(() => document.exitFullscreen());
+    await expect.poll(frameWidth).toBeLessThan(full - 100);
     const timeline = page.locator("[aria-label='Timeline markers']");
     await expect(timeline.getByRole("button", { name: /Rage click/i }).first()).toBeVisible();
     await expect(timeline.getByRole("button", { name: /Dead click/i }).first()).toBeVisible();
@@ -325,7 +349,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(error).toHaveAttribute("aria-pressed", "true");
 
     await page.getByRole("tab", { name: "Network" }).click();
-    const request = page.getByRole("button", { name: /missing-demo-resource/ });
+    const request = page.getByRole("tabpanel", { name: "Network" }).getByRole("button", { name: /missing-demo-resource/ });
     await expect(request).toContainText("access_token=REDACTED");
     await request.click();
     await expect(request).toHaveAttribute("aria-expanded", "true");
@@ -373,10 +397,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
   nextPage.on("dialog", (dialog) => dialog.accept());
   await test.step("assign a viewer, change project access, and protect the last owner", async () => {
     await page.goto("/admin#team");
-    await page.getByLabel("Member email").fill(nextEmail);
-    await page.getByLabel("Initial password").fill(firstPassword);
-    await page.getByRole("checkbox", { name: projectName, exact: true }).check();
-    await page.getByRole("button", { name: "Add member" }).click();
+    await addMember(page, nextEmail, firstPassword, "Viewer", projectName);
     const newMember = page.getByRole("listitem").filter({ hasText: nextEmail });
     await expect(newMember).toContainText("Viewer");
     await login(nextPage, nextEmail, firstPassword);
@@ -391,8 +412,8 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(nextPage.getByRole("link", { name: /Install recorder/ })).toHaveCount(0);
 
     // The owner resets the member's password: the member is signed out and signs in with the new one.
-    await newMember.getByRole("button", { name: "Reset password" }).click();
-    await page.getByLabel("New password").fill(nextPassword);
+    await memberAction(page, newMember, "Set new password");
+    await page.getByLabel("New password", { exact: true }).fill(nextPassword);
     await page.getByRole("button", { name: "Save password" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Password reset." })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -403,8 +424,6 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
 
     await newMember.getByLabel("Role", { exact: true }).click();
     await page.getByRole("option", { name: /^Admin/ }).click();
-    await newMember.getByRole("button", { name: "Save access" }).click();
-    await expect(newMember.getByRole("button", { name: "Save access" })).toHaveCount(0);
     await expect(newMember.getByLabel("Role", { exact: true })).toContainText("Admin");
     await nextPage.goto("/admin");
     await expect(nextPage).toHaveURL(/\/projects$/);
@@ -413,22 +432,22 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
 
     await newMember.getByLabel("Role", { exact: true }).click();
     await page.getByRole("option", { name: /^Owner/ }).click();
-    await newMember.getByRole("button", { name: "Save access" }).click();
-    await expect(newMember.getByRole("button", { name: "Save access" })).toHaveCount(0);
     await expect(newMember.getByLabel("Role", { exact: true })).toContainText("Owner");
     // Same path as the page already open, so load it fresh: the role just changed to Owner.
     await nextPage.goto("/admin");
     await nextPage.getByRole("tab", { name: /^Team/ }).click();
     const first = nextPage.getByRole("listitem").filter({ hasText: adminEmail });
-    await first.getByRole("button", { name: "Remove member" }).click();
+    await memberAction(nextPage, first, "Remove member");
     await expect(first).toHaveCount(0);
     await expect(async () => {
       await page.goto("/admin");
       await expect(page).toHaveURL(/\/login/, { timeout: 2000 });
     }).toPass({ timeout: 32_000 });
+    // Your own row has no actions: you cannot remove yourself or change your own role here.
     const last = nextPage.getByRole("listitem").filter({ hasText: nextEmail });
-    await last.getByRole("button", { name: "Remove member" }).click();
-    await expect(nextPage.getByRole("alert").filter({ hasText: "last owner" })).toBeVisible();
+    await expect(last).toContainText("Owner");
+    await expect(last.getByRole("button", { name: "Member actions" })).toHaveCount(0);
+    await expect(last.getByLabel("Role", { exact: true })).toHaveCount(0);
   });
 
   await test.step("update ClickHouse TTL and replay the archived part", async () => {

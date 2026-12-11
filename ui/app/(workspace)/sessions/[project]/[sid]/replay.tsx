@@ -79,6 +79,9 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
   actions?: ReactNode;
 }) {
   const target = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const player = useRef<Player | null>(null);
   const pendingSeek = useRef<number | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "empty" | "error">("loading");
@@ -122,7 +125,12 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
         const recordedWidth = dimensions?.width || 0;
         setRatio(ratio);
         const bounds = () => {
-          const width = Math.max(1, Math.floor(Math.min(element.clientWidth || MAX_HEIGHT / ratio, MAX_HEIGHT / ratio)));
+          // In fullscreen the recording fills the free space of the panel; otherwise it is capped at MAX_HEIGHT.
+          const box = frame.current;
+          const full = !!box && !!document.fullscreenElement?.contains(box);
+          const tallest = full ? box.clientHeight : MAX_HEIGHT;
+          const room = full ? box.clientWidth : element.clientWidth || MAX_HEIGHT / ratio;
+          const width = Math.max(1, Math.floor(Math.min(room, tallest / ratio)));
           if (recordedWidth > 0) setScale(width / recordedWidth);
           return { width, height: Math.max(160, Math.round(width * ratio)) };
         };
@@ -159,6 +167,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
           instance?.triggerResize();
         });
         resize.observe(element);
+        if (frame.current) resize.observe(frame.current);
       } catch {
         if (!abort.signal.aborted) setStatus("error");
       }
@@ -175,6 +184,12 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
       }
     };
   }, [url, initialTime]);
+
+  useEffect(() => {
+    const change = () => setFullscreen(!!panel.current && document.fullscreenElement === panel.current);
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -254,7 +269,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
       </header>
 
       <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_384px]">
-        <section aria-label="Session playback" className="flex min-w-0 flex-col rounded-2xl bg-surface shadow-(--hairline)">
+        <section ref={panel} aria-label="Session playback" className="flex min-w-0 flex-col rounded-2xl bg-surface shadow-(--hairline)">
           <div className="flex h-10 items-center gap-1.5 px-4 text-xs text-muted-foreground">
             {location?.secure && <Lock className="size-[13px] shrink-0" aria-hidden />}
             <span className="min-w-0 truncate font-mono">{location ? <>{location.host}<b className="font-medium text-foreground">{location.path}</b></> : "—"}</span>
@@ -262,8 +277,8 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
               {ready && scale > 0 && Math.round(scale * 100) + "%"}
             </span>
           </div>
-          <div className="mx-3 overflow-hidden rounded-xl bg-surface-box">
-            <div className="mx-auto overflow-hidden" style={ratio ? { maxWidth: Math.round(MAX_HEIGHT / ratio) } : undefined}>
+          <div ref={frame} className={cn("mx-3 overflow-hidden rounded-xl bg-surface-box", fullscreen && "flex min-h-0 flex-1 items-center")}>
+            <div className="mx-auto w-full overflow-hidden" style={ratio && !fullscreen ? { maxWidth: Math.round(MAX_HEIGHT / ratio) } : undefined}>
               <div ref={target} data-replay-player className="replay-player bg-white" hidden={!ready} />
               {!ready && (
                 <div className="grid aspect-[16/10] place-items-center bg-surface-box p-4 text-center text-sm text-muted-foreground" role="status">
@@ -282,7 +297,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
             onSeek={(offset) => seek(timeline.start + offset)}
             onSpeed={(value) => { player.current?.setSpeed(value); setSpeed(value); }}
             onSkipInactive={() => { player.current?.toggleSkipInactive(); setSkipInactive(!skipInactive); }}
-            onFullscreen={() => player.current?.toggleFullscreen()} />
+            onFullscreen={() => void (document.fullscreenElement ? document.exitFullscreen() : panel.current?.requestFullscreen())} />
         </section>
 
         <section aria-label="Session activity" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl bg-surface shadow-(--hairline) max-xl:h-[34rem] xl:[contain:size]">

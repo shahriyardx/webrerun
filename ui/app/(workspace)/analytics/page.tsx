@@ -10,7 +10,7 @@ import { useApi } from "@/lib/use-api";
 import { useWorkspace } from "../workspace";
 import { cn } from "@/lib/utils";
 import { ClickMapView } from "./click-map";
-import { ClickMapForm, FunnelBuilder } from "./controls";
+import { ClickMapForm, clickMapHref, FunnelBuilder } from "./controls";
 import { DropoffTable } from "./dropoff-table";
 import { DAY_LABELS, funnelSummary, integer, percent, type ClickMap, type FunnelStep } from "./metrics";
 import { CardHead, EmptyBox, GhostFunnel, PlayDot } from "./parts";
@@ -44,8 +44,9 @@ export default function AnalyticsPage() {
   const funnel = funnelResult.data;
   const clickMap = clickMapResult.data;
   const pages = overview.data?.pages ?? [];
-  const error = (funnelResult.error ?? clickMapResult.error)?.message ?? "";
-  const loading = funnelResult.loading || clickMapResult.loading;
+  // Without a page the top pages list is the content, so its failure is shown too.
+  const error = (funnelResult.error ?? clickMapResult.error ?? (path ? undefined : overview.error))?.message ?? "";
+  const loading = funnelResult.loading || clickMapResult.loading || (view === "click-map" && !path && overview.loading);
 
   const [{ now, ranges }] = useState(dateRanges);
   const tab = (id: typeof view, label: string, Icon: typeof Funnel) => (
@@ -80,13 +81,8 @@ export default function AnalyticsPage() {
         <>
           <ClickMapForm key={query.toString()} project={project.id} days={days} path={path} device={device} pages={pages} />
           {error && <ErrorNote message={error} />}
-          {loading ? <Loading /> : clickMap ? <ClickMapResults data={clickMap} path={path} project={project} days={days} device={device} now={now} /> : !error && (
-            <section className={card}>
-              <EmptyBox art={<IconTile tone="primary" size="md"><MousePointerClick /></IconTile>} title="Pick a page to see where people click">
-                Choose a page path and a device type. We plot every recorded click on that page.
-              </EmptyBox>
-            </section>
-          )}
+          {loading ? <Loading /> : clickMap ? <ClickMapResults data={clickMap} path={path} project={project} days={days} device={device} now={now} />
+            : !path && !error && <TopPages pages={pages} project={project.id} days={days} device={device} />}
         </>
       )}
     </div>
@@ -254,4 +250,39 @@ function ClickMapResults({ data, path, project, days, device, now }: { data: Cli
   const host = project.origins.map((origin) => (URL.canParse(origin) ? new URL(origin).host : "")).find(Boolean) ?? "";
   const from = days === "7" ? undefined : new Date(now - Number(days) * DAY).toISOString().slice(0, 10);
   return <ClickMapView data={data} path={path} host={host} project={project.id} device={device} from={from} />;
+}
+
+/** Start of the click map view: the most visited pages, each one click from its map. */
+function TopPages({ pages, project, days, device }: { pages: { url: string; views: number }[]; project: string; days: string; device: string }) {
+  const top = pages[0]?.views || 1;
+  return (
+    <section className={card}>
+      {/* The overview API counts page visits across all devices. */}
+      <CardHead title="Pages with the most visits" sub={`${DAY_LABELS[days]} · visits from all devices`} />
+      {pages.length ? (
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(80px,260px)_90px_auto] text-[13px]">
+          <div className="col-span-full grid grid-cols-subgrid border-t border-foreground/7 text-xs font-medium text-muted-foreground">
+            <span className="px-[22px] py-[9px]">Page</span><span className="col-span-2 px-3 py-[9px]">Visits</span><span />
+          </div>
+          {pages.map(({ url, views }) => (
+            <Link key={url} to={clickMapHref(project, days, device, url)}
+              className="col-span-full grid grid-cols-subgrid items-center border-t border-foreground/7 transition-colors hover:bg-surface-box focus-visible:outline-2 focus-visible:-outline-offset-2">
+              <span className="min-w-0 truncate px-[22px] py-[11px] font-mono text-[12.5px]">{url}</span>
+              <span aria-hidden className="block px-3">
+                <span className="block h-1.5 overflow-hidden rounded-full bg-surface-high">
+                  <i className="block h-full rounded-full bg-primary" style={{ width: (views / top) * 100 + "%" }} />
+                </span>
+              </span>
+              <span className="px-3 text-right tabular-nums">{integer.format(views)}</span>
+              <span className="inline-flex items-center justify-end gap-1 pr-[22px] pl-3 font-medium whitespace-nowrap text-primary">Open map<ArrowRight className="size-4" /></span>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <EmptyBox art={<IconTile tone="primary" size="md"><MousePointerClick /></IconTile>} title={`No page visits in the ${DAY_LABELS[days].toLowerCase()}`}>
+          Type a page path above to open its click map, or pick a longer range.
+        </EmptyBox>
+      )}
+    </section>
+  );
 }

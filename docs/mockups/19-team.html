@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Team (mockup 19)</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting (the app does the same in public/theme.js).
+  (() => {
+    const saved = localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from sc-dash globals.css + surfaces.css ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root { --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); }
+  /* Derived soft tones used by badges and tiles */
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --quiet-hover: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+    --hot: var(--chart-5);
+    --hot-soft: color-mix(in srgb, var(--chart-5) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  .mono { font-family: "Geist Mono", monospace; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 18px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+  .ms.fill { font-variation-settings: "FILL" 1, "opsz" 20; }
+
+  /* ---------- Mockup frame (not part of the design) ---------- */
+  .top { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--border); }
+  .top h1 { font-size: 15px; font-weight: 600; }
+  .top p { font-size: 13px; color: var(--muted-foreground); }
+  .theme { margin-left: auto; display: inline-flex; padding: 3px; border-radius: 999px; background: var(--field-card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .theme button { width: 30px; height: 28px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button[aria-checked="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.12); }
+  .dark .theme button[aria-checked="true"] { background: var(--background); }
+  .frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .frame { position: relative; display: grid; place-items: center; padding: 56px 32px 64px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .frame.wide { grid-column: 1 / -1; place-items: start center; }
+  .tag { position: absolute; left: 20px; top: 16px; font-size: 12px; color: var(--muted-foreground); }
+  .tag b { color: var(--foreground); font-weight: 600; margin-right: 6px; }
+
+  .f { display: grid; gap: 6px; }
+  .f label, .lbl { font-size: 13px; font-weight: 500; }
+  .hint { font-size: 12px; color: var(--muted-foreground); }
+  .in { position: relative; display: flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 8px; background: var(--surface-1); color: var(--muted-foreground);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .in { background: var(--surface-2); }
+  .in.focus { box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); color: var(--foreground); }
+  .in .v { color: var(--foreground); }
+  .in .eye { margin-left: auto; width: 28px; height: 28px; margin-right: -8px; border-radius: 6px; display: grid; place-items: center; }
+  .in .eye:hover { background: var(--surface-2); color: var(--foreground); }
+  .b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 500; white-space: nowrap; }
+  .b.sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+  .b.primary { color: var(--primary-foreground); background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255/.12), rgb(0 0 0/.04)); box-shadow: inset 0 1px 0 rgb(255 255 255/.2), 0 1px 2px rgb(0 0 0/.12); }
+  .b.quiet { background: var(--surface-1); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .b.quiet { background: var(--surface-2); }
+  .b.quiet:hover { color: var(--primary); }
+  .b.quiet .ms { color: var(--muted-foreground); }
+  .b.ghost { color: var(--muted-foreground); } .b.ghost:hover { background: var(--surface-2); color: var(--foreground); }
+  .b.bad { color: var(--destructive); } .b.bad:hover { background: var(--bad-soft); }
+  .b.wide { width: 100%; }
+
+  /* ---------- Team page ---------- */
+  .frame.wide { padding: 56px 32px 72px; }
+  .page { width: min(980px, 100%); margin: 0 auto; }
+  .page-h { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 20px; }
+  .page-h h2 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+  .page-h p { margin-top: 4px; font-size: 13.5px; color: var(--muted-foreground); }
+  .page-h .b { margin-left: auto; }
+  .card { background: var(--surface-1); border-radius: 12px; box-shadow: var(--hairline); overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+  .search { width: 260px; height: 32px; border-radius: 8px; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--muted-foreground); font-size: 13px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .dark .search { background: var(--surface-2); }
+  .count { margin-left: auto; font-size: 12.5px; color: var(--muted-foreground); }
+  .m { display: grid; grid-template-columns: minmax(0, 1fr) 132px 220px 36px; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .m.h { padding: 9px 16px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); background: color-mix(in srgb, var(--surface-tint) 3%, transparent); }
+  .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .av { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; font-size: 12.5px; font-weight: 600; color: #fff; flex: none; }
+  .who b { display: block; font-weight: 500; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who small { display: block; font-size: 12px; color: var(--muted-foreground); }
+  .you { font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 999px; background: var(--tonal); color: var(--tonal-fg); margin-left: 6px; vertical-align: 1px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 11px; border-radius: 8px; font-size: 13px; font-weight: 500; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .dark .pill { background: var(--surface-2); }
+  .pill .ms { font-size: 16px; color: var(--muted-foreground); margin-left: auto; }
+  .pill.ro { box-shadow: none; background: none; padding-left: 0; }
+  .dot { width: 7px; height: 7px; border-radius: 999px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12.5px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--surface-2); }
+  .chip.all { background: none; padding: 0; color: var(--muted-foreground); }
+  .chip.none { background: var(--warn-soft); color: var(--warn); }
+  .more { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .more:hover, .more.on { background: var(--surface-2); color: var(--foreground); }
+  .menu { position: absolute; right: 0; top: 38px; width: 200px; padding: 6px; border-radius: 12px; background: var(--popover); z-index: 2;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 12px 32px rgb(0 0 0/.22); }
+  .menu button { width: 100%; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 8px; font-size: 13px; text-align: left; }
+  .menu button:hover { background: var(--accent); }
+  .menu .ms { color: var(--muted-foreground); font-size: 17px; }
+  .menu .bad, .menu .bad .ms { color: var(--destructive); }
+  .menu hr { border: 0; height: 1px; background: var(--border); margin: 5px 4px; }
+  .rel { position: relative; }
+
+  /* Dialog (option A) */
+  .scrim { position: absolute; inset: 0; background: rgb(0 0 0/.45); border-radius: 0; }
+  .stage { position: relative; width: min(980px, 100%); margin: 0 auto; }
+  .stage .page { opacity: .9; }
+  .dlg { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); width: 520px; background: var(--popover); border-radius: 16px; overflow: hidden;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 24px 64px rgb(0 0 0/.35); }
+  .dlg-h { padding: 20px 22px 4px; }
+  .dlg-h h3 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .dlg-h p { margin-top: 4px; font-size: 13px; color: var(--muted-foreground); }
+  .dlg-b { padding: 16px 22px 20px; display: grid; gap: 16px; }
+  .dlg-f { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px 22px; background: color-mix(in srgb, var(--surface-tint) 4%, transparent); border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .dlg-f .note { font-size: 12.5px; color: var(--muted-foreground); display: flex; align-items: center; gap: 7px; margin-right: auto; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .gen { margin-left: auto; margin-right: -6px; height: 26px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--primary); }
+  .gen:hover { background: var(--pri-soft); }
+  .roles { display: grid; gap: 8px; }
+  .role { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 11px 12px; border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent); cursor: pointer; }
+  .role.on { box-shadow: 0 0 0 1.5px var(--primary); background: var(--pri-soft); }
+  .radio { width: 16px; height: 16px; border-radius: 999px; margin-top: 2px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 30%, transparent); }
+  .role.on .radio { box-shadow: inset 0 0 0 4.5px var(--primary); }
+  .role b { font-size: 13.5px; font-weight: 500; display: flex; align-items: center; gap: 7px; }
+  .role small { display: block; font-size: 12.5px; color: var(--muted-foreground); margin-top: 1px; }
+  .projs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pj { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 9px; border-radius: 8px; font-size: 13px; font-weight: 500; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); }
+  .pj .box { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 30%, transparent); display: grid; place-items: center; }
+  .pj.on { box-shadow: 0 0 0 1.5px var(--primary); }
+  .pj.on .box { background: var(--primary); box-shadow: none; color: #fff; }
+  .pj.on .box .ms { font-size: 13px; }
+
+  /* Side panel (option B) */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  .split .m { grid-template-columns: minmax(0, 1fr) 110px 36px; }
+  .side .set-h { display: flex; align-items: center; gap: 12px; padding: 16px 18px 6px; }
+  .side h3 { font-size: 15px; font-weight: 600; }
+  .side .set-h p { font-size: 12.5px; color: var(--muted-foreground); }
+  .side .body { padding: 12px 18px 18px; display: grid; gap: 14px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 9px; background: var(--surface-2); }
+  .seg button { height: 30px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--muted-foreground); }
+  .seg button.on { background: var(--surface-1); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.15); }
+  .dark .seg button.on { background: oklch(0.32 0 0); }
+  .side .hint2 { font-size: 12.5px; color: var(--muted-foreground); margin-top: -4px; }
+  .list { display: grid; border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent); overflow: hidden; }
+  .list label { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+  .list label + label { border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .list .box { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 30%, transparent); display: grid; place-items: center; }
+  .list .on .box { background: var(--primary); box-shadow: none; color: #fff; }
+  .list .on .box .ms { font-size: 13px; }
+  .side .foot { display: flex; justify-content: flex-end; padding: 12px 18px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div><h1>19 · Team</h1><p>Administration → Team. Today the add form is always open under the list and "Add member" shows twice. Two ways to fix it.</p></div>
+    <div class="theme" role="radiogroup" aria-label="Theme">
+      <button role="radio" data-theme="light" aria-label="Light"><span class="ms">light_mode</span></button>
+      <button role="radio" data-theme="dark" aria-label="Dark"><span class="ms">dark_mode</span></button>
+    </div>
+  </div>
+
+  <div class="frames">
+    <!-- ================= A1: list ================= -->
+    <section class="frame wide">
+      <span class="tag"><b>A · List + dialog</b>The list is the page. One "Add member" button opens a dialog. Row actions go in a ⋯ menu.</span>
+      <div class="page">
+        <div class="page-h">
+          <div><h2>Team</h2><p>People who can sign in to WebRerun, their role and their projects.</p></div>
+          <button class="b primary"><span class="ms">person_add</span>Add member</button>
+        </div>
+        <div class="card">
+          <div class="bar">
+            <div class="search"><span class="ms">search</span>Search by email</div>
+            <span class="count">3 members</span>
+          </div>
+          <div class="m h"><span>Member</span><span>Role</span><span>Projects</span><span></span></div>
+          <div class="m">
+            <div class="who"><span class="av" style="background:#8b5cf6">CO</span><div><b>contact@shahriyar.dev<span class="you">You</span></b><small>Added Dec 11 · passkey on</small></div></div>
+            <span class="pill ro"><span class="dot" style="background:#8b5cf6"></span>Owner</span>
+            <div class="chips"><span class="chip all"><span class="ms" style="font-size:16px">all_inclusive</span>All projects</span></div>
+            <span></span>
+          </div>
+          <div class="m">
+            <div class="who"><span class="av" style="background:#3b82f6">MA</span><div><b>maya@acme.io</b><small>Added Dec 12 · last seen 2h ago</small></div></div>
+            <span class="pill"><span class="dot" style="background:var(--primary)"></span>Admin<span class="ms">expand_more</span></span>
+            <div class="chips"><span class="chip">Slash Commands</span><span class="chip">Alumni Connect</span></div>
+            <div class="rel">
+              <button class="more on" aria-expanded="true"><span class="ms">more_horiz</span></button>
+              <div class="menu">
+                <button><span class="ms">folder_open</span>Change projects</button>
+                <button><span class="ms">key</span>Set new password</button>
+                <hr>
+                <button class="bad"><span class="ms">person_remove</span>Remove member</button>
+              </div>
+            </div>
+          </div>
+          <div class="m">
+            <div class="who"><span class="av" style="background:#14b8a6">JO</span><div><b>jon@acme.io</b><small>Added Dec 12 · never signed in</small></div></div>
+            <span class="pill"><span class="dot" style="background:#14b8a6"></span>Viewer<span class="ms">expand_more</span></span>
+            <div class="chips"><span class="chip none"><span class="ms" style="font-size:15px">warning</span>No projects</span></div>
+            <button class="more"><span class="ms">more_horiz</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= A2: dialog open ================= -->
+    <section class="frame wide" style="min-height:760px">
+      <span class="tag"><b>A · Add member dialog</b>Opens over the list. Role is a clear choice with what each one can do.</span>
+      <div class="stage">
+        <div class="page">
+          <div class="page-h"><div><h2>Team</h2><p>People who can sign in to WebRerun, their role and their projects.</p></div><button class="b primary"><span class="ms">person_add</span>Add member</button></div>
+          <div class="card" style="height:260px"></div>
+        </div>
+      </div>
+      <div class="scrim"></div>
+      <form class="dlg" onsubmit="return false">
+        <div class="dlg-h"><h3>Add member</h3><p>WebRerun sends no email. Share the password with them yourself.</p></div>
+        <div class="dlg-b">
+          <div class="two">
+            <div class="f"><label>Email</label><div class="in focus"><span class="v">maya@acme.io</span></div></div>
+            <div class="f"><label>First password</label><div class="in"><span class="v mono">k7Vq-29Lp-xR4e</span><button class="gen" type="button">New</button><span class="eye ms">content_copy</span></div></div>
+          </div>
+          <div class="f">
+            <span class="lbl">Role</span>
+            <div class="roles">
+              <label class="role"><span class="radio"></span><div><b><span class="dot" style="background:#8b5cf6"></span>Owner</b><small>Everything, including members and settings. Sees all projects.</small></div></label>
+              <label class="role on"><span class="radio"></span><div><b><span class="dot" style="background:var(--primary)"></span>Admin</b><small>Recording settings, source maps and data deletion for their projects.</small></div></label>
+              <label class="role"><span class="radio"></span><div><b><span class="dot" style="background:#14b8a6"></span>Viewer</b><small>Watches sessions and errors in their projects.</small></div></label>
+            </div>
+          </div>
+          <div class="f">
+            <span class="lbl">Projects</span>
+            <div class="projs">
+              <span class="pj on"><span class="box"><span class="ms">check</span></span>Slash Commands</span>
+              <span class="pj"><span class="box"></span>Alumni Connect</span>
+              <span class="pj"><span class="box"></span>Portfolio</span>
+            </div>
+          </div>
+        </div>
+        <div class="dlg-f">
+          <span class="note"><span class="ms" style="font-size:16px">info</span>They can change it under Account.</span>
+          <button class="b ghost sm" type="button">Cancel</button>
+          <button class="b primary sm">Add member</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ================= B: list + side panel ================= -->
+    <section class="frame wide">
+      <span class="tag"><b>B · List + side panel</b>Add form stays open on the right. Fewer clicks, but the list gets narrower.</span>
+      <div class="page">
+        <div class="page-h"><div><h2>Team</h2><p>People who can sign in to WebRerun, their role and their projects.</p></div></div>
+        <div class="split">
+          <div class="card">
+            <div class="bar"><div class="search"><span class="ms">search</span>Search by email</div><span class="count">3 members</span></div>
+            <div class="m h"><span>Member</span><span>Role</span><span></span></div>
+            <div class="m">
+              <div class="who"><span class="av" style="background:#8b5cf6">CO</span><div><b>contact@shahriyar.dev<span class="you">You</span></b><small>All projects</small></div></div>
+              <span class="pill ro"><span class="dot" style="background:#8b5cf6"></span>Owner</span><span></span>
+            </div>
+            <div class="m">
+              <div class="who"><span class="av" style="background:#3b82f6">MA</span><div><b>maya@acme.io</b><small>Slash Commands, Alumni Connect</small></div></div>
+              <span class="pill"><span class="dot" style="background:var(--primary)"></span>Admin<span class="ms">expand_more</span></span>
+              <button class="more"><span class="ms">more_horiz</span></button>
+            </div>
+            <div class="m">
+              <div class="who"><span class="av" style="background:#14b8a6">JO</span><div><b>jon@acme.io</b><small style="color:var(--warn)">No projects yet</small></div></div>
+              <span class="pill"><span class="dot" style="background:#14b8a6"></span>Viewer<span class="ms">expand_more</span></span>
+              <button class="more"><span class="ms">more_horiz</span></button>
+            </div>
+          </div>
+          <form class="card side" onsubmit="return false">
+            <div class="set-h"><span class="tile"><span class="ms">person_add</span></span><div><h3>Add member</h3><p>No email is sent.</p></div></div>
+            <div class="body">
+              <div class="f"><label>Email</label><div class="in"><span>name@example.com</span></div></div>
+              <div class="f"><label>First password</label><div class="in"><span class="v mono">k7Vq-29Lp-xR4e</span><button class="gen" type="button">New</button><span class="eye ms">content_copy</span></div></div>
+              <div class="f"><span class="lbl">Role</span>
+                <div class="seg"><button type="button">Owner</button><button type="button">Admin</button><button type="button" class="on">Viewer</button></div>
+              </div>
+              <p class="hint2">Watches sessions and errors in their projects.</p>
+              <div class="f"><span class="lbl">Projects</span>
+                <div class="list">
+                  <label class="on"><span class="box"><span class="ms">check</span></span>Slash Commands</label>
+                  <label><span class="box"></span>Alumni Connect</label>
+                  <label><span class="box"></span>Portfolio</label>
+                </div>
+              </div>
+            </div>
+            <div class="foot"><button class="b primary sm">Add member</button></div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<script>
+  const root = document.documentElement;
+  const sync = () => document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-checked", String(root.classList.contains("dark") === (b.dataset.theme === "dark"))));
+  document.querySelectorAll(".theme button").forEach(b => b.onclick = () => { root.classList.toggle("dark", b.dataset.theme === "dark"); localStorage.setItem("wr-theme", b.dataset.theme); sync(); });
+  sync();
+</script>
+</body>
+</html>

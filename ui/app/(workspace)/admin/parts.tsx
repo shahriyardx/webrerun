@@ -43,9 +43,9 @@ export function Row({ title, description, htmlFor, icon, className, children }: 
 }) {
   const titleClass = "flex items-center gap-2 text-sm font-semibold [&_svg]:size-5";
   return (
-    // Title above the controls unless the row is wide (64rem+), so narrow cards leave no empty left column.
-    <div className="@container border-t border-foreground/7">
-    <div className="grid gap-4 px-6 py-[22px] @5xl:grid-cols-[240px_minmax(0,1fr)] @5xl:gap-10">
+    // One column: the title and its help above the controls, so no empty column sits beside them.
+    <div className="border-t border-foreground/7">
+    <div className="grid gap-3.5 px-6 py-[22px]">
       <div>
         {htmlFor ? <label htmlFor={htmlFor} className={titleClass}>{icon}{title}</label> : <h3 className={titleClass}>{icon}{title}</h3>}
         {description && <p className="mt-1 text-[13px] text-muted-foreground [&_code]:font-mono [&_code]:text-xs">{description}</p>}

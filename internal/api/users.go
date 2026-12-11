@@ -43,7 +43,7 @@ type Identity struct {
 func randomID() string { return rand.Text() }
 
 func toMember(u ch.User) member {
-	m := member{Access: kv.Access{Role: kv.Role(u.Role), ProjectIDs: u.ProjectIDs}}
+	m := member{Access: kv.Access{Role: kv.Role(u.Role), ProjectIDs: u.ProjectIDs}, CreatedAt: u.CreatedAt}
 	m.ID, m.Traits.Email = u.ID, u.Email
 	if m.ProjectIDs == nil {
 		m.ProjectIDs = []string{}

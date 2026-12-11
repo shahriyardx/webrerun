@@ -7,7 +7,7 @@ import { formatBytes } from "@/lib/format";
 import type { Member, Meta, Settings } from "@/lib/models";
 import { useApi } from "@/lib/use-api";
 import { useWorkspace } from "../workspace";
-import { AddMemberForm, MembersPanel, SettingsForm, UserDeleteForm } from "./forms";
+import { MembersPanel, SettingsForm, UserDeleteForm } from "./forms";
 import { AdminTabs } from "./tabs";
 
 type Stats = {
@@ -99,10 +99,7 @@ function Administration() {
       </div>
       <StatsRow stats={stats} projectCount={projects.length} />
       <AdminTabs members={members.length}
-        team={<div className="grid gap-[18px]">
-          <MembersPanel members={members} projects={projectOptions} currentId={user.id} />
-          <AddMemberForm projects={projectOptions} />
-        </div>}
+        team={<MembersPanel members={members} projects={projectOptions} currentId={user.id} />}
         settings={<div className="grid gap-[18px]">
           {warnProxy && (
             <div className="flex items-start gap-3 rounded-xl bg-warning/14 px-4 py-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warning)_28%,transparent)]">

@@ -29,51 +29,24 @@ export function ProjectsPanel({ projects, owner, stats, ingest, children }: {
   const creating = owner && !current;
 
   return (
-    // Bleeds into the page padding so the project list sits flush against the main sidebar.
-    <div id="projects" className="lg:-mx-8 lg:-mt-2 lg:-mb-12">
-      {/* Page header across the list and the editor: title left, main action right. */}
-      <div className="flex items-center justify-between gap-3 pb-3 lg:pt-2 lg:pr-8 lg:pl-[23px]">
-        <h1 className="text-xl font-semibold tracking-[-0.02em]">Projects</h1>
-        {owner && projects.length > 0 && <Button size="sm" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New project</Button>}
+    <div id="projects" className="grid min-w-0 content-start gap-[18px]">
+      {/* Page header: title left; the project picker and the main action right. */}
+      <div className="mt-2 flex flex-wrap items-center gap-2.5">
+        <h1 className="text-2xl leading-[1.1] font-semibold tracking-[-0.02em]">Projects</h1>
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+          {projects.length > 0 && <Select aria-label="Project" className="h-8 w-60 max-w-full px-3.5 text-[13.5px]" value={current?.id ?? ""} placeholder="New project"
+            options={projects.map((project) => ({ value: project.id, label: project.name }))} onValueChange={setSelected} />}
+          {owner && projects.length > 0 && <Button size="sm" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New project</Button>}
+        </div>
       </div>
-      <div className="flex items-start max-lg:flex-col max-lg:gap-3">
-      {/* Phones and narrow windows: a dropdown switcher instead of the side list. */}
-      {projects.length > 0 && <Select aria-label="Project" className="w-full lg:hidden" value={current?.id ?? ""} placeholder="New project"
-        options={projects.map((project) => ({ value: project.id, label: project.name }))} onValueChange={setSelected} />}
-      <nav aria-label="Projects" className={cn("sticky top-16 flex h-[calc(100vh-4rem)] w-60 shrink-0 flex-col overflow-y-auto px-3 pb-4",
-        projects.length ? "max-lg:hidden" : "max-lg:static max-lg:h-auto max-lg:w-full max-lg:p-0")}>
-        {projects.length ? (
-          <ul className="grid gap-0.5">
-            {projects.map((project) => {
-              const active = project.id === current?.id;
-              return (
-                <li key={project.id}>
-                  {/* Same look as the main sidebar, so the active project reads the same way. */}
-                  <button type="button" aria-current={active ? "page" : undefined} onClick={() => setSelected(project.id)} title={project.name}
-                    className="nav-link w-full text-left">
-                    <span className="min-w-0 flex-1 truncate">{project.name}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="px-2 text-[13px] text-muted-foreground">
-            {owner ? "No projects yet. Create one to get its recorder snippet." : "No projects assigned."}
-          </p>
-        )}
-      </nav>
-
-      <div className="grid min-w-0 flex-1 content-start gap-[18px] max-lg:w-full lg:pt-2 lg:pr-8 lg:pb-12">
-        {creating && <ProjectEditor key="new" onCreated={(name) => setSelected("name:" + name)} />}
-        {current && <>
-          <ProjectEditor key={current.id} project={current} owner={owner} ingest={ingest}
-            recorded={stats ? stats[current.id] ?? { sessions: 0, bytes: 0 } : undefined} />
-          <SourceMapCard key={"maps-" + current.id} project={current} />
-        </>}
-        {children}
-      </div>
-      </div>
+      {!projects.length && !owner && <p className="text-[13px] text-muted-foreground">No projects assigned.</p>}
+      {creating && <ProjectEditor key="new" onCreated={(name) => setSelected("name:" + name)} />}
+      {current && <>
+        <ProjectEditor key={current.id} project={current} owner={owner} ingest={ingest}
+          recorded={stats ? stats[current.id] ?? { sessions: 0, bytes: 0 } : undefined} />
+        <SourceMapCard key={"maps-" + current.id} project={current} />
+      </>}
+      {children}
     </div>
   );
 }

@@ -96,6 +96,8 @@ export interface Member {
   traits: { email: string };
   role: Role | "";
   project_ids: string[];
+  /** When the member was added; missing from servers before v0.0.2. */
+  created_at?: string;
 }
 
 export type CurrentUser = Member & { role: Role };

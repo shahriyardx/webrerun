@@ -2,8 +2,10 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -214,5 +216,71 @@ func TestMetaAndUnknownRoutes(t *testing.T) {
 		if !strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") {
 			t.Errorf("%s: %s", path, w.Header().Get("Content-Type"))
 		}
+	}
+}
+
+func TestSetupStaysClosed(t *testing.T) {
+	a, _, _ := testAPIInstance(t)
+	h := a.Handler()
+	store := a.users.(*memUsers)
+	store.err = errors.New("ClickHouse down")
+	call(t, h, "GET", "/auth/setup", "", "", 500)
+	call(t, h, "POST", "/auth/setup", "", first, 500)
+	store.err = nil
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	// Losing the users table must not reopen setup to the next visitor.
+	store.mu.Lock()
+	clear(store.users)
+	store.mu.Unlock()
+	a.invalidateUsers()
+	if got := call(t, h, "GET", "/auth/setup", "", "", 200).Body.String(); !strings.Contains(got, `"needed":false`) {
+		t.Fatal(got)
+	}
+	call(t, h, "POST", "/auth/setup", "", second, 409)
+}
+
+// loginFrom signs in from a given client address.
+func loginFrom(h http.Handler, ip, body string) int {
+	r := httptest.NewRequest("POST", "/auth/login", strings.NewReader(body))
+	r.Header.Set("Origin", testOrigin)
+	r.RemoteAddr = ip + ":4000"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w.Code
+}
+
+func TestLoginSlowDownPerAddress(t *testing.T) {
+	h, _, _ := testAPI(t)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	wrong := `{"email":"first@example.test","password":"wrong-password"}`
+	for range 10 {
+		if code := loginFrom(h, "198.51.100.1", wrong); code != 401 {
+			t.Fatalf("wrong password gave %d", code)
+		}
+	}
+	if code := loginFrom(h, "198.51.100.1", first); code != 429 {
+		t.Fatalf("attacker address gave %d", code)
+	}
+	// The owner signing in from elsewhere is not locked out.
+	if code := loginFrom(h, "198.51.100.2", first); code != 200 {
+		t.Fatalf("other address gave %d", code)
+	}
+
+	// Spraying many emails from one address is stopped at 50.
+	var wg sync.WaitGroup
+	codes := make(chan int, 60)
+	for i := range 60 {
+		wg.Go(func() {
+			codes <- loginFrom(h, "198.51.100.3", `{"email":"user`+strconv.Itoa(i)+`@example.test","password":"wrong-password"}`)
+		})
+	}
+	wg.Wait()
+	close(codes)
+	count := map[int]int{}
+	for code := range codes {
+		count[code]++
+	}
+	if count[401] != 50 || count[429] != 10 {
+		t.Fatalf("spray results %v", count)
 	}
 }

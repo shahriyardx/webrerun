@@ -12,6 +12,7 @@ import (
 type memUsers struct {
 	mu       sync.Mutex
 	reads    int
+	err      error // returned by Users when set
 	users    map[string]ch.User
 	passkeys map[[2]string]ch.Passkey
 }
@@ -24,6 +25,9 @@ func (m *memUsers) Users(context.Context) ([]ch.User, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.reads++
+	if m.err != nil {
+		return nil, m.err
+	}
 	out := []ch.User{}
 	for _, u := range m.users {
 		if !u.Deleted {

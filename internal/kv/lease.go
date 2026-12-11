@@ -58,6 +58,14 @@ func (s *Store) WithLease(ctx context.Context, name string, work func(context.Co
 	return errors.Join(result, <-done)
 }
 
+func (s *Store) HasOnce(ctx context.Context, name string) (bool, error) {
+	_, err := s.secrets.Get(ctx, "once."+name)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 func (s *Store) ReadSettings(ctx context.Context) (Settings, error) {
 	entry, err := s.settings.Get(ctx, "global")
 	if errors.Is(err, jetstream.ErrKeyNotFound) {

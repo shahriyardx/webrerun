@@ -53,13 +53,31 @@ func (a *API) newUser(email, hash string, access kv.Access) ch.User {
 		ProjectIDs: access.ProjectIDs, CreatedAt: now, UpdatedAt: now}
 }
 
+// setupDone is the one-time flag set by the first setup. It keeps setup closed
+// even if the users table is later lost; `webrerun reset-password` recovers.
+const setupDone = "setup-users"
+
+// setupNeeded is true only when no user exists and setup never ran.
+func (a *API) setupNeeded(ctx context.Context, users []ch.User) (bool, error) {
+	if len(users) != 0 {
+		return false, nil
+	}
+	done, err := a.store.HasOnce(ctx, setupDone)
+	return !done, err
+}
+
 func (a *API) getSetup(w http.ResponseWriter, r *http.Request) {
 	users, err := a.cachedUsers(r.Context())
 	if err != nil {
 		reply(w, err)
 		return
 	}
-	httpx.JSON(w, 200, map[string]bool{"needed": len(users) == 0})
+	needed, err := a.setupNeeded(r.Context(), users)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	httpx.JSON(w, 200, map[string]bool{"needed": needed})
 }
 
 var errSetupDone = fault{409, "setup is already complete"}
@@ -71,7 +89,12 @@ func (a *API) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Refuse cheaply before hashing; the lease below makes the real decision.
-	if users, err := a.cachedUsers(r.Context()); err != nil || len(users) != 0 {
+	users, err := a.cachedUsers(r.Context())
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	if needed, err := a.setupNeeded(r.Context(), users); err != nil || !needed {
 		reply(w, cmp.Or(err, error(errSetupDone)))
 		return
 	}
@@ -82,10 +105,14 @@ func (a *API) setup(w http.ResponseWriter, r *http.Request) {
 	}
 	owner := a.newUser(in.Email, hash, ownerAccess())
 	err = a.writeUsers(r.Context(), func(ctx context.Context, users []ch.User) error {
-		if len(users) != 0 {
-			return errSetupDone
+		if needed, err := a.setupNeeded(ctx, users); err != nil || !needed {
+			return cmp.Or(err, error(errSetupDone))
 		}
-		return a.users.PutUser(ctx, owner)
+		if err := a.users.PutUser(ctx, owner); err != nil {
+			return err
+		}
+		_, err := a.store.Once(ctx, setupDone)
+		return err
 	})
 	if err != nil {
 		reply(w, err)

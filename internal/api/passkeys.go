@@ -100,14 +100,14 @@ func (a *API) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 		reply(w, errPasskey)
 		return
 	}
-	ipKey := "ip:" + httpx.ClientIP(r, a.opt.TrustProxy)
-	if !a.takeAttempts(ipKey) {
+	ip := a.ipAttempt(r)
+	if !take(ip) {
 		reply(w, errTooMany)
 		return
 	}
 	users, err := a.cachedUsers(r.Context())
 	if err != nil {
-		a.limiter.Refund(ipKey)
+		refund(ip)
 		reply(w, err)
 		return
 	}
@@ -125,7 +125,7 @@ func (a *API) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 		reply(w, errPasskey)
 		return
 	}
-	a.limiter.Refund(ipKey)
+	refund(ip)
 	u := found.(passkeyUser).user
 	// Keep the sign count and flags the authenticator just reported.
 	id := base64.RawURLEncoding.EncodeToString(credential.ID)

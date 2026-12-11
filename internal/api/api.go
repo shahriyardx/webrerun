@@ -23,7 +23,8 @@ type API struct {
 	retention retention
 	data      *Data
 	opt       Options
-	limiter   *auth.Limiter
+	limiter   *auth.Limiter // per address and email, and per user
+	ipLimiter *auth.Limiter // per address, across emails
 	cache     userCache
 	newID     func(email string) string
 
@@ -33,7 +34,7 @@ type API struct {
 
 func New(store *kv.Store, users Users, retention retention, data *Data, opt Options) *API {
 	a := &API{store: store, users: users, retention: retention, data: data, opt: opt,
-		limiter: auth.NewLimiter(signInAttempts, signInWindow), newID: func(string) string { return randomID() }}
+		limiter: auth.NewLimiter(10, signInWindow), ipLimiter: auth.NewLimiter(50, signInWindow), newID: func(string) string { return randomID() }}
 	a.webauthn, a.webauthnErr = newWebAuthn(opt.Origin)
 	return a
 }

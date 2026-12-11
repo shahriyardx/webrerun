@@ -57,25 +57,37 @@ func (a *API) withSession(next http.Handler) http.HandlerFunc {
 }
 
 var (
-	errWrongLogin  = fault{401, "wrong email or password"}
-	errTooMany     = fault{429, "too many attempts, try again later"}
-	dummyHash      = sync.OnceValue(func() string { h, _ := auth.HashPassword("not a real password"); return h })
-	signInAttempts = 10
-	signInWindow   = 15 * time.Minute
+	errWrongLogin = fault{401, "wrong email or password"}
+	errTooMany    = fault{429, "too many attempts, try again later"}
+	dummyHash     = sync.OnceValue(func() string { h, _ := auth.HashPassword("not a real password"); return h })
+	signInWindow  = 15 * time.Minute
 )
 
-// takeAttempts reserves one sign-in attempt for every key, or none.
-func (a *API) takeAttempts(keys ...string) bool {
+type attempt struct {
+	limiter *auth.Limiter
+	key     string
+}
+
+// take reserves one sign-in attempt on every limiter, or none.
+func take(attempts ...attempt) bool {
 	now := time.Now()
-	for i, key := range keys {
-		if !a.limiter.Take(key, now) {
-			for _, taken := range keys[:i] {
-				a.limiter.Refund(taken)
-			}
+	for i, at := range attempts {
+		if !at.limiter.Take(at.key, now) {
+			refund(attempts[:i]...)
 			return false
 		}
 	}
 	return true
+}
+
+func refund(attempts ...attempt) {
+	for _, at := range attempts {
+		at.limiter.Refund(at.key)
+	}
+}
+
+func (a *API) ipAttempt(r *http.Request) attempt {
+	return attempt{a.ipLimiter, "ip:" + httpx.ClientIP(r, a.opt.TrustProxy)}
 }
 
 func (a *API) login(w http.ResponseWriter, r *http.Request) {
@@ -88,15 +100,17 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 	if email == "" {
 		email = strings.ToLower(strings.TrimSpace(in.Email))
 	}
-	ipKey, emailKey := "ip:"+httpx.ClientIP(r, a.opt.TrustProxy), "email:"+email
-	if !a.takeAttempts(ipKey, emailKey) {
+	// Failures count per (address, email), so nobody can lock a user out from
+	// another address, and per address with a higher limit to slow spraying.
+	ip := a.ipAttempt(r)
+	pair := attempt{a.limiter, "ipemail:" + strings.TrimPrefix(ip.key, "ip:") + "|" + email}
+	if !take(ip, pair) {
 		reply(w, errTooMany)
 		return
 	}
 	users, err := a.cachedUsers(r.Context())
 	if err != nil {
-		a.limiter.Refund(ipKey)
-		a.limiter.Refund(emailKey)
+		refund(ip, pair)
 		reply(w, err)
 		return
 	}
@@ -114,8 +128,8 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		reply(w, errWrongLogin)
 		return
 	}
-	a.limiter.Refund(ipKey)
-	a.limiter.Reset(emailKey)
+	refund(ip)
+	a.limiter.Reset(pair.key)
 	a.startSession(w, found)
 	m := toMember(found)
 	if m.Access, err = a.access(found); err != nil {
@@ -153,14 +167,14 @@ func (a *API) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := actor(r.Context()).ID
-	key := "user:" + id
-	if !a.takeAttempts(key) {
+	key := attempt{a.limiter, "user:" + id}
+	if !take(key) {
 		reply(w, errTooMany)
 		return
 	}
 	hash, err := hashPassword(in.Password)
 	if err != nil {
-		a.limiter.Refund(key)
+		refund(key)
 		reply(w, err)
 		return
 	}
@@ -176,7 +190,7 @@ func (a *API) changePassword(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
-	a.limiter.Reset(key)
+	a.limiter.Reset(key.key)
 	a.startSession(w, u)
 	w.WriteHeader(204)
 }

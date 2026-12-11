@@ -74,7 +74,7 @@ func (x *dataIndex) Exec(_ context.Context, _ string, _ ch.Params) error { x.mut
 
 func TestDeleteLiveAndUser(t *testing.T) {
 	h, _, _ := testAPI(t)
-	call(t, h, "POST", "/api/setup", "", first, 201)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
 	s, err := blob.Open("file://" + t.TempDir())
 	if err != nil {
 		t.Fatal(err)

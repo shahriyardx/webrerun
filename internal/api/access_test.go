@@ -10,7 +10,7 @@ import (
 
 func TestProjectRoles(t *testing.T) {
 	h, _, _ := testAPI(t)
-	call(t, h, "POST", "/api/setup", "", first, 201)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
 	create := func(name string) kv.Project {
 		t.Helper()
 		body := call(t, h, "POST", "/api/projects", "first", `{"name":"`+name+`","origins":["https://example.com"]}`, 201).Body
@@ -59,24 +59,4 @@ func TestProjectRoles(t *testing.T) {
 	call(t, h, "GET", "/api/sessions?project="+b.ID, "second", "", 404)
 	call(t, h, "DELETE", "/api/admins/second", "first", "", 204)
 	call(t, h, "GET", "/api/me", "second", "", 401)
-}
-
-func TestLegacyMembersKeepAccess(t *testing.T) {
-	a, _, _ := testAPIInstance(t)
-	for _, name := range []string{"legacy", "existing"} {
-		if _, err := a.auth.create(t.Context(), name+"@example.test", "test-password"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	h := a.Handler()
-	for _, name := range []string{"legacy", "existing"} {
-		response := call(t, h, "GET", "/api/me", name, "", 200)
-		if !strings.Contains(response.Body.String(), `"role":"owner"`) {
-			t.Error(response.Body.String())
-		}
-	}
-	if _, err := a.auth.create(t.Context(), "unassigned@example.test", "test-password"); err != nil {
-		t.Fatal(err)
-	}
-	call(t, h, "GET", "/api/me", "unassigned", "", 401)
 }

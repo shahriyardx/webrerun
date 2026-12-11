@@ -2,10 +2,10 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 
+	"webrerun/internal/ch"
 	"webrerun/internal/httpx"
 	"webrerun/internal/kv"
 	"webrerun/internal/model"
@@ -78,42 +78,15 @@ func ownerAccess() kv.Access {
 	return kv.Access{Role: kv.Owner, ProjectIDs: []string{}}
 }
 
-// On upgrade, keep the installation-wide permissions held by existing
-// accounts. The snapshot excludes accounts created after access is initialized.
-func (a *API) loadMembers(ctx context.Context) (kv.Members, uint64, error) {
-	members, revision, err := a.store.ReadMembers(ctx)
-	if !errors.Is(err, kv.ErrNotFound) {
-		return members, revision, err
-	}
-	ids, err := a.auth.identities(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	members = make(kv.Members, len(ids))
-	for _, id := range ids {
-		members[id.ID] = ownerAccess()
-	}
-	revision, err = a.store.PutMembers(ctx, members, 0)
-	if err != nil {
-		// Another request may have initialized access while we read Kratos.
-		if saved, current, readErr := a.store.ReadMembers(ctx); readErr == nil {
-			return saved, current, nil
-		}
-	}
-	return members, revision, err
-}
-
-func (a *API) readAccess(ctx context.Context, identityID string) (kv.Access, error) {
-	members, _, err := a.loadMembers(ctx)
-	if err != nil {
-		return kv.Access{}, err
-	}
-	access := members[identityID]
+// access returns a user's role and the projects that still exist, or
+// errUnauthorized for a row without a known role.
+func (a *API) access(u ch.User) (kv.Access, error) {
+	access := toMember(u).Access
 	switch access.Role {
 	case kv.Owner:
 		return access, nil
 	case kv.Admin, kv.Viewer:
-		access.ProjectIDs = slices.DeleteFunc(access.ProjectIDs, func(id string) bool {
+		access.ProjectIDs = slices.DeleteFunc(slices.Clone(access.ProjectIDs), func(id string) bool {
 			_, exists := a.store.Project(id)
 			return !exists
 		})
@@ -144,30 +117,4 @@ func (a *API) validateAccess(access kv.Access) (kv.Access, error) {
 	slices.Sort(ids)
 	access.ProjectIDs = slices.Compact(ids)
 	return access, nil
-}
-
-func (a *API) changeMembers(r *http.Request, change func(context.Context, kv.Members, uint64) error) error {
-	id := actor(r.Context()).ID
-	return a.store.WithLease(r.Context(), "admins", func(ctx context.Context) error {
-		members, revision, err := a.store.ReadMembers(ctx)
-		if err != nil {
-			return err
-		}
-		if members[id].Role != kv.Owner {
-			return fault{403, "owner access required"}
-		}
-		return change(ctx, members, revision)
-	})
-}
-
-func canRemoveOwner(members kv.Members, ids []Identity, target string) bool {
-	if members[target].Role != kv.Owner {
-		return true
-	}
-	for _, id := range ids {
-		if id.ID != target && members[id.ID].Role == kv.Owner {
-			return true
-		}
-	}
-	return false
 }

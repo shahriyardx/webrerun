@@ -1,14 +1,15 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
-	"net/mail"
 	"regexp"
-	"strings"
 	"time"
 
+	"webrerun/internal/auth"
+	"webrerun/internal/ch"
 	"webrerun/internal/httpx"
 	"webrerun/internal/kv"
 )
@@ -27,25 +28,41 @@ func readCredentials(w http.ResponseWriter, r *http.Request) (credentials, error
 }
 
 func validateCredentials(in credentials) (credentials, error) {
-	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
-	address, err := mail.ParseAddress(in.Email)
-	if err != nil || address.Address != in.Email || len(in.Email) > 254 {
-		return in, fault{400, "enter a valid email address"}
+	email, err := auth.NormalizeEmail(in.Email)
+	if err != nil {
+		return in, fault{400, err.Error()}
 	}
-	if len(in.Password) < 8 || len(in.Password) > 1024 {
-		return in, fault{400, "password must be 8 to 1024 bytes"}
+	in.Email = email
+	if len(in.Password) < 8 || len(in.Password) > 72 {
+		return in, fault{400, auth.ErrPassword.Error()}
 	}
 	return in, nil
 }
 
+func hashPassword(p string) (string, error) {
+	hash, err := auth.HashPassword(p)
+	if errors.Is(err, auth.ErrPassword) {
+		return "", fault{400, err.Error()}
+	}
+	return hash, err
+}
+
+func (a *API) newUser(email, hash string, access kv.Access) ch.User {
+	now := later(time.Time{})
+	return ch.User{ID: a.newID(email), Email: email, PasswordHash: hash, Role: string(access.Role),
+		ProjectIDs: access.ProjectIDs, CreatedAt: now, UpdatedAt: now}
+}
+
 func (a *API) getSetup(w http.ResponseWriter, r *http.Request) {
-	ids, err := a.auth.identities(r.Context())
+	users, err := a.cachedUsers(r.Context())
 	if err != nil {
 		reply(w, err)
 		return
 	}
-	httpx.JSON(w, 200, map[string]bool{"needed": len(ids) == 0})
+	httpx.JSON(w, 200, map[string]bool{"needed": len(users) == 0})
 }
+
+var errSetupDone = fault{409, "setup is already complete"}
 
 func (a *API) setup(w http.ResponseWriter, r *http.Request) {
 	in, err := readCredentials(w, r)
@@ -53,57 +70,40 @@ func (a *API) setup(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
-	var result Identity
-	err = a.store.WithLease(r.Context(), "admins", func(ctx context.Context) error {
-		ids, err := a.auth.identities(ctx)
-		if err != nil {
-			return err
+	// Refuse cheaply before hashing; the lease below makes the real decision.
+	if users, err := a.cachedUsers(r.Context()); err != nil || len(users) != 0 {
+		reply(w, cmp.Or(err, error(errSetupDone)))
+		return
+	}
+	hash, err := hashPassword(in.Password)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	owner := a.newUser(in.Email, hash, ownerAccess())
+	err = a.writeUsers(r.Context(), func(ctx context.Context, users []ch.User) error {
+		if len(users) != 0 {
+			return errSetupDone
 		}
-		if len(ids) != 0 {
-			return fault{409, "setup is already complete"}
-		}
-		done, err := a.store.HasOnce(ctx, "setup")
-		if err != nil {
-			return err
-		}
-		if done {
-			return fault{409, "setup is already complete"}
-		}
-		result, err = a.auth.create(ctx, in.Email, in.Password)
-		if err != nil {
-			return err
-		}
-		if _, _, err := a.loadMembers(ctx); err != nil {
-			return err
-		}
-		_, err = a.store.Once(ctx, "setup")
-		return err
+		return a.users.PutUser(ctx, owner)
 	})
 	if err != nil {
 		reply(w, err)
 		return
 	}
-	httpx.JSON(w, 201, member{result, ownerAccess()})
+	a.startSession(w, owner)
+	httpx.JSON(w, 201, toMember(owner))
 }
 
 func (a *API) listAdmins(w http.ResponseWriter, r *http.Request) {
-	ids, err := a.auth.identities(r.Context())
+	users, err := a.cachedUsers(r.Context())
 	if err != nil {
 		reply(w, err)
 		return
 	}
-	members, _, err := a.store.ReadMembers(r.Context())
-	if err != nil {
-		reply(w, err)
-		return
-	}
-	result := make([]member, 0, len(ids))
-	for _, identity := range ids {
-		access := members[identity.ID]
-		if access.ProjectIDs == nil {
-			access.ProjectIDs = []string{}
-		}
-		result = append(result, member{identity, access})
+	result := make([]member, 0, len(users))
+	for _, u := range users {
+		result = append(result, toMember(u))
 	}
 	httpx.JSON(w, 200, result)
 }
@@ -131,36 +131,55 @@ func (a *API) createAdmin(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
-	var result member
-	err = a.changeMembers(r, func(ctx context.Context, members kv.Members, revision uint64) error {
-		identity, err := a.auth.create(ctx, creds.Email, creds.Password)
-		if err != nil {
-			return err
+	hash, err := hashPassword(creds.Password)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	u := a.newUser(creds.Email, hash, access)
+	err = a.ownerWrite(r.Context(), func(ctx context.Context, users []ch.User) error {
+		for _, other := range users {
+			if other.Email == u.Email || other.ID == u.ID {
+				return errConflict
+			}
 		}
-		members[identity.ID] = access
-		if _, err := a.store.PutMembers(ctx, members, revision); err != nil {
-			cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			return errors.Join(err, a.auth.remove(cleanup, identity.ID))
-		}
-		result = member{identity, access}
-		return nil
+		return a.users.PutUser(ctx, u)
 	})
 	if err != nil {
 		reply(w, err)
 		return
 	}
-	httpx.JSON(w, 201, result)
+	httpx.JSON(w, 201, toMember(u))
 }
 
 var identityID = regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$")
 
-func (a *API) updateMember(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+// changeUser applies change to one user's current row and writes it back.
+func (a *API) changeUser(ctx context.Context, id string, owner bool, change func([]ch.User, *ch.User) error) (ch.User, error) {
 	if !identityID.MatchString(id) {
-		reply(w, kv.ErrNotFound)
-		return
+		return ch.User{}, kv.ErrNotFound
 	}
+	var result ch.User
+	write := a.writeUsers
+	if owner {
+		write = a.ownerWrite
+	}
+	err := write(ctx, func(ctx context.Context, users []ch.User) error {
+		u, ok := findUser(users, id)
+		if !ok {
+			return kv.ErrNotFound
+		}
+		if err := change(users, &u); err != nil {
+			return err
+		}
+		stamp(&u)
+		result = u
+		return a.users.PutUser(ctx, u)
+	})
+	return result, err
+}
+
+func (a *API) updateMember(w http.ResponseWriter, r *http.Request) {
 	var in kv.Access
 	if err := httpx.ReadJSON(w, r, &in); err != nil {
 		reply(w, fault{400, err.Error()})
@@ -171,62 +190,73 @@ func (a *API) updateMember(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
-	var result member
-	err = a.changeMembers(r, func(ctx context.Context, members kv.Members, revision uint64) error {
-		ids, err := a.auth.identities(ctx)
-		if err != nil {
-			return err
+	u, err := a.changeUser(r.Context(), r.PathValue("id"), true, func(users []ch.User, u *ch.User) error {
+		if access.Role != kv.Owner && !canRemoveOwner(users, u.ID) {
+			return fault{409, "the last owner cannot be demoted"}
 		}
-		for _, identity := range ids {
-			if identity.ID != id {
-				continue
-			}
-			if access.Role != kv.Owner && !canRemoveOwner(members, ids, id) {
-				return fault{409, "the last owner cannot be demoted"}
-			}
-			members[id] = access
-			if _, err := a.store.PutMembers(ctx, members, revision); err != nil {
-				return err
-			}
-			result = member{identity, access}
-			return nil
-		}
-		return kv.ErrNotFound
+		u.Role, u.ProjectIDs = string(access.Role), access.ProjectIDs
+		return nil
 	})
 	if err != nil {
 		reply(w, err)
 		return
 	}
-	httpx.JSON(w, 200, result)
+	httpx.JSON(w, 200, toMember(u))
 }
 
 func (a *API) removeAdmin(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !identityID.MatchString(id) {
-		reply(w, kv.ErrNotFound)
+	_, err := a.changeUser(r.Context(), id, true, func(users []ch.User, u *ch.User) error {
+		if !canRemoveOwner(users, id) {
+			return fault{409, "the last owner cannot be removed"}
+		}
+		u.Deleted = true
+		return nil
+	})
+	if err != nil {
+		reply(w, err)
 		return
 	}
-	err := a.changeMembers(r, func(ctx context.Context, members kv.Members, revision uint64) error {
-		ids, err := a.auth.identities(ctx)
-		if err != nil {
+	// The user row is already gone, so a failure here leaves only unusable
+	// passkeys behind; report it so the owner can retry.
+	if err := a.removePasskeys(r.Context(), id); err != nil {
+		reply(w, err)
+		return
+	}
+	w.WriteHeader(204)
+}
+
+func (a *API) removePasskeys(ctx context.Context, userID string) error {
+	keys, err := a.users.Passkeys(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, k := range keys {
+		k.Deleted, k.UpdatedAt = true, later(k.UpdatedAt)
+		if err := a.users.PutPasskey(ctx, k); err != nil {
 			return err
 		}
-		for _, admin := range ids {
-			if admin.ID != id {
-				continue
-			}
-			if !canRemoveOwner(members, ids, id) {
-				return fault{409, "the last owner cannot be removed"}
-			}
-			// Revoke application access first. If the identity service is
-			// unavailable, the owner can retry deleting the inactive account.
-			delete(members, id)
-			if _, err := a.store.PutMembers(ctx, members, revision); err != nil {
-				return err
-			}
-			return a.auth.remove(ctx, id)
-		}
-		return kv.ErrNotFound
+	}
+	return nil
+}
+
+func (a *API) resetPassword(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if err := httpx.ReadJSON(w, r, &in); err != nil {
+		reply(w, fault{400, err.Error()})
+		return
+	}
+	hash, err := hashPassword(in.Password)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	_, err = a.changeUser(r.Context(), r.PathValue("id"), true, func(_ []ch.User, u *ch.User) error {
+		u.PasswordHash = hash
+		u.SessionEpoch++
+		return nil
 	})
 	if err != nil {
 		reply(w, err)

@@ -11,8 +11,8 @@ import (
 
 type Config struct {
 	Role, Addr, APIAddr, NATSURL, ClickHouseURL, BlobURL, SpoolDir string
-	NodeID, InternalURL, KratosPublicURL, KratosAdminURL           string
-	UIOrigin, AlertWebhooks                                        string
+	NodeID, InternalURL                                            string
+	UIOrigin, PublicIngestURL, AlertWebhooks                       string
 	AlertEmails, AlertSMTPURL, AlertEmailFrom                      string
 	NATSReplicas, Partitions                                       int
 	IngestRate                                                     float64
@@ -33,10 +33,10 @@ func Load() (Config, error) {
 		NATSURL: env("WR_NATS_URL", "nats://127.0.0.1:4222"), ClickHouseURL: env("WR_CLICKHOUSE_URL", "http://default:@127.0.0.1:8123/webrerun"),
 		BlobURL: env("WR_BLOB_URL", "file:///var/lib/webrerun/blobs"), SpoolDir: env("WR_SPOOL_DIR", "/var/lib/webrerun/spool"),
 		NodeID: env("WR_NODE_ID", host), InternalURL: env("WR_INTERNAL_URL", "http://127.0.0.1:8081"),
-		KratosPublicURL: env("WR_KRATOS_PUBLIC_URL", "http://127.0.0.1:4433"), KratosAdminURL: env("WR_KRATOS_ADMIN_URL", "http://127.0.0.1:4434"),
 		UIOrigin: env("WR_UI_ORIGIN", "http://localhost:3000"), AlertWebhooks: env("WR_ALERT_WEBHOOKS", ""),
 		AlertEmails: env("WR_ALERT_EMAILS", ""), AlertSMTPURL: env("WR_ALERT_SMTP_URL", ""), AlertEmailFrom: env("WR_ALERT_EMAIL_FROM", ""),
 	}
+	c.PublicIngestURL = env("WR_PUBLIC_INGEST_URL", c.UIOrigin)
 	switch c.Role {
 	case "all", "ingest", "writer", "api":
 	default:
@@ -64,7 +64,7 @@ func Load() (Config, error) {
 			return c, fmt.Errorf("%s must be a host:port address", key)
 		}
 	}
-	for key, value := range map[string]string{"WR_CLICKHOUSE_URL": c.ClickHouseURL, "WR_INTERNAL_URL": c.InternalURL, "WR_KRATOS_PUBLIC_URL": c.KratosPublicURL, "WR_KRATOS_ADMIN_URL": c.KratosAdminURL} {
+	for key, value := range map[string]string{"WR_CLICKHOUSE_URL": c.ClickHouseURL, "WR_INTERNAL_URL": c.InternalURL} {
 		u, err := url.Parse(value)
 		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 			return c, fmt.Errorf("%s must be an HTTP URL", key)

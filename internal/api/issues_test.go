@@ -24,7 +24,7 @@ func TestIssuesRequireProjectAccess(t *testing.T) {
 	a, _, _ := testAPIInstance(t)
 	a.data.index = emptyIssueIndex{}
 	h := a.Handler()
-	call(t, h, "POST", "/api/setup", "", first, http.StatusCreated)
+	call(t, h, "POST", "/auth/setup", "", first, http.StatusCreated)
 	project := issueTestProject(t, h, "Alpha")
 	other := issueTestProject(t, h, "Beta")
 	call(t, h, "POST", "/api/admins", "first", `{"email":"second@example.test","password":"test-password-2","role":"viewer","project_ids":["`+project+`"]}`, 201)
@@ -208,7 +208,7 @@ func issueTestIndex(t *testing.T) (*API, *ch.Client, http.Handler) {
 	a, _, _ := testAPIInstance(t)
 	a.data.index = index
 	h := a.Handler()
-	call(t, h, "POST", "/api/setup", "", first, 201)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
 	return a, index, h
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"webrerun/internal/api"
+	"webrerun/internal/auth"
 	"webrerun/internal/blob"
 	"webrerun/internal/ch"
 	"webrerun/internal/config"
@@ -121,9 +122,13 @@ func run(parent context.Context) error {
 			jobs = append(jobs, leases.Run, wr.RunUploads, func(ctx context.Context) { wr.Run(ctx, incoming) })
 		}
 		if apiRole {
-			auth := api.NewKratos(cfg.KratosPublicURL, cfg.KratosAdminURL)
+			sessionKey, err := state.Secret(ctx, "session")
+			if err != nil {
+				return err
+			}
 			data := api.NewData(state, storage, index, key, cfg.Partitions)
-			private.Handle("/api/", api.New(state, auth, index, data).Handler())
+			private.Handle("/api/", api.New(state, index, index, data, api.Options{Origin: cfg.UIOrigin, IngestURL: cfg.PublicIngestURL,
+				TrustProxy: cfg.TrustProxy, Signer: auth.NewSigner([]byte(sessionKey))}).Handler())
 			jobs = append(jobs, janitor.New(state, storage).Run)
 			alerts, err := api.NewAlerts(state, index, cfg.UIOrigin, cfg.AlertWebhooks)
 			if err != nil {

@@ -178,7 +178,7 @@ func TestNotesAndSavedSearches(t *testing.T) {
 	defer store.Close()
 	app.data.blobs, app.data.shared = store, app.store
 	h := app.Handler()
-	call(t, h, "POST", "/api/setup", "", first, 201)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
 	var project kv.Project
 	if err := json.Unmarshal(call(t, h, "POST", "/api/projects", "first",
 		`{"name":"Recording","origins":["https://example.test"]}`, 201).Body.Bytes(), &project); err != nil {

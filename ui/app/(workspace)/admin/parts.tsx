@@ -27,7 +27,7 @@ export function SectionHeader({ title, description, tile, children }: {
   title: React.ReactNode; description?: React.ReactNode; tile?: React.ReactNode; children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3.5 px-6 py-5">
+    <div className="flex flex-wrap items-center gap-3.5 px-6 py-5 max-sm:px-4">
       <div className="flex min-w-0 items-center gap-2.5">
         {tile}
         <div className="min-w-0">
@@ -72,7 +72,7 @@ export function SettingRow({ title, description, htmlFor, changed, className, ch
   title: React.ReactNode; description?: React.ReactNode; htmlFor?: string; changed?: boolean; className?: string; children: React.ReactNode;
 }) {
   return (
-    <div className={cn("relative grid gap-x-8 gap-y-3 px-6 py-4 @2xl:grid-cols-[260px_minmax(0,1fr)]", changed && changedMark)}>
+    <div className={cn("relative grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-3 px-6 py-4 max-sm:px-4 @2xl:grid-cols-[260px_minmax(0,1fr)]", changed && changedMark)}>
       <div>
         {htmlFor ? <label htmlFor={htmlFor} className={rowTitle}>{title}</label> : <span className={rowTitle}>{title}</span>}
         {description && <p className={rowHelp}>{description}</p>}
@@ -87,7 +87,7 @@ export function SwitchRow({ title, description, checked, onCheckedChange, change
   title: string; description: React.ReactNode; checked: boolean; onCheckedChange: (checked: boolean) => void; changed?: boolean;
 }) {
   return (
-    <label className={cn("relative flex cursor-pointer items-center gap-8 px-6 py-4 transition-colors hover:bg-surface-box", changed && changedMark)}>
+    <label className={cn("relative flex cursor-pointer items-center gap-8 px-6 py-4 transition-colors hover:bg-surface-box max-sm:gap-4 max-sm:px-4", changed && changedMark)}>
       <span className="min-w-0 flex-1">
         <span className="block text-[13.5px] font-medium">{title}</span>
         <span className={cn("block", rowHelp)}>{description}</span>
@@ -101,7 +101,7 @@ export function SwitchRow({ title, description, checked, onCheckedChange, change
 export function SettingGroup({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
     <div className="border-t border-foreground/7">
-      {title && <h3 className="px-6 pt-3.5 text-xs font-semibold text-muted-foreground">{title}</h3>}
+      {title && <h3 className="px-6 pt-3.5 text-xs font-semibold text-muted-foreground max-sm:px-4">{title}</h3>}
       <div className="divide-y divide-foreground/7">{children}</div>
     </div>
   );
@@ -142,26 +142,42 @@ export function IconInput({ icon, className, inputClassName, children, ...props 
   );
 }
 
-/** One-of-many pill over native radios; stacks one option per line when its row is narrower than 32rem. */
-export function Segmented({ name, label, options, value, onValueChange }: {
-  name: string; label: string; value: string; onValueChange: (value: string) => void;
-  options: { value: string; label: string; icon?: React.ReactNode }[];
+/**
+ * One-of-many pill over native radios. When its row is narrower than 32rem it either stacks into radio cards
+ * (showing each option's description) or, with `stack={false}`, stretches to share the full width.
+ */
+export function Segmented({ name, label, options, value, onValueChange, stack = true }: {
+  name: string; label: string; value: string; onValueChange: (value: string) => void; stack?: boolean;
+  options: { value: string; label: React.ReactNode; description?: string; icon?: React.ReactNode }[];
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex h-10 w-fit max-w-full shrink-0 rounded-full @max-lg:h-auto @max-lg:w-full @max-lg:flex-col @max-lg:rounded-[18px] bg-field p-1 shadow-[inset_0_1px_1px_rgb(0_0_0/0.04),0_0_0_1px_color-mix(in_srgb,var(--border)_50%,transparent)]">
+    <div role="radiogroup" aria-label={label} className={cn(
+      "inline-flex h-10 w-fit max-w-full shrink-0 rounded-full bg-field p-1 shadow-[inset_0_1px_1px_rgb(0_0_0/0.04),0_0_0_1px_color-mix(in_srgb,var(--border)_50%,transparent)]",
+      stack ? "@max-lg:grid @max-lg:h-auto @max-lg:w-full @max-lg:gap-2 @max-lg:rounded-none @max-lg:bg-transparent @max-lg:p-0 @max-lg:shadow-none" : "@max-lg:flex @max-lg:w-full")}>
       {options.map((option) => (
-        <label key={option.value} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 @max-lg:h-9 @max-lg:rounded-[14px] text-sm font-medium whitespace-nowrap text-foreground/60 transition hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-[0_1px_2px_rgb(0_0_0/0.12),inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_color-mix(in_srgb,var(--border)_60%,transparent)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 dark:has-checked:bg-background [&_svg]:size-[18px]">
+        <label key={option.value} className={cn(
+          "group/option inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-foreground/60 transition hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-[0_1px_2px_rgb(0_0_0/0.12),inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_color-mix(in_srgb,var(--border)_60%,transparent)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 dark:has-checked:bg-background [&_svg]:size-[18px]",
+          stack
+            ? "@max-lg:items-start @max-lg:gap-3 @max-lg:rounded-[14px] @max-lg:p-3.5 @max-lg:whitespace-normal @max-lg:text-foreground @max-lg:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent)] @max-lg:has-checked:bg-primary/8 @max-lg:has-checked:shadow-[inset_0_0_0_1.5px_var(--primary)] dark:@max-lg:has-checked:bg-primary/10"
+            : "@max-lg:flex-1 @max-lg:justify-center @max-lg:px-2")}>
           <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value}
             onChange={(event) => onValueChange(event.target.value)} />
-          {option.icon}{option.label}
+          {stack && <span aria-hidden className="mt-px hidden size-[18px] shrink-0 rounded-full shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--foreground)_30%,transparent)] group-has-checked/option:bg-white group-has-checked/option:shadow-[inset_0_0_0_5px_var(--primary)] @max-lg:block" />}
+          {option.icon && <span className={cn("contents", stack && "@max-lg:hidden")}>{option.icon}</span>}
+          <span className="grid">
+            {option.label}
+            {stack && option.description && <span className="hidden text-[12.5px] font-normal text-muted-foreground @max-lg:block">{option.description}</span>}
+          </span>
         </label>
       ))}
     </div>
   );
 }
 
-export function CopyButton({ text, label, className, variant = "outline", children = "Copy" }: {
+export function CopyButton({ text, label, className, variant = "outline", children = "Copy", compact }: {
   text: string; label: string; className?: string; variant?: "outline" | "ghost"; children?: string;
+  /** Icon only on phones (the aria-label still names it). */
+  compact?: boolean;
 }) {
   const [status, setStatus] = useState("");
   return (
@@ -175,7 +191,7 @@ export function CopyButton({ text, label, className, variant = "outline", childr
       setTimeout(() => setStatus(""), 1500);
     }}>
       {status === "Copied" ? <Check data-icon="inline-start" className="text-success" /> : <Copy data-icon="inline-start" />}
-      {status || children}
+      <span className={cn(compact && "max-sm:sr-only")}>{status || children}</span>
     </Button>
   );
 }
@@ -207,9 +223,9 @@ export function CodeBlock({ icon, title, note, code }: { icon: React.ReactNode; 
     <div className="overflow-hidden rounded-xl bg-surface-box shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_6%,transparent)]">
       <div className="flex h-[42px] items-center gap-2 border-b border-foreground/6 pr-1.5 pl-3.5 text-[12.5px] font-medium text-muted-foreground [&>svg]:size-[17px]">
         {icon}<span className="whitespace-nowrap">{title}</span>{note && <span className="min-w-0 truncate font-normal">· {note}</span>}
-        <CopyButton text={code} label={"Copy " + title.toLowerCase()} className="ml-auto h-[30px]" />
+        <CopyButton text={code} label={"Copy " + title.toLowerCase()} className="ml-auto h-[30px] shrink-0 max-sm:w-[34px] max-sm:px-0" compact />
       </div>
-      <pre className="px-3.5 py-3 font-mono text-[12.5px] leading-[1.65] break-all whitespace-pre-wrap select-all">{highlight(code)}</pre>
+      <pre className="overflow-x-auto px-3.5 py-3 font-mono text-[12.5px] leading-[1.65] break-all whitespace-pre-wrap select-all max-sm:break-normal max-sm:whitespace-pre">{highlight(code)}</pre>
     </div>
   );
 }

@@ -66,10 +66,12 @@ export function ProjectsPanel({ projects, owner, stats, ingest, children }: {
             </p>
           )}
         </div>
-        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
-          {projects.length > 0 && <Select aria-label="Project" className="h-8 w-60 max-w-full px-3.5 text-[13.5px]" value={current?.id ?? ""} placeholder="New project"
+        <div className="ml-auto flex min-w-0 items-center gap-2 max-sm:w-full">
+          {projects.length > 0 && <Select aria-label="Project" className="h-8 w-60 max-w-full px-3.5 text-[13.5px] max-sm:h-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1" value={current?.id ?? ""} placeholder="New project"
             options={projects.map((project) => ({ value: project.id, label: project.name }))} onValueChange={setSelected} />}
-          {owner && current && <Button variant="outline" size="sm" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New project</Button>}
+          {owner && current && <Button variant="outline" size="sm" className="max-sm:size-10 max-sm:shrink-0 max-sm:px-0" onClick={() => setSelected("new")}>
+            <Plus data-icon="inline-start" className="max-sm:m-0" /><span className="max-sm:sr-only">New project</span>
+          </Button>}
         </div>
       </div>
       {!projects.length && !owner && <p className="text-[13px] text-muted-foreground">No projects assigned.</p>}
@@ -182,8 +184,8 @@ function ProjectEditor({ project, ingest, sessions, onCreated, children }: {
           <SettingRow title={titles.recording_mode} description="Record every eligible visit, or upload one only when an error occurs." changed={dirty("recording_mode")}>
             <Controller control={control} name="recording_mode" render={({ field }) => (
               <Segmented name={id + "-recording-mode"} label="Capture mode" value={field.value} onValueChange={field.onChange} options={[
-                { value: "all", label: "Record eligible sessions", icon: <CircleDot /> },
-                { value: "on_error", label: "Upload when an error occurs", icon: <CircleAlert /> },
+                { value: "all", label: "Record eligible sessions", description: "Every eligible visit is recorded.", icon: <CircleDot /> },
+                { value: "on_error", label: "Upload when an error occurs", description: "Keep a short buffer and send it only after an error.", icon: <CircleAlert /> },
               ]} />
             )} />
           </SettingRow>
@@ -217,9 +219,9 @@ function ProjectEditor({ project, ingest, sessions, onCreated, children }: {
             <span>{changed.length === 1 ? "Unsaved change: " + changed[0] : "Unsaved changes" + (changed.length ? ": " + changed.join(", ") : "")}</span>
             <span className="text-[12.5px] text-muted-foreground max-md:hidden">· applies to sessions that start after you save</span>
           </FooterStatus>
-          <div className="ml-auto flex gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={pending} onClick={discard}>Discard</Button>
-            <Button type="submit" form={id + "-form"} size="sm" disabled={pending}><Check data-icon="inline-start" />{pending ? "Saving…" : "Save project"}</Button>
+          <div className="ml-auto flex gap-2 max-sm:ml-0 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
+            <Button type="button" variant="outline" size="sm" className="max-sm:h-10" disabled={pending} onClick={discard}>Discard</Button>
+            <Button type="submit" form={id + "-form"} size="sm" className="max-sm:h-10" disabled={pending}><Check data-icon="inline-start" />{pending ? "Saving…" : "Save project"}</Button>
           </div>
         </> : <FooterStatus state={state} />}
       </div>
@@ -228,9 +230,9 @@ function ProjectEditor({ project, ingest, sessions, onCreated, children }: {
 }
 
 const installMethods = [
-  { value: "script", label: "Script tag", icon: <CodeXml /> },
+  { value: "script", label: <span>Script<span className="@max-lg:hidden"> tag</span></span>, icon: <CodeXml /> },
   { value: "npm", label: "npm", icon: <Package /> },
-  { value: "react", label: "React / Next.js", icon: <Code /> },
+  { value: "react", label: <span>React<span className="@max-lg:hidden"> / Next.js</span></span>, icon: <Code /> },
 ];
 
 const installHelp: Record<string, React.ReactNode> = {
@@ -249,21 +251,30 @@ function InstallCard({ id, ingest, projectKey, sessions }: { id: string; ingest:
   const [method, setMethod] = useState("script");
   return (
     <Section className="@container">
-      <SectionHeader tile={<CodeXml className={cn("size-5 shrink-0", fresh ? "text-primary" : "text-muted-foreground")} />} title="Install the recorder"
-        description={sessions === 0 ? "No sessions recorded yet. This folds away after the first one arrives." : "Script tag, npm or React / Next.js"}>
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 px-6 py-5 max-sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <CodeXml className={cn("size-5 shrink-0", fresh ? "text-primary" : "text-muted-foreground")} />
+          <div className="min-w-0">
+            <h2 className="text-[17px] font-semibold tracking-[-0.01em]">Install the recorder</h2>
+            <p className="text-[13px] text-muted-foreground">
+              {sessions === 0 ? "No sessions recorded yet. This folds away after the first one arrives." : "Script tag, npm or React / Next.js"}
+            </p>
+          </div>
+        </div>
         {(!fresh || !open) && (
-          <span className="inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-full bg-surface-box pr-1 pl-3 text-xs text-muted-foreground">
-            <span className="whitespace-nowrap">Project key</span><span className="truncate font-mono text-foreground">{projectKey}</span>
-            <CopyButton text={projectKey} label="Copy project key" variant="ghost" className="h-6 px-2 text-xs" />
+          <span className="inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-full bg-surface-box pr-1 pl-3 text-xs text-muted-foreground max-sm:order-last max-sm:h-11 max-sm:basis-full max-sm:rounded-[14px] max-sm:pl-3.5">
+            <span className="whitespace-nowrap">Project key</span><span className="min-w-0 flex-1 truncate font-mono text-foreground">{projectKey}</span>
+            <CopyButton text={projectKey} label="Copy project key" variant="ghost" className="h-6 px-2 text-xs max-sm:h-8" />
           </span>
         )}
-        <Button type="button" variant={open ? "ghost" : "outline"} size="sm" aria-expanded={open} aria-controls={id + "-install"} onClick={() => setOpen(!open)}>
-          {open ? "Hide install code" : "Show install code"}{open ? <ChevronUp data-icon="inline-end" /> : <ChevronDown data-icon="inline-end" />}
+        <Button type="button" variant={open ? "ghost" : "outline"} size="sm" className="max-sm:size-9 max-sm:shrink-0 max-sm:px-0" aria-expanded={open} aria-controls={id + "-install"} onClick={() => setOpen(!open)}>
+          <span className="max-sm:sr-only">{open ? "Hide install code" : "Show install code"}</span>
+          {open ? <ChevronUp data-icon="inline-end" className="max-sm:m-0" /> : <ChevronDown data-icon="inline-end" className="max-sm:m-0" />}
         </Button>
-      </SectionHeader>
+      </div>
       {open && (
-        <div id={id + "-install"} className="grid gap-3 px-6 pt-1 pb-5">
-          <Segmented name={id + "-install-method"} label="Install method" value={method} onValueChange={setMethod} options={installMethods} />
+        <div id={id + "-install"} className="grid min-w-0 gap-3 px-6 pt-1 pb-5 max-sm:px-4">
+          <Segmented name={id + "-install-method"} label="Install method" value={method} onValueChange={setMethod} options={installMethods} stack={false} />
           <p className={cn(hint, "text-[13px]")}>{installHelp[method]}</p>
           {method === "script" ? <>
             <CodeBlock icon={<CodeXml />} title="Recorder snippet" code={recorderSnippet(ingest, projectKey)} />
@@ -276,8 +287,8 @@ function InstallCard({ id, ingest, projectKey, sessions }: { id: string; ingest:
           </>}
           {fresh && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
-              <label htmlFor={id + "-key"} className="w-[92px] text-[13px] font-medium">Project key</label>
-              <IconInput id={id + "-key"} icon={<Key />} className="min-w-56 flex-1" inputClassName="font-mono text-[13px] tracking-[0.02em]" readOnly value={projectKey} />
+              <label htmlFor={id + "-key"} className="w-[92px] text-[13px] font-medium max-sm:w-full">Project key</label>
+              <IconInput id={id + "-key"} icon={<Key />} className="min-w-0 flex-1 sm:min-w-56" inputClassName="font-mono text-[13px] tracking-[0.02em]" readOnly value={projectKey} />
               <CopyButton text={projectKey} label="Copy project key" className="h-10 px-4" />
             </div>
           )}
@@ -317,9 +328,9 @@ function OriginsField({ id, form }: { id: string; form: ProjectForm }) {
           return (
             <li key={origin} className="flex h-[42px] items-center gap-2.5 border-t border-foreground/6 pr-1.5 pl-3.5 transition-colors first:border-t-0 hover:bg-surface-box">
               {local ? <Laptop className="size-[18px] shrink-0 text-muted-foreground" /> : <Globe className="size-[18px] shrink-0 text-muted-foreground" />}
-              <span className="truncate font-mono text-[13px]">{origin}</span>
-              {local && <Badge variant="secondary" className="ml-1">local</Badge>}
-              <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" aria-label={"Remove " + origin} onClick={() => list.remove(origin)}><X /></Button>
+              <span className="min-w-0 truncate font-mono text-[13px]">{origin}</span>
+              {local && <Badge variant="secondary" className="ml-1 shrink-0">local</Badge>}
+              <Button type="button" variant="ghost" size="icon-sm" className="ml-auto shrink-0" aria-label={"Remove " + origin} onClick={() => list.remove(origin)}><X /></Button>
             </li>
           );
         })}
@@ -330,7 +341,7 @@ function OriginsField({ id, form }: { id: string; form: ProjectForm }) {
         <IconInput id={id} icon={<Link />} className="flex-1" inputClassName="font-mono text-[13px]" placeholder="https://app.example.com"
           {...invalid(id, error)} {...form.register("origin")}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void list.add(); } }} />
-        <Button type="button" variant="outline" onClick={() => void list.add()}><Plus data-icon="inline-start" />Add website</Button>
+        <Button type="button" variant="outline" className="shrink-0" onClick={() => void list.add()}><Plus data-icon="inline-start" />Add<span className="max-sm:sr-only"> website</span></Button>
       </div>
       <FieldMessage id={id} error={error} />
     </div>

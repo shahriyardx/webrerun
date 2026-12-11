@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Projects on a phone (mockup 24)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a; --card: #161616; --field: #222; --field-2: #2a2a2a; --fg: #f5f5f5; --muted: #a1a1a1;
+    --line: rgb(255 255 255 / .07); --primary: oklch(0.62 0.1736 259.66); --danger: #f87171; --ok: #22c55e;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #050505; color: var(--fg); font: 14px/1.4 "Google Sans Flex", system-ui, sans-serif; }
+  .ms { font-family: "Material Symbols Rounded"; font-size: 20px; line-height: 1; }
+  .mono { font-family: "Geist Mono", ui-monospace, monospace; }
+  header.page { padding: 32px 40px 8px; }
+  header.page h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  header.page p { color: var(--muted); margin-top: 6px; max-width: 980px; }
+  .option { padding: 24px 40px; }
+  .option h2 { font-size: 16px; font-weight: 600; }
+  .option h2 small { font-weight: 500; color: var(--primary); margin-left: 8px; font-size: 12.5px; }
+  .option > p { color: var(--muted); margin: 6px 0 18px; max-width: 980px; }
+  .row { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .shot { display: grid; gap: 10px; }
+  .shot > span { font-size: 12px; color: var(--muted); }
+
+  /* Phone: 390 × 844, page scrolls inside */
+  .phone { position: relative; width: 390px; height: 844px; border-radius: 44px; background: var(--bg); overflow: hidden; box-shadow: 0 0 0 10px #1c1c1c, 0 0 0 11px #333; }
+  .screen { height: 100%; overflow-y: auto; padding: 0 16px 120px; scrollbar-width: none; }
+  .topbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 56px; margin: 0 -16px; padding: 0 16px; background: rgb(10 10 10 / .85); backdrop-filter: blur(10px); font-weight: 600; }
+  .topbar .ms { font-size: 22px; }
+
+  h3.title { font-size: 26px; font-weight: 600; letter-spacing: -.03em; margin-top: 6px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .sub .mono { color: var(--fg); }
+  .pick { display: flex; gap: 8px; margin: 14px 0 16px; }
+  .select { flex: 1; display: flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--field); font-size: 13.5px; }
+  .select .ms { margin-left: auto; color: var(--muted); font-size: 18px; }
+  .iconbtn { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line), inset 0 0 0 1px rgb(255 255 255 / .06); }
+
+  .card { background: var(--card); border-radius: 20px; margin-bottom: 12px; overflow: hidden; }
+  .card > .head { padding: 16px 16px 12px; }
+  .card > .head b { font-size: 15px; font-weight: 600; }
+  .card > .head p { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .grp { padding: 14px 16px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); }
+  .set { padding: 12px 16px 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+  .grp + .set { border-top: 0; }
+  .set .lbl b { display: block; font-size: 13.5px; font-weight: 600; }
+  .set .lbl span { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .set .lbl.split { display: flex; align-items: flex-start; gap: 12px; }
+  .set .lbl.split > div { flex: 1; }
+  .input { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 14px; background: var(--field); color: var(--muted); min-width: 0; }
+  .input .val { color: var(--fg); }
+  .input .ms { font-size: 18px; }
+
+  .list { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .list > div { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 12px; border-top: 1px solid var(--line); min-width: 0; }
+  .list > div:first-child { border-top: 0; }
+  .list .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .list .ms { font-size: 18px; color: var(--muted); flex: none; }
+  .list .x { margin-left: auto; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; }
+  .chip { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--field-2); color: var(--muted); flex: none; }
+  .addrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 14px; font-weight: 500; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); white-space: nowrap; }
+  .btn.primary { background: var(--primary); box-shadow: none; color: #fff; }
+  .btn.ghost { box-shadow: none; color: var(--muted); }
+  .btn.danger { color: var(--danger); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 40%, transparent); }
+  .btn .ms { font-size: 18px; }
+  .btn.full { width: 100%; }
+
+  .rate { display: flex; align-items: center; gap: 14px; }
+  .track { flex: 1; height: 6px; border-radius: 9px; background: var(--field-2); position: relative; }
+  .track i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--primary); }
+  .track b { position: absolute; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 99px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+  .val-pill { font-weight: 600; font-variant-numeric: tabular-nums; padding: 3px 10px; border-radius: 999px; background: var(--field); font-size: 13px; }
+
+  .choices { display: grid; gap: 8px; }
+  .choice { display: flex; gap: 12px; padding: 12px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
+  .choice.on { box-shadow: inset 0 0 0 1.5px var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+  .radio { width: 20px; height: 20px; flex: none; border-radius: 99px; box-shadow: inset 0 0 0 1.5px #555; margin-top: 1px; }
+  .on .radio { box-shadow: inset 0 0 0 6px var(--primary); background: #fff; }
+  .choice b { display: block; font-size: 13.5px; font-weight: 600; }
+  .choice span { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 6px 0 12px; border-radius: 999px; background: var(--field); font-size: 13px; }
+  .tag .ms { font-size: 16px; color: var(--muted); }
+  .tag.add { padding: 0 12px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); background: none; }
+
+  .sw { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--line); }
+  .sw > div { flex: 1; min-width: 0; }
+  .sw b { display: block; font-size: 13.5px; font-weight: 600; }
+  .sw span { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .toggle { width: 42px; height: 26px; border-radius: 99px; background: var(--field-2); position: relative; flex: none; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 99px; background: #ddd; }
+  .toggle.on { background: var(--primary); }
+  .toggle.on::after { left: 19px; background: #fff; }
+
+  .drop { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1.5px dashed rgb(255 255 255 / .14); }
+  .drop .ms { font-size: 22px; color: var(--muted); }
+  .drop b { display: block; font-size: 13.5px; font-weight: 600; }
+  .drop span { display: block; color: var(--muted); font-size: 12px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .install { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+  .install .ms.code { color: var(--primary); }
+  .install > div { flex: 1; min-width: 0; }
+  .install b { display: block; font-weight: 600; }
+  .install span { display: block; color: var(--muted); font-size: 12.5px; }
+  .keyrow { display: flex; align-items: center; gap: 8px; margin: 0 16px 16px; padding: 0 6px 0 14px; height: 44px; border-radius: 14px; background: var(--field); min-width: 0; }
+  .keyrow .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; flex: 1; }
+  .keyrow .copy { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 10px; background: var(--field-2); font-size: 12.5px; }
+  .keyrow .copy .ms { font-size: 16px; }
+
+  .danger-head b { color: var(--danger); }
+  .savebar { position: absolute; left: 10px; right: 10px; bottom: 22px; z-index: 3; display: grid; gap: 10px; padding: 12px; border-radius: 20px; background: #1d1d1d; box-shadow: 0 0 0 1px rgb(255 255 255 / .08), 0 20px 40px -10px rgb(0 0 0 / .7); }
+  .savebar p { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); padding: 0 4px; }
+  .savebar p::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--primary); flex: none; }
+  .savebar p b { color: var(--fg); font-weight: 500; }
+  .changed { box-shadow: inset 3px 0 0 var(--primary); }
+
+  /* Option B */
+  .nav-list > a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-top: 1px solid var(--line); text-decoration: none; color: var(--fg); }
+  .nav-list > a:first-of-type { border-top: 0; }
+  .nav-list > a > div { flex: 1; min-width: 0; }
+  .nav-list b { display: block; font-size: 13.5px; font-weight: 600; }
+  .nav-list span { display: block; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-list .ms { color: var(--muted); }
+  .nav-list .ms.lead { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--field); color: var(--fg); font-size: 18px; flex: none; }
+  .sheet { position: absolute; inset: auto 0 0 0; z-index: 4; padding: 10px 16px 28px; border-radius: 26px 26px 0 0; background: #191919; box-shadow: 0 -20px 50px rgb(0 0 0 / .6); display: grid; gap: 12px; }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 9px; background: #3a3a3a; margin: 0 auto 4px; }
+  .sheet h4 { font-size: 17px; font-weight: 600; }
+  .scrim { position: absolute; inset: 0; z-index: 3; background: rgb(0 0 0 / .55); }
+  .notes { margin: 18px 0 0; display: grid; gap: 6px; color: var(--muted); max-width: 980px; padding-left: 18px; }
+  .notes b { color: var(--fg); font-weight: 600; }
+  hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 40px 0; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Projects on a phone · mockup 24</h1>
+  <p>Today on a phone the desktop rows only stack: the website list runs off the card, the capture-mode pill turns into two loose lines, and the source-map buttons wrap in odd places. Both options below are 390 px wide (iPhone 14). Desktop stays as it is.</p>
+</header>
+
+<!-- ======================= OPTION A ======================= -->
+<section class="option">
+  <h2>A · One column, built for touch <small>Recommended</small></h2>
+  <p>Same page and same order as desktop. Every row is label on top, control under it, full width. Touch targets are 44 px. Capture mode becomes two radio cards. The save bar floats at the bottom above the thumb.</p>
+  <div class="row">
+    <div class="shot"><span>Top of the page</span>
+      <div class="phone"><div class="screen">
+        <div class="topbar"><span class="ms">menu</span>Projects</div>
+        <h3 class="title">Projects</h3>
+        <div class="sub"><span>ID <span class="mono">c0c166324c4c</span></span><span>· 2 sessions</span><span>· 533.6 KiB</span></div>
+        <div class="pick"><div class="select">Slash Commands<span class="ms">expand_more</span></div><span class="iconbtn ms" title="New project">add</span></div>
+
+        <div class="card">
+          <div class="install"><span class="ms code">code</span><div><b>Install the recorder</b><span>Script tag, npm or React / Next.js</span></div><span class="ms" style="color:var(--muted)">expand_more</span></div>
+          <div class="keyrow"><span style="color:var(--muted);font-size:12px">Key</span><span class="mono">99bb9f3fc9491042426b93e2</span><span class="copy"><span class="ms">content_copy</span>Copy</span></div>
+        </div>
+
+        <div class="card">
+          <div class="head"><b>Settings</b><p>Changes apply to sessions that start after you save.</p></div>
+          <div class="grp">General</div>
+          <div class="set">
+            <div class="lbl"><b>Project name</b></div>
+            <div class="input"><span class="val">Slash Commands</span></div>
+          </div>
+          <div class="set">
+            <div class="lbl"><b>Allowed websites</b><span>The recorder only runs on these origins.</span></div>
+            <div class="list">
+              <div><span class="ms">language</span><span class="t mono">https://ccbot.app</span><span class="x ms">close</span></div>
+              <div><span class="ms">laptop</span><span class="t mono">http://localhost:3000</span><span class="chip">local</span><span class="x ms">close</span></div>
+            </div>
+            <div class="addrow"><div class="input"><span class="ms">link</span><span class="mono" style="font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">https://app.example.com</span></div><span class="btn"><span class="ms">add</span>Add</span></div>
+          </div>
+          <div class="grp">Recording</div>
+          <div class="set changed">
+            <div class="lbl split"><div><b>Record rate</b><span>Share of eligible visits that get recorded.</span></div><span class="val-pill">40%</span></div>
+            <div class="rate"><div class="track"><i style="width:40%"></i><b style="left:40%"></b></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="savebar"><p><b>Unsaved change:</b> Record rate</p><div class="pair"><span class="btn">Discard</span><span class="btn primary"><span class="ms">check</span>Save</span></div></div>
+      </div>
+    </div>
+
+    <div class="shot"><span>Install code open (new project, or tapped)</span>
+      <div class="phone"><div class="screen">
+        <div class="topbar"><span class="ms">menu</span>Projects</div>
+        <h3 class="title">Projects</h3>
+        <div class="sub"><span>ID <span class="mono">c0c166324c4c</span></span><span>· 0 sessions</span></div>
+        <div class="pick"><div class="select">Slash Commands<span class="ms">expand_more</span></div><span class="iconbtn ms" title="New project">add</span></div>
+        <div class="card">
+          <div class="install"><span class="ms code">code</span><div><b>Install the recorder</b><span>Paste into the &lt;head&gt; of every page.</span></div><span class="ms" style="color:var(--muted)">expand_less</span></div>
+          <div style="display:flex;gap:4px;margin:0 16px 12px;padding:3px;border-radius:999px;background:var(--field);font-size:13px">
+            <span style="flex:1;text-align:center;padding:7px 0;border-radius:999px;background:var(--bg);font-weight:600">Script</span>
+            <span style="flex:1;text-align:center;padding:7px 0;color:var(--muted)">npm</span>
+            <span style="flex:1;text-align:center;padding:7px 0;color:var(--muted)">React</span>
+          </div>
+          <div style="margin:0 16px 10px;border-radius:14px;background:#111;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden">
+            <div style="display:flex;align-items:center;padding:8px 6px 8px 12px;font-size:12px;color:var(--muted)">Recorder snippet<span class="ms" style="margin-left:auto;width:34px;height:30px;display:grid;place-items:center;border-radius:9px;background:var(--field-2);color:var(--fg);font-size:16px">content_copy</span></div>
+            <div class="mono" style="padding:0 12px 12px;font-size:12px;white-space:nowrap;overflow-x:auto;color:#f87171">&lt;script <span style="color:#a78bfa">src</span>=<span style="color:#86efac">"https://rerun.shahriyar.dev/r.js"</span> <span style="color:#a78bfa">data-key</span>=<span style="color:#86efac">"99bb9f3f…"</span> async&gt;&lt;/script&gt;</div>
+          </div>
+          <div style="margin:0 16px 10px;border-radius:14px;background:#111;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden">
+            <div style="display:flex;align-items:center;padding:8px 6px 8px 12px;font-size:12px;color:var(--muted)">Identify snippet · optional<span class="ms" style="margin-left:auto;width:34px;height:30px;display:grid;place-items:center;border-radius:9px;background:var(--field-2);color:var(--fg);font-size:16px">content_copy</span></div>
+            <div class="mono" style="padding:0 12px 12px;font-size:12px;white-space:nowrap;overflow-x:auto;color:var(--muted)">window.webrerun.<span style="color:#60a5fa">identify</span>({ id: <span style="color:#86efac">"user-123"</span>, … })</div>
+          </div>
+          <div class="keyrow"><span style="color:var(--muted);font-size:12px">Key</span><span class="mono">99bb9f3fc9491042426b93e2</span><span class="copy"><span class="ms">content_copy</span>Copy</span></div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="shot"><span>Scrolled: capture mode, paths, switches</span>
+      <div class="phone"><div class="screen">
+        <div class="topbar"><span class="ms">menu</span>Projects</div>
+        <div class="card">
+          <div class="set" style="border-top:0">
+            <div class="lbl"><b>Capture mode</b></div>
+            <div class="choices">
+              <div class="choice on"><span class="radio"></span><div><b>Record eligible sessions</b><span>Every eligible visit is recorded.</span></div></div>
+              <div class="choice"><span class="radio"></span><div><b>Upload when an error occurs</b><span>Keep a short buffer; send it only after an error.</span></div></div>
+            </div>
+          </div>
+          <div class="set">
+            <div class="lbl"><b>Page paths</b><span>Leave empty to record every allowed page.</span></div>
+            <div class="tags"><span class="tag mono">/checkout<span class="ms">close</span></span><span class="tag mono">/account<span class="ms">close</span></span><span class="tag add"><span class="ms" style="color:var(--fg)">add</span>Add path</span></div>
+          </div>
+          <div class="sw"><div><b>Require an identified user</b><span>Only record after <span class="mono">identify()</span>.</span></div><span class="toggle"></span></div>
+          <div class="sw"><div><b>Require recording consent</b><span>Wait for your site's signal.</span></div><span class="toggle"></span></div>
+          <div class="sw"><div><b>Send a session ID header</b><span>Links server logs to the replay.</span></div><span class="toggle"></span></div>
+          <div class="grp">Privacy</div>
+          <div class="sw" style="border-top:0"><div><b>Mask input values</b><span>Typed text becomes •••.</span></div><span class="toggle on"></span></div>
+          <div class="sw"><div><b>Save request and response bodies</b><span>May include personal data.</span></div><span class="toggle"></span></div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="shot"><span>Bottom: source maps, danger zone</span>
+      <div class="phone"><div class="screen">
+        <div class="topbar"><span class="ms">menu</span>Projects</div>
+        <div class="card">
+          <div class="head"><b>Source maps</b><p>Turn minified stack traces into original files and lines.</p></div>
+          <div class="set">
+            <div class="lbl"><b>Compiled script URL</b><span>The exact script URL shown in the stack.</span></div>
+            <div class="input"><span class="ms">link</span><span class="mono" style="font-size:12.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">https://app.example.com/assets/app.js</span></div>
+            <div class="drop"><span class="ms">upload_file</span><div><b>Choose .map file</b><span>Version 3, up to 4 MiB</span></div></div>
+            <div class="pair"><span class="btn ghost"><span class="ms">link_off</span>Remove</span><span class="btn"><span class="ms">upload</span>Upload map</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="head danger-head"><b>Danger zone</b></div>
+          <div class="set">
+            <div class="lbl"><b>Remove this project</b><span>Removes Slash Commands and its settings. You are asked to confirm first.</span></div>
+            <span class="btn danger full"><span class="ms">delete</span>Remove project</span>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Header:</b> project picker and a round "+" (New project) share one row, instead of two stacked lines.</li>
+    <li><b>Install:</b> Script / npm / React stay one short pill row, not a stacked list. Code scrolls sideways instead of breaking mid-word; Copy is an icon button in each snippet's corner.</li>
+    <li><b>Website list:</b> long addresses cut off with "…"; the × always stays visible. "Add website" becomes "Add" next to the box.</li>
+    <li><b>Capture mode:</b> two full-width radio cards with one line of help each, instead of a pill that wraps.</li>
+    <li><b>Source maps:</b> file picker is one wide tap area; Remove and Upload sit side by side, half width each.</li>
+    <li><b>Save bar:</b> floats at the bottom with two half-width buttons; the page gets bottom padding so nothing hides under it.</li>
+  </ul>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= OPTION B ======================= -->
+<section class="option">
+  <h2>B · Summary list with sheets</h2>
+  <p>App-like. The page lists each setting with its current value. Tapping one opens a bottom sheet to change it, with its own Save. Shorter page, but every change is one more tap, and it is a second layout to keep in step with desktop.</p>
+  <div class="row">
+    <div class="shot"><span>The list</span>
+      <div class="phone"><div class="screen">
+        <div class="topbar"><span class="ms">menu</span>Projects</div>
+        <h3 class="title">Projects</h3>
+        <div class="sub"><span>ID <span class="mono">c0c166324c4c</span></span><span>· 2 sessions</span><span>· 533.6 KiB</span></div>
+        <div class="pick"><div class="select">Slash Commands<span class="ms">expand_more</span></div><span class="iconbtn ms">add</span></div>
+        <div class="card nav-list">
+          <a><span class="ms lead">code</span><div><b>Install the recorder</b><span>Key 99bb9f3f…93e2</span></div><span class="ms">chevron_right</span></a>
+        </div>
+        <div class="card nav-list">
+          <a><span class="ms lead">badge</span><div><b>Project name</b><span>Slash Commands</span></div><span class="ms">chevron_right</span></a>
+          <a><span class="ms lead">language</span><div><b>Allowed websites</b><span>ccbot.app, localhost:3000</span></div><span class="ms">chevron_right</span></a>
+          <a><span class="ms lead">percent</span><div><b>Record rate</b><span>100% of eligible visits</span></div><span class="ms">chevron_right</span></a>
+          <a><span class="ms lead">radio_button_checked</span><div><b>Capture mode</b><span>Record eligible sessions</span></div><span class="ms">chevron_right</span></a>
+          <a><span class="ms lead">route</span><div><b>Page paths</b><span>All allowed pages</span></div><span class="ms">chevron_right</span></a>
+          <a><span class="ms lead">rule</span><div><b>Recording rules</b><span>Identified user off · Consent off</span></div><span class="ms">chevron_right</span></a>
+          <a><span class="ms lead">shield</span><div><b>Privacy</b><span>Inputs masked · Bodies not saved</span></div><span class="ms">chevron_right</span></a>
+        </div>
+        <div class="card nav-list">
+          <a><span class="ms lead">map</span><div><b>Source maps</b><span>Upload a map for a script URL</span></div><span class="ms">chevron_right</span></a>
+          <a><span class="ms lead" style="color:var(--danger)">delete</span><div><b style="color:var(--danger)">Remove project</b><span>Asks to confirm first</span></div><span class="ms">chevron_right</span></a>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="shot"><span>Sheet open: Allowed websites</span>
+      <div class="phone"><div class="screen">
+        <div class="topbar"><span class="ms">menu</span>Projects</div>
+        <h3 class="title">Projects</h3>
+        <div class="sub"><span>ID <span class="mono">c0c166324c4c</span></span></div>
+      </div>
+      <div class="scrim"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <h4>Allowed websites</h4>
+        <p style="color:var(--muted);font-size:12.5px">The recorder only runs on these origins.</p>
+        <div class="list">
+          <div><span class="ms">language</span><span class="t mono">https://ccbot.app</span><span class="x ms">close</span></div>
+          <div><span class="ms">laptop</span><span class="t mono">http://localhost:3000</span><span class="chip">local</span><span class="x ms">close</span></div>
+        </div>
+        <div class="addrow"><div class="input"><span class="ms">link</span><span class="mono" style="font-size:13px">https://app.example.com</span></div><span class="btn"><span class="ms">add</span>Add</span></div>
+        <div class="pair"><span class="btn">Cancel</span><span class="btn primary">Save</span></div>
+      </div>
+      </div>
+    </div>
+  </div>
+</section>
+<div style="height:40px"></div>
+</body>
+</html>

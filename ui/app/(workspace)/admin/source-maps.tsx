@@ -43,7 +43,7 @@ export function SourceMapCard({ project }: { project: Pick<Project, "id" | "name
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 {/* The file input covers this button, so a click or a dropped file both reach it. */}
-                <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "relative has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "relative has-focus-visible:ring-3 has-focus-visible:ring-ring/50 max-sm:h-11 max-sm:w-full max-sm:border-dashed",
                   errors.map && "shadow-[0_0_0_1px_var(--destructive)]")}>
                   <Controller control={form.control} name="map" render={({ field }) => (
                     <input ref={fileInput} type="file" accept=".map,application/json" aria-label="Source map file" {...invalid(id + "-map", errors.map)}
@@ -51,14 +51,14 @@ export function SourceMapCard({ project }: { project: Pick<Project, "id" | "name
                   )} />
                   <FileText data-icon="inline-start" />{file ? "Replace .map file" : "Choose .map file"}
                 </span>
-                <span className="min-w-0 truncate text-xs text-muted-foreground">
+                <span className={cn("min-w-0 truncate text-xs text-muted-foreground", !file && "max-sm:hidden")}>
                   {file ? <><b className="font-mono font-medium text-foreground">{file.name}</b> · {formatBytes(file.size)}</> : "No file chosen"}
                 </span>
                 {file && <Button type="button" variant="ghost" size="icon-xs" aria-label="Clear file" onClick={() => {
                   if (fileInput.current) fileInput.current.value = "";
                   form.setValue("map", null, { shouldValidate: form.formState.isSubmitted });
                 }}><X /></Button>}
-                <span className="ml-auto flex gap-2">
+                <span className="ml-auto flex gap-2 max-sm:ml-0 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
                   {/* Upload is the form's only submit button, so Enter in the URL box never removes a map. */}
                   <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={(event) => {
                     form.setValue("operation", "remove");

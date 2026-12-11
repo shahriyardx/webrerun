@@ -1,8 +1,5 @@
-"use client";
-
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
   Activity, Bug, ChevronsUpDown, CircleUserRound, FolderOpen, House, LogOut,
   Menu, PanelLeft, Search, Settings2, Video,
@@ -15,17 +12,17 @@ import {
 import { IconTile } from "@/components/ui/icon-tile";
 import { Kbd } from "@/components/ui/kbd";
 import { initial } from "@/lib/format";
+import { api } from "@/lib/http";
 import { roleLabels, type Role } from "@/lib/models";
-import type { Theme } from "@/lib/theme";
 
 export type WorkspaceProject = { id: string; name: string };
 
 export function WorkspaceNav({
-  projects, email, role, retentionDays, theme,
-}: { projects: WorkspaceProject[]; email: string; role: Role; retentionDays?: number; theme: Theme }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const query = useSearchParams();
+  projects, email, role, retentionDays,
+}: { projects: WorkspaceProject[]; email: string; role: Role; retentionDays?: number }) {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [query] = useSearchParams();
   const search = useRef<HTMLInputElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   // Mobile only: the sidebar is a left sheet. Following a link or pressing Escape closes it.
@@ -77,11 +74,17 @@ export function WorkspaceNav({
       pathname === "/sessions" ? new URLSearchParams(query) : new URLSearchParams();
     params.set("project", id);
     setOpen(false);
-    router.push(destination + "?" + params);
+    navigate(destination + "?" + params);
+  }
+
+  async function signOut() {
+    // The cookie is cleared even if the request fails on the way back; the login page is a fresh start.
+    await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+    location.assign("/login");
   }
 
   const item = (href: string, current: boolean, Icon: typeof House, label: string) => (
-    <Link className="nav-link" href={href} aria-current={current ? "page" : undefined} title={collapsed ? label : undefined}>
+    <Link className="nav-link" to={href} aria-current={current ? "page" : undefined} title={collapsed ? label : undefined}>
       <Icon aria-hidden /><span className="nav-label">{label}</span>
     </Link>
   );
@@ -103,8 +106,8 @@ export function WorkspaceNav({
               <p className="px-2.5 pt-1.5 pb-2 text-xs text-muted-foreground">
                 <span className="block truncate font-medium text-foreground">{email}</span>{roleLabels[role]}
               </p>
-              <Link role="menuitem" href="/settings"><CircleUserRound aria-hidden /> Account</Link>
-              <a role="menuitem" href="/logout"><LogOut aria-hidden /> Sign out</a>
+              <Link role="menuitem" to="/settings"><CircleUserRound aria-hidden /> Account</Link>
+              <button type="button" role="menuitem" onClick={signOut}><LogOut aria-hidden /> Sign out</button>
             </div>
           </details>
           <button type="button" className="sidebar-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -157,7 +160,7 @@ export function WorkspaceNav({
                 </DropdownMenuRadioGroup>
                 {managesProjects && <>
                   <div className="-mx-1.5 my-1 h-px bg-border" />
-                  <Link href="/projects" className="flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
+                  <Link to="/projects" className="flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
                     <FolderOpen className="size-4" aria-hidden /> Manage projects
                   </Link>
                 </>}
@@ -167,7 +170,7 @@ export function WorkspaceNav({
             <div className="sidebar-workspace">
               <IconTile tone="primary" size="md"><FolderOpen /></IconTile>
               {owner ? (
-                <Link className="nav-label text-sm font-semibold hover:underline" href="/projects">Create a project</Link>
+                <Link className="nav-label text-sm font-semibold hover:underline" to="/projects">Create a project</Link>
               ) : <p className="nav-label text-sm text-muted-foreground">No projects assigned</p>}
             </div>
           )}
@@ -179,7 +182,7 @@ export function WorkspaceNav({
           <Menu className="size-5" aria-hidden />
         </button>
         <span className="font-semibold text-foreground">{section}</span>
-        <ThemeToggle initial={theme} className="ml-auto" />
+        <ThemeToggle className="ml-auto" />
       </div>
     </>
   );

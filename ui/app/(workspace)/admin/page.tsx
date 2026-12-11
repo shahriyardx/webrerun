@@ -1,11 +1,12 @@
 import { Database, FolderOpen, SquarePlay, TriangleAlert } from "lucide-react";
-import { redirect } from "next/navigation";
+import { Navigate } from "react-router";
 
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
-import { api, currentUser } from "@/lib/api";
-import { appOrigin } from "@/lib/auth";
+import { Loading, PageError } from "@/components/page-state";
 import { formatBytes } from "@/lib/format";
-import type { Member, Project, Settings } from "@/lib/models";
+import type { Member, Meta, Settings } from "@/lib/models";
+import { useApi } from "@/lib/use-api";
+import { useWorkspace } from "../workspace";
 import { AddMemberForm, MembersPanel, SettingsForm, UserDeleteForm } from "./forms";
 import { AdminTabs } from "./tabs";
 
@@ -66,20 +67,29 @@ function StatsRow({ stats, projectCount }: { stats: Stats; projectCount: number 
   );
 }
 
-export default async function AdminPage() {
-  const user = await currentUser();
+export default function AdminPage() {
+  const { user } = useWorkspace();
   // Projects live on /projects; the rest of administration is for owners only.
-  if (user.role === "admin") redirect("/projects");
-  if (user.role !== "owner") redirect("/sessions");
-  const [projects, stats, settings, members] = await Promise.all([
-    api<Project[]>("/api/projects"),
-    api<Stats>("/api/stats"),
-    api<Settings>("/api/settings"),
-    api<Member[]>("/api/admins"),
-  ]);
+  if (user.role === "admin") return <Navigate to="/projects" replace />;
+  if (user.role !== "owner") return <Navigate to="/sessions" replace />;
+  return <Administration />;
+}
+
+function Administration() {
+  const { user, projects } = useWorkspace();
+  const loaded = {
+    stats: useApi<Stats>("/api/stats"),
+    settings: useApi<Settings>("/api/settings"),
+    members: useApi<Member[]>("/api/admins"),
+    meta: useApi<Meta>("/api/meta"),
+  };
+  const failed = Object.values(loaded).find((part) => part.error)?.error;
+  if (failed) return <PageError message={failed.message} />;
+  const [stats, settings, members, meta] = [loaded.stats.data, loaded.settings.data, loaded.members.data, loaded.meta.data];
+  if (!stats || !settings || !members || !meta) return <Loading />;
   const projectOptions = projects.map(({ id, name }) => ({ id, name }));
-  const host = new URL(appOrigin()).hostname;
-  const warnProxy = process.env.WR_TRUST_PROXY !== "true" && !["localhost", "127.0.0.1", "[::1]"].includes(host);
+  const host = new URL(meta.ui_origin).hostname;
+  const warnProxy = !meta.trust_proxy && !["localhost", "127.0.0.1", "[::1]"].includes(host);
 
   return (
     <div className="min-w-0">

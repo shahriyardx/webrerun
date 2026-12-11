@@ -1,5 +1,3 @@
-"use client";
-
 import { Maximize, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";

@@ -1,8 +1,6 @@
-"use client";
-
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { ArrowDown, ArrowRight, Bot, CircleAlert, CloudOff, Monitor, Play, Smartphone, Tablet, User } from "lucide-react";
-import Link from "next/link";
+import { Link } from "react-router";
 import { cn } from "cn";
 
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +81,7 @@ function Row({ session, longest }: { session: Session; longest: number }) {
             {person.anonymous ? <User className="size-[18px]" /> : initials || "?"}
           </span>
           <div className="min-w-0">
-            <Link href={href} data-row-link
+            <Link to={href} data-row-link
               className={cn("block max-w-[190px] truncate font-semibold transition-colors outline-none group-hover/row:text-primary focus-visible:text-primary after:absolute after:inset-0 after:cursor-pointer focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
                 person.titleMono && "font-mono font-medium")}>
               {person.title}
@@ -93,11 +91,11 @@ function Row({ session, longest }: { session: Session; longest: number }) {
         </div>
       </td>
       <td className={cell}>
-        <time dateTime={new Date(session.started_at).toISOString()} title={dateTime(session.started_at)} suppressHydrationWarning
+        <time dateTime={new Date(session.started_at).toISOString()} title={dateTime(session.started_at)}
           className="block font-medium whitespace-nowrap tabular-nums">{startedLabel(session.started_at)}</time>
         {session.live ?
           <small className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-success"><Dot />Live now</small> :
-          <small className="text-[12.5px] whitespace-nowrap text-muted-foreground" suppressHydrationWarning>Ended {ago(session.last_seen)}</small>}
+          <small className="text-[12.5px] whitespace-nowrap text-muted-foreground">Ended {ago(session.last_seen)}</small>}
       </td>
       <td className={cell}>
         <div className="grid w-24 gap-1.5">
@@ -144,7 +142,7 @@ function Row({ session, longest }: { session: Session; longest: number }) {
       <td className="relative w-0 border-b border-foreground/6 p-0">
         <div className="absolute top-1/2 right-[18px] flex -translate-y-1/2 bg-[linear-gradient(to_right,transparent,var(--surface-box)_40px)] pl-10 opacity-0 transition-opacity group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 dark:bg-[linear-gradient(to_right,transparent,oklch(0.215_0_0)_40px)]">
           <Button asChild size="sm" tabIndex={-1}>
-            <Link href={href}><Play data-icon="inline-start" className="fill-current" />{session.live ? "Watch live" : "Watch"}</Link>
+            <Link to={href}><Play data-icon="inline-start" className="fill-current" />{session.live ? "Watch live" : "Watch"}</Link>
           </Button>
         </div>
       </td>
@@ -220,7 +218,7 @@ export function SessionTable({
         {error && <span role="alert" className="text-destructive">{error}</span>}
         <span className="mx-auto">
           {preview ?
-            <Button variant="outline" size="sm" asChild><Link href={query ? "/sessions?" + query : "/sessions"}>
+            <Button variant="outline" size="sm" asChild><Link to={query ? "/sessions?" + query : "/sessions"}>
               View all sessions <ArrowRight data-icon="inline-end" />
             </Link></Button> :
             page.cursor && <Button variant="outline" size="sm" onClick={more} disabled={loading}>

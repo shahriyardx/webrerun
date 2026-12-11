@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { Check, CircleAlert, CircleCheck, Copy } from "lucide-react";
 import { cn } from "cn";

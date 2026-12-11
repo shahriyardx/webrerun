@@ -1,12 +1,9 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
-import { api, ApiError } from "@/lib/api";
+import { api, apiMessage } from "@/lib/http";
 import { sessionPath } from "@/lib/models";
+import { refresh } from "@/lib/use-api";
 
 export async function changeNote(project: string, sid: string, _state: string, form: FormData) {
-  const path = sessionPath(project, sid);
-  const collection = "/api/sessions/" + path + "/notes";
+  const collection = "/api/sessions/" + sessionPath(project, sid) + "/notes";
   const remove = form.get("remove");
   try {
     if (typeof remove === "string") {
@@ -16,10 +13,9 @@ export async function changeNote(project: string, sid: string, _state: string, f
         text: form.get("text"), offset_ms: Number(form.get("offset_ms")),
       }) });
     }
-    revalidatePath("/sessions/" + path);
+    refresh();
     return remove ? "Note deleted." : "Note added.";
   } catch (error) {
-    if (error instanceof ApiError) return error.message;
-    throw error;
+    return apiMessage(error);
   }
 }

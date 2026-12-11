@@ -1,11 +1,14 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+
+import { cleanup, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Role } from "@/lib/models";
+import { renderInWorkspace } from "../test-workspace";
 import OverviewPage from "./page";
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
-vi.mock("@/lib/api", () => ({ api, ApiError: class extends Error {} }));
+vi.mock("@/lib/http", async (load) => ({ ...await load<typeof import("@/lib/http")>(), api }));
 vi.mock("../sessions/session-table", () => ({ SessionTable: () => null }));
 vi.mock("./activity-chart", () => ({ ActivityChart: () => null }));
 
@@ -29,16 +32,16 @@ const storage = { screen_bytes: 1, index_bytes: 1, retained_sessions: 0, oldest_
 
 async function renderOverview(role: Role, projects: (typeof project)[], overviewStorage?: typeof storage) {
   api.mockImplementation(async (path: string) => {
-    if (path === "/api/me") return { role };
-    if (path === "/api/projects") return projects;
     if (path.startsWith("/api/overview?")) return { ...emptyOverview, storage: overviewStorage };
     throw new Error("Unexpected API request " + path);
   });
-  const page = await OverviewPage({ searchParams: Promise.resolve({ project: "000000000000" }), params: Promise.resolve({}) });
-  return renderToStaticMarkup(page);
+  const { container } = renderInWorkspace(<OverviewPage />, { url: "/overview?project=000000000000", role, projects });
+  if (projects.length) await screen.findByText("Most visited pages");
+  return container.innerHTML;
 }
 
-beforeEach(() => {
+afterEach(() => {
+  cleanup();
   api.mockReset();
 });
 
@@ -47,6 +50,7 @@ describe("Overview workspace roles", () => {
     const html = await renderOverview("viewer", []);
     expect(html).toContain("No projects assigned");
     expect(html).not.toContain("Create a project");
+    await waitFor(() => expect(api).not.toHaveBeenCalled());
   });
 
   it("keeps project creation for the owner", async () => {
@@ -60,7 +64,7 @@ describe("Overview workspace roles", () => {
     expect(html).toContain("Most visited pages");
     expect(html).not.toContain("Install recorder");
     expect(html).not.toContain("Search index");
-    expect(api).toHaveBeenCalledWith("/api/overview?project=" + project.id + "&days=7");
+    expect(api).toHaveBeenCalledWith("/api/overview?project=" + project.id + "&days=7", expect.anything());
   });
 
   it("exposes installation controls for a scoped administrator without storage data", async () => {

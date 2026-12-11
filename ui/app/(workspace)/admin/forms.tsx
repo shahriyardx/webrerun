@@ -1,5 +1,3 @@
-"use client";
-
 import { useActionState, useId, useRef, useState } from "react";
 import {
   AtSign, Check, ChevronDown, CircleCheck, Crown, Eye, EyeOff, Infinity as AllProjects, KeyRound, Lock, Mail, Minus, Plus, Search,
@@ -11,10 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select } from "@/components/ui/select";
 import { roleLabels, type Member, type Project, type Role, type Settings } from "@/lib/models";
-import { addMember, deleteUser, removeMember, saveMemberAccess, saveSettings, type FormState } from "./actions";
+import { addMember, deleteUser, removeMember, resetPassword, saveMemberAccess, saveSettings, type FormState } from "./actions";
 import { settingFields } from "./form-data";
 import {
   Feedback, FooterStatus, IconInput, Row, Section, SectionFooter, SectionHeader, Segmented,
@@ -179,6 +177,7 @@ function MemberRow({ member, projects, me }: { member: Member; projects: Project
       </form>
       <div className={cn(cell, "justify-end gap-1.5 pr-5")}>
         {dirty && <Button type="submit" form={formId} size="sm" disabled={pending}><Check data-icon="inline-start" />{pending ? "Saving…" : "Save access"}</Button>}
+        {!me && <ResetPassword member={member} />}
         <form action={remove} onSubmit={(event) => {
           if (!window.confirm("Remove this member?")) event.preventDefault();
         }}>
@@ -189,6 +188,49 @@ function MemberRow({ member, projects, me }: { member: Member; projects: Project
       </div>
       {(state.error || removed.error) && <div className="col-span-full px-6 pb-3"><Feedback state={state.error ? state : removed} /></div>}
     </li>
+  );
+}
+
+/** Mockup 18, frame D: the owner sets a new password for a member. */
+function ResetPassword({ member }: { member: Member }) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  const [state, action, pending] = useActionState(resetPassword.bind(null, member.id), {});
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="icon-sm" aria-label="Reset password" title="Reset password">
+          <KeyRound className="text-muted-foreground transition-colors group-hover/button:text-primary group-aria-expanded/button:text-primary" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[320px] overflow-hidden">
+        <form action={action}>
+          <div className="grid gap-3 p-4">
+            <div>
+              <h3 className="text-sm font-semibold">Reset password</h3>
+              <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+                For {member.traits.email}. They are signed out everywhere, and their passkeys are removed too. Share the new password with them yourself.
+              </p>
+            </div>
+            <div>
+              <label htmlFor={id} className={fieldLabel}>New password</label>
+              <IconInput id={id} icon={<Lock />} name="password" type={shown ? "text" : "password"} required minLength={8} maxLength={72}
+                autoComplete="new-password" placeholder="8 to 72 characters">
+                <Button type="button" variant="ghost" size="icon-sm" className="-mr-2.5" aria-label={shown ? "Hide password" : "Show password"}
+                  onClick={() => setShown(!shown)}>{shown ? <EyeOff /> : <Eye />}</Button>
+              </IconInput>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 border-t border-foreground/7 bg-surface-box py-2.5 pr-3 pl-4 text-[12.5px]">
+            <FooterStatus state={state} />
+            <div className="ml-auto flex gap-2">
+              <PopoverClose asChild><Button type="button" variant="ghost" size="sm">{state.message ? "Close" : "Cancel"}</Button></PopoverClose>
+              <Button type="submit" size="sm" disabled={pending}>{pending ? "Saving…" : "Save password"}</Button>
+            </div>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
   );
 }
 

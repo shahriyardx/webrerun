@@ -1,19 +1,16 @@
-"use client";
-
 import { useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { cn } from "cn";
-import type { Theme } from "@/lib/theme";
-import { saveTheme } from "@/lib/theme-action";
+import { themeKey, type Theme } from "@/lib/theme";
 
-// `initial` comes from the server's cookie read, so server and client render the same state.
-export function ThemeToggle({ initial, className }: { initial: Theme; className?: string }) {
-  const [theme, setTheme] = useState<Theme>(initial);
+// public/theme.js set the class before paint; start from it so the toggle matches the page.
+export function ThemeToggle({ className }: { className?: string }) {
+  const [theme, setTheme] = useState<Theme>(() => document.documentElement.classList.contains("dark") ? "dark" : "light");
 
   function choose(next: Theme) {
     setTheme(next);
     document.documentElement.classList.toggle("dark", next === "dark");
-    void saveTheme(next);
+    try { localStorage.setItem(themeKey, next); } catch { /* storage blocked: the choice lasts this page */ }
   }
 
   return (

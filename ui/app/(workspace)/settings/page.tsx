@@ -1,18 +1,235 @@
-import { getSettingsFlow, type OryPageParams } from "@ory/nextjs/app";
+import { useActionState, useState } from "react";
+import { CircleAlert, CircleCheck, Fingerprint, Info, Lock, LogOut, MonitorSmartphone, Plus, type LucideIcon } from "lucide-react";
+import { cn } from "cn";
 
-import { FlowScripts } from "@/components/auth/flow-form";
-import type { UiContainer } from "@/components/auth/kratos-types";
-import { oryConfig, scriptNonce, withFlow } from "@/lib/auth";
-import { AccountSettings } from "./account";
+import { PasswordInput } from "@/components/password-input";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { api, ApiError, apiMessage } from "@/lib/http";
+import { roleLabels } from "@/lib/models";
+import { addPasskey, canAddPasskey, passkeyError, type Passkey } from "@/lib/passkey";
+import { refresh, useApi } from "@/lib/use-api";
+import { useWorkspace } from "../workspace";
 
-export default async function AccountPage({ searchParams }: OryPageParams) {
-  const flow = await getSettingsFlow(oryConfig(), await withFlow(searchParams));
-  if (!flow) return null;
-  const ui = flow.ui as UiContainer;
+// Account page from docs/mockups/18-sign-in-and-passkeys.html, frame C.
+const LINE = "border-t border-foreground/7";
+const BTN = "h-8 rounded-md px-3 text-[13px]";
+const FIELD = "h-9 rounded-md px-3 text-[13.5px] md:text-[13.5px]";
+const BAD = "text-destructive hover:bg-destructive/10 hover:text-destructive";
+const added = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+type Result = { ok?: string; error?: string };
+type AddResult = Result & { again?: boolean };
+
+export default function AccountPage() {
+  const { user } = useWorkspace();
   return (
-    <>
-      <FlowScripts nodes={ui.nodes} nonce={await scriptNonce()} />
-      <AccountSettings ui={ui} />
-    </>
+    <div className="grid w-full max-w-[860px]">
+      <header className="mt-2 mb-5">
+        <h1 className="text-2xl leading-[1.1] font-semibold tracking-[-0.02em]">Account</h1>
+        <p className="mt-1 text-[13.5px] text-muted-foreground">
+          Signed in as <b className="font-medium text-foreground">{user.traits.email}</b> · {roleLabels[user.role]}
+        </p>
+      </header>
+      <div className="grid gap-4">
+        <PasswordCard />
+        <PasskeysCard />
+        <SignOutCard />
+      </div>
+    </div>
   );
+}
+
+function PasswordCard() {
+  const [state, action, pending] = useActionState(async (_previous: Result, form: FormData): Promise<Result> => {
+    try {
+      await api("/api/me/password", { method: "PUT", body: JSON.stringify({ current: form.get("current"), password: form.get("password") }) });
+      return { ok: "Password changed. Other devices are signed out." };
+    } catch (error) {
+      return { error: apiMessage(error) };
+    }
+  }, {});
+  return (
+    <form action={action}>
+      <SettingsCard icon={Lock} title="Password" description="Change the password you sign in with.">
+        <Row title="Change password" description="Enter your current password, then the new one. Use 8 to 72 characters.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="account-current" label="Current password">
+              <PasswordInput id="account-current" name="current" autoComplete="current-password" required className={FIELD} />
+            </Field>
+            <Field id="account-password" label="New password">
+              <PasswordInput id="account-password" name="password" autoComplete="new-password" minLength={8} maxLength={72} required className={FIELD} />
+            </Field>
+          </div>
+        </Row>
+        <Footer status={state} icon={Info} note="Other devices are signed out when it changes.">
+          <Button type="submit" size="sm" className={BTN} disabled={pending}>{pending ? "Saving…" : "Change password"}</Button>
+        </Footer>
+      </SettingsCard>
+    </form>
+  );
+}
+
+function PasskeysCard() {
+  const passkeys = useApi<Passkey[]>("/api/me/passkeys");
+  const [supported] = useState(canAddPasskey);
+  const [removing, setRemoving] = useState("");
+  const [state, action, pending] = useActionState(async (_previous: AddResult, form: FormData): Promise<AddResult> => {
+    try {
+      const passkey = await addPasskey(String(form.get("name")).trim());
+      refresh();
+      return { ok: "Passkey “" + passkey.name + "” added." };
+    } catch (error) {
+      // The server asks for a recent sign-in before a new passkey can be added.
+      return { error: passkeyError(error), again: error instanceof ApiError && error.status === 401 };
+    }
+  }, {});
+  const [removeError, setRemoveError] = useState("");
+
+  async function remove(passkey: Passkey) {
+    if (!window.confirm(`Remove “${passkey.name}”? You can no longer sign in with it.`)) return;
+    setRemoving(passkey.id);
+    setRemoveError("");
+    try {
+      await api("/api/me/passkeys/" + encodeURIComponent(passkey.id), { method: "DELETE" });
+      refresh();
+    } catch (error) {
+      setRemoveError(apiMessage(error));
+    }
+    setRemoving("");
+  }
+
+  const list = passkeys.data ?? [];
+  return (
+    <form action={action}>
+      <SettingsCard icon={Fingerprint} title="Passkeys" description="Sign in with your fingerprint, face, or device PIN instead of a password.">
+        <Row title="Your passkeys" description="Stored on your device or in your password manager.">
+          {passkeys.error ? <Message error={passkeys.error.message} /> : passkeys.loading ? (
+            <p className="flex min-h-8 items-center text-[13px] text-muted-foreground">Loading…</p>
+          ) : list.length ? (
+            <ul aria-label="Your passkeys" className="overflow-hidden rounded-lg shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_9%,transparent)]">
+              {list.map((passkey) => (
+                <li key={passkey.id} className={cn(LINE, "flex items-center gap-3 py-[9px] pr-2 pl-3.5 first:border-t-0")}>
+                  <Fingerprint className="size-[19px] shrink-0 text-muted-foreground" aria-hidden />
+                  <div className="min-w-0">
+                    <b className="block truncate text-[13.5px] font-medium">{passkey.name || "Unnamed passkey"}</b>
+                    {!isNaN(Date.parse(passkey.created_at)) && (
+                      <small className="text-xs text-muted-foreground">Added {added.format(new Date(passkey.created_at))}</small>
+                    )}
+                  </div>
+                  <Button type="button" variant="ghost" size="sm" className={cn(BTN, BAD, "ml-auto")} disabled={removing === passkey.id}
+                    aria-label={"Remove " + (passkey.name || "Unnamed passkey")} onClick={() => void remove(passkey)}>Remove</Button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="flex min-h-8 items-center text-[13px] text-muted-foreground">No passkeys yet.</p>}
+          {removeError && <Message error={removeError} />}
+          {supported ? (
+            <Field id="passkey-name" label="Name for the new passkey">
+              <Input id="passkey-name" name="name" required maxLength={64} placeholder="e.g. Work laptop" autoComplete="off" className={FIELD} />
+            </Field>
+          ) : (
+            <p className="flex items-center gap-2 rounded-md bg-tonal px-3 py-2 text-[13px] text-tonal-foreground">
+              <Info className="size-4 shrink-0" aria-hidden />This browser cannot create passkeys. Use a recent Chrome, Edge, Firefox or Safari.
+            </p>
+          )}
+          {state.again && (
+            <p role="alert" className="flex items-center gap-2 rounded-md bg-destructive/10 py-1.5 pr-1.5 pl-3 text-[13px] text-destructive">
+              <CircleAlert className="size-4 shrink-0" aria-hidden />{state.error}
+              <Button type="button" variant="outline" size="sm" className={cn(BTN, "ml-auto")} onClick={() => void signOut("/auth/logout")}>Sign in again</Button>
+            </p>
+          )}
+        </Row>
+        {supported && (
+          <Footer status={state.again ? {} : state} icon={Info} note="Your browser will ask where to save the new passkey.">
+            <Button type="submit" size="sm" className={BTN} disabled={pending}><Plus />{pending ? "Waiting for the browser…" : "Add passkey"}</Button>
+          </Footer>
+        )}
+      </SettingsCard>
+    </form>
+  );
+}
+
+function SignOutCard() {
+  const [pending, setPending] = useState(false);
+  return (
+    <SettingsCard icon={MonitorSmartphone} title="Sessions" description="Where you are signed in.">
+      <Row title="Sign out everywhere" description="Ends every sign-in for this account, on every device, including this one.">
+        <p className="text-[13px] text-muted-foreground">Use this if you lost a device or signed in on a shared computer.</p>
+      </Row>
+      <Footer status={{}} icon={LogOut} note="You will sign in again after this.">
+        <Button type="button" variant="outline" size="sm" className={cn(BTN, "text-destructive hover:text-destructive")} disabled={pending}
+          onClick={() => {
+            if (!window.confirm("Sign out on every device, including this one?")) return;
+            setPending(true);
+            void signOut("/auth/logout-everywhere");
+          }}>Sign out everywhere</Button>
+      </Footer>
+    </SettingsCard>
+  );
+}
+
+async function signOut(path: string) {
+  // The cookie is gone even if the answer is lost; the login page starts fresh either way.
+  await api(path, { method: "POST" }).catch(() => undefined);
+  location.assign("/login");
+}
+
+// ---- Building blocks (same look as docs/mockups/12-account.html) ----
+
+function SettingsCard({ icon: Icon, title, description, children }: {
+  icon: LucideIcon; title: string; description: string; children: React.ReactNode;
+}) {
+  return (
+    <Card className="gap-0 rounded-[12px] py-0">
+      <div className="flex items-center gap-3 px-5 py-4">
+        <IconTile className="rounded-md [&_svg]:size-[18px]"><Icon /></IconTile>
+        <div>
+          <h2 className="text-[15px] font-semibold tracking-[-0.005em]">{title}</h2>
+          <p className="text-[13px] text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+function Row({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return (
+    <div className={cn(LINE, "grid gap-3 px-5 py-[18px] md:grid-cols-[220px_minmax(0,1fr)] md:gap-8")}>
+      <div>
+        <h3 className="text-[13.5px] font-semibold">{title}</h3>
+        <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>
+      </div>
+      <div className="grid min-w-0 content-start gap-3">{children}</div>
+    </div>
+  );
+}
+
+function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <Label htmlFor={id} className="mb-1.5 text-[12.5px]">{label}</Label>
+      {children}
+    </div>
+  );
+}
+
+/** Card footer: the last result (or a note) on the left, the main button on the right. */
+function Footer({ status, icon: Icon, note, children }: { status: Result; icon: LucideIcon; note: string; children: React.ReactNode }) {
+  return (
+    <div className={cn(LINE, "flex items-center gap-2 bg-surface-box py-2.5 pr-3 pl-5 text-[12.5px] text-muted-foreground")}>
+      {status.error ? <Message error={status.error} /> : status.ok ? (
+        <p role="status" className="flex items-center gap-1.5 font-medium text-success"><CircleCheck className="size-4 shrink-0" />{status.ok}</p>
+      ) : <><Icon className="size-4 shrink-0" />{note}</>}
+      <div className="ml-auto flex shrink-0 gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Message({ error }: { error: string }) {
+  return <p role="alert" className="flex items-center gap-1.5 font-medium text-[12.5px] text-destructive"><CircleAlert className="size-4 shrink-0" />{error}</p>;
 }

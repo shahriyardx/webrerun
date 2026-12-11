@@ -5,10 +5,26 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Self-hosted variable fonts, Latin subset (public/fonts, SIL OFL 1.1). */
+@font-face {
+  font-family: "Google Sans Flex";
+  font-style: normal;
+  font-weight: 1 1000;
+  font-display: swap;
+  src: url("/fonts/google-sans-flex-latin.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist-mono-latin.woff2") format("woff2-variations");
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: var(--font-google-sans), "Google Sans Flex", system-ui, sans-serif;
-    --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+    --font-sans: "Google Sans Flex", system-ui, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, monospace;
     --tracking-tighter: -0.03em;
     --tracking-tight: -0.015em;
     --color-sidebar-ring: var(--sidebar-ring);
@@ -226,7 +242,7 @@
   @apply absolute top-full left-0 z-30 mt-1.5 grid w-56 gap-0.5 rounded-2xl bg-popover p-1.5 text-sm;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 24px 48px -12px rgb(0 0 0 / .25);
 }
-.sidebar-menu a { @apply flex h-9 items-center gap-2.5 rounded-xl px-2.5 font-medium hover:bg-accent; }
+.sidebar-menu :is(a, button) { @apply flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-left font-medium hover:bg-accent; }
 .sidebar-menu svg { @apply size-4 text-muted-foreground; }
 .sidebar-collapse { @apply grid size-[30px] shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2; }
 

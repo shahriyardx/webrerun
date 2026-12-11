@@ -31,7 +31,7 @@ test("a console row seeks the player and displays recorded HTML as text", async 
   ]));
   const text = '<img src=x onerror="alert(1)">';
   const { container } = render(<ReplayWorkspace
-    url="/replay/example/session"
+    url="/api/sessions/example/session/events"
     startedAt={1000}
     duration={3000}
     initialTime={0}
@@ -54,7 +54,7 @@ test("timeline markers jump to the recorded interaction and custom event", async
   ]));
   const text = '<img src=x onerror="alert(1)">';
   const { container } = render(<ReplayWorkspace
-    url="/replay/example/session"
+    url="/api/sessions/example/session/events"
     startedAt={1000}
     duration={3000}
     initialTime={0}
@@ -88,7 +88,7 @@ test("a marker chosen while playback loads seeks on the loaded player timeline",
   const response = Promise.withResolvers<Response>();
   vi.spyOn(globalThis, "fetch").mockReturnValue(response.promise);
   render(<ReplayWorkspace
-    url="/replay/example/session"
+    url="/api/sessions/example/session/events"
     startedAt={750}
     duration={3250}
     initialTime={0}
@@ -115,7 +115,7 @@ test("overlapping timeline markers expose both events", async () => {
     { timestamp: 1000, type: 2, data: {} }, { timestamp: 4000, type: 3, data: {} },
   ]));
   render(<ReplayWorkspace
-    url="/replay/example/session"
+    url="/api/sessions/example/session/events"
     startedAt={1000}
     duration={3000}
     initialTime={0}
@@ -140,7 +140,7 @@ test("Web Vitals show the latest measurement for each visit to the same URL", as
     { timestamp: 1000, type: 2, data: {} }, { timestamp: 4000, type: 3, data: {} },
   ]));
   render(<ReplayWorkspace
-    url="/replay/example/session"
+    url="/api/sessions/example/session/events"
     startedAt={1000}
     duration={3000}
     initialTime={0}

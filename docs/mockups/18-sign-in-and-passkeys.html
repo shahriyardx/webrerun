@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Sign-in and passkeys (mockup 18)</title>
+<script>
+  // Theme before first paint: saved choice, else the OS setting (the app does the same in public/theme.js).
+  (() => {
+    const saved = localStorage.getItem("wr-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  /* ============ Tokens: copied from sc-dash globals.css + surfaces.css ============ */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --primary: oklch(0.55 0.1736 259.66);
+    --primary-foreground: oklch(0.985 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --chart-1: oklch(0.58 0.17 259.66);
+    --chart-2: oklch(0.65 0.15 165);
+    --chart-3: oklch(0.7 0.16 65);
+    --chart-4: oklch(0.6 0.2 300);
+    --chart-5: oklch(0.63 0.2 20);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --surface-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  }
+  :root:not(.dark) {
+    --background: color-mix(in srgb, var(--surface-tint) 5%, #fff);
+    --sidebar: color-mix(in srgb, var(--surface-tint) 3%, #fff);
+    --surface-1: #fff;
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, #fff);
+    --surface-box: color-mix(in srgb, var(--surface-tint) 7%, #fff);
+    --field-card: color-mix(in srgb, var(--surface-tint) 10%, #fff);
+    --tonal: color-mix(in srgb, var(--primary) 14%, #fff);
+    --tonal-fg: color-mix(in srgb, var(--primary) 55%, #000);
+    --accent: color-mix(in srgb, var(--surface-tint) 12%, #fff);
+    --border: color-mix(in srgb, var(--surface-tint) 16%, #fff);
+    --quiet-bg: #fff;
+    --tip-bg: oklch(0.205 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --popover: oklch(0.205 0 0);
+    --primary: oklch(0.62 0.1736 259.66);
+    --primary-foreground: oklch(0.145 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --chart-1: oklch(0.68 0.16 259.66);
+    --chart-2: oklch(0.75 0.14 165);
+    --chart-3: oklch(0.8 0.14 70);
+    --chart-4: oklch(0.72 0.17 300);
+    --chart-5: oklch(0.72 0.18 20);
+    --sidebar: oklch(0.175 0 0);
+    --ok: #23a55a;
+    --warn: #f0b132;
+    --surface-tint: var(--foreground);
+    --surface-1: color-mix(in srgb, var(--surface-tint) 5%, var(--background));
+    --surface-2: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --surface-box: color-mix(in srgb, var(--surface-tint) 9%, var(--background));
+    --field-card: color-mix(in srgb, var(--surface-tint) 11%, var(--background));
+    --tonal: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --tonal-fg: var(--foreground);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --quiet-bg: var(--surface-2);
+    --tip-bg: oklch(0.3 0 0);
+  }
+  :root { --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8); }
+  /* Derived soft tones used by badges and tiles */
+  :root {
+    --hairline: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 1px rgb(0 0 0 / .05);
+    --quiet-ring: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+    --quiet-hover: 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+    --bad-soft: color-mix(in srgb, var(--destructive) 10%, transparent);
+    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+    --hot: var(--chart-5);
+    --hot-soft: color-mix(in srgb, var(--chart-5) 12%, transparent);
+    --pri-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-family: "Google Sans Flex", system-ui, sans-serif; }
+  body { background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  .mono { font-family: "Geist Mono", monospace; }
+  .muted { color: var(--muted-foreground); }
+  .ms { font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 18px; line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "opsz" 20; display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+  .ms.fill { font-variation-settings: "FILL" 1, "opsz" 20; }
+
+  /* ---------- Mockup frame (not part of the design) ---------- */
+  .top { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--border); }
+  .top h1 { font-size: 15px; font-weight: 600; }
+  .top p { font-size: 13px; color: var(--muted-foreground); }
+  .theme { margin-left: auto; display: inline-flex; padding: 3px; border-radius: 999px; background: var(--field-card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+  .theme button { width: 30px; height: 28px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); }
+  .theme button[aria-checked="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0/.12); }
+  .dark .theme button[aria-checked="true"] { background: var(--background); }
+  .frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .frame { position: relative; display: grid; place-items: center; padding: 56px 32px 64px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .frame.wide { grid-column: 1 / -1; place-items: start center; }
+  .tag { position: absolute; left: 20px; top: 16px; font-size: 12px; color: var(--muted-foreground); }
+  .tag b { color: var(--foreground); font-weight: 600; margin-right: 6px; }
+
+  /* ---------- Sign-in card: option B from 6-login-options (the current AuthCard) ---------- */
+  .auth { width: 360px; display: grid; gap: 14px; }
+  .auth .card { background: var(--surface-1); border-radius: 12px; padding: 28px; display: grid; gap: 16px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent), 0 1px 2px rgb(0 0 0/.04); }
+  .head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+  .mark { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255/.2), rgb(0 0 0/.05)); box-shadow: inset 0 1px 0 rgb(255 255 255/.25); }
+  .mark svg { width: 12px; height: 12px; margin-left: 2px; fill: #fff; }
+  .auth h2 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+  .auth .lead { font-size: 13px; color: var(--muted-foreground); margin-top: 4px; }
+  .under { text-align: center; font-size: 12.5px; color: var(--muted-foreground); }
+  .f { display: grid; gap: 6px; }
+  .f label, .lbl { font-size: 13px; font-weight: 500; }
+  .hint { font-size: 12px; color: var(--muted-foreground); }
+  .in { position: relative; display: flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 8px; background: var(--surface-1); color: var(--muted-foreground);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .in { background: var(--surface-2); }
+  .in.focus { box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); color: var(--foreground); }
+  .in .v { color: var(--foreground); }
+  .in .eye { margin-left: auto; width: 28px; height: 28px; margin-right: -8px; border-radius: 6px; display: grid; place-items: center; }
+  .in .eye:hover { background: var(--surface-2); color: var(--foreground); }
+  .b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 500; white-space: nowrap; }
+  .b.sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+  .b.primary { color: var(--primary-foreground); background: var(--primary); background-image: linear-gradient(to bottom, rgb(255 255 255/.12), rgb(0 0 0/.04)); box-shadow: inset 0 1px 0 rgb(255 255 255/.2), 0 1px 2px rgb(0 0 0/.12); }
+  .b.quiet { background: var(--surface-1); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .dark .b.quiet { background: var(--surface-2); }
+  .b.quiet:hover { color: var(--primary); }
+  .b.quiet .ms { color: var(--muted-foreground); }
+  .b.ghost { color: var(--muted-foreground); } .b.ghost:hover { background: var(--surface-2); color: var(--foreground); }
+  .b.bad { color: var(--destructive); } .b.bad:hover { background: var(--bad-soft); }
+  .b.wide { width: 100%; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .or { display: flex; align-items: center; gap: 12px; color: var(--muted-foreground); font-size: 12px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .alert { display: flex; gap: 8px; align-items: center; padding: 9px 12px; border-radius: 8px; background: var(--bad-soft); color: var(--destructive); font-size: 13px; }
+
+  /* ---------- Account page: same cards as 12-account ---------- */
+  .acct { width: min(860px, 100%); }
+  .page-h { margin: 8px 0 20px; }
+  .page-h h2 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+  .page-h p { margin-top: 4px; font-size: 13.5px; color: var(--muted-foreground); }
+  .stack { display: grid; gap: 16px; }
+  .set { background: var(--surface-1); border-radius: 12px; box-shadow: var(--hairline); overflow: hidden; }
+  .set-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; }
+  .set-h h3 { font-size: 15px; font-weight: 600; letter-spacing: -.005em; }
+  .set-h p { font-size: 13px; color: var(--muted-foreground); }
+  .tile { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--quiet-bg); color: var(--muted-foreground); box-shadow: 0 1px 1px rgb(0 0 0/.05), 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
+  .row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; padding: 18px 20px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .row h4 { font-size: 13.5px; font-weight: 600; }
+  .row .d { margin-top: 4px; font-size: 13px; color: var(--muted-foreground); }
+  .ctl { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .set-f { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 20px; background: var(--surface-box); border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); font-size: 12.5px; color: var(--muted-foreground); }
+  .set-f .r { margin-left: auto; display: flex; gap: 8px; }
+  .status { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+  .status.ok { color: var(--ok); } .status.err { color: var(--destructive); }
+  .list { border-radius: 8px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent); }
+  .li { display: flex; align-items: center; gap: 12px; padding: 9px 8px 9px 14px; border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .li:first-child { border-top: 0; }
+  .li > .ms { font-size: 19px; color: var(--muted-foreground); }
+  .li b { display: block; font-size: 13.5px; font-weight: 500; }
+  .li small { font-size: 12px; color: var(--muted-foreground); }
+  .li .b { margin-left: auto; }
+  .add { display: flex; align-items: end; gap: 8px; }
+  .add .f { flex: 1; }
+  .note { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--tonal); color: var(--tonal-fg); font-size: 13px; }
+
+  /* ---------- Administration: reset password popover ---------- */
+  .member { width: 640px; background: var(--surface-1); border-radius: 16px; box-shadow: var(--hairline); }
+  .mrow { display: flex; align-items: center; gap: 12px; padding: 12px 20px 12px 24px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 600; background: #14b8a6; }
+  .mrow b { font-weight: 600; }
+  .role { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--quiet-bg); box-shadow: var(--quiet-ring); font-size: 13.5px; }
+  .role i { width: 8px; height: 8px; border-radius: 50%; background: #14b8a6; }
+  .icon-b { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; background: var(--quiet-bg); box-shadow: var(--quiet-ring); color: var(--muted-foreground); }
+  .icon-b.on { color: var(--primary); box-shadow: var(--quiet-hover); }
+  .pop-wrap { position: relative; }
+  .pop { position: absolute; right: -8px; top: 40px; width: 320px; z-index: 2; background: var(--popover); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent), 0 18px 40px -12px rgb(0 0 0/.28); }
+  .dark .pop { box-shadow: 0 0 0 1px oklch(1 0 0/12%), 0 18px 40px -12px rgb(0 0 0/.75); }
+  .pop-b { display: grid; gap: 12px; padding: 16px; }
+  .pop-b h4 { font-size: 14px; font-weight: 600; }
+  .pop-b p { font-size: 12.5px; color: var(--muted-foreground); margin-top: 2px; }
+  .pop-f { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 12px; background: var(--surface-box); border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .spacer { height: 280px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div><h1>18 · Sign-in and passkeys</h1><p>Built-in sign-in for v0.3.0: email and password, passkeys, and the new Account page. Same look as the current screens.</p></div>
+    <div class="theme" role="radiogroup" aria-label="Theme">
+      <button role="radio" data-theme="light" aria-label="Light"><span class="ms">light_mode</span></button>
+      <button role="radio" data-theme="dark" aria-label="Dark"><span class="ms">dark_mode</span></button>
+    </div>
+  </div>
+
+  <div class="frames">
+    <!-- ========== A. Sign in ========== -->
+    <section class="frame">
+      <span class="tag"><b>A</b>Sign in · /login</span>
+      <div class="auth">
+        <form class="card" onsubmit="return false">
+          <div class="head"><span class="mark"><svg viewBox="0 0 10 12"><path d="M0 0l10 6-10 6z"/></svg></span>WebRerun</div>
+          <div class="f"><label>Email</label><div class="in focus"><span class="v">owner@acme.io</span></div></div>
+          <div class="f"><label>Password</label><div class="in"><span class="v">••••••••••</span><span class="eye ms" title="Show password">visibility</span></div></div>
+          <div class="actions"><button class="b primary">Sign in</button></div>
+          <div class="or">or</div>
+          <button class="b quiet wide" type="button"><span class="ms">passkey</span>Sign in with passkey</button>
+        </form>
+        <p class="under">Need an account? Ask your admin.</p>
+      </div>
+    </section>
+
+    <!-- ========== A2. Sign in, error and no passkey support ========== -->
+    <section class="frame">
+      <span class="tag"><b>A2</b>Wrong password · browser without passkeys</span>
+      <div class="auth">
+        <form class="card" onsubmit="return false">
+          <div class="head"><span class="mark"><svg viewBox="0 0 10 12"><path d="M0 0l10 6-10 6z"/></svg></span>WebRerun</div>
+          <div class="alert" role="alert"><span class="ms">error</span>Wrong email or password.</div>
+          <div class="f"><label>Email</label><div class="in"><span class="v">owner@acme.io</span></div></div>
+          <div class="f"><label>Password</label><div class="in focus"><span class="v">••••••</span><span class="eye ms">visibility</span></div></div>
+          <div class="actions"><button class="b primary">Sign in</button></div>
+          <!-- The passkey button and the divider are not drawn when the browser cannot use passkeys. -->
+        </form>
+        <p class="under">Need an account? Ask your admin.</p>
+      </div>
+    </section>
+
+    <!-- ========== B. First-run setup ========== -->
+    <section class="frame">
+      <span class="tag"><b>B</b>First run · /setup (unchanged look)</span>
+      <div class="auth">
+        <form class="card" onsubmit="return false">
+          <div class="head"><span class="mark"><svg viewBox="0 0 10 12"><path d="M0 0l10 6-10 6z"/></svg></span>WebRerun</div>
+          <div><h2>Set up WebRerun</h2><p class="lead">Create the owner account for this installation.</p></div>
+          <div class="f"><label>Email address</label><div class="in"><span class="v">owner@acme.io</span></div></div>
+          <div class="f"><label>Password</label><div class="in"><span class="v">••••••••••••</span></div><p class="hint">Use 8 to 72 characters.</p></div>
+          <div class="actions"><button class="b primary">Create owner account</button></div>
+        </form>
+        <p class="under">This page works only once. After this, only people you add can sign in.</p>
+      </div>
+    </section>
+
+    <!-- ========== C. Account ========== -->
+    <section class="frame wide">
+      <span class="tag"><b>C</b>Account · /settings</span>
+      <div class="acct">
+        <div class="page-h">
+          <h2>Account</h2>
+          <p>Signed in as <b style="color:var(--foreground);font-weight:500">owner@acme.io</b> · Owner</p>
+        </div>
+        <div class="stack">
+          <!-- Password -->
+          <form class="set" onsubmit="return false">
+            <div class="set-h"><span class="tile"><span class="ms">lock</span></span><div><h3>Password</h3><p>Change the password you sign in with.</p></div></div>
+            <div class="row">
+              <div><h4>Change password</h4><p class="d">Enter your current password, then the new one. Use 8 to 72 characters.</p></div>
+              <div class="ctl two">
+                <div class="f"><label>Current password</label><div class="in"><span class="ms" style="margin-right:8px">key</span><span class="v">••••••••••</span><span class="eye ms">visibility</span></div></div>
+                <div class="f"><label>New password</label><div class="in focus"><span class="ms" style="margin-right:8px">key</span><span class="v">••••••••••••</span><span class="eye ms">visibility</span></div></div>
+              </div>
+            </div>
+            <div class="set-f"><span class="status ok" role="status"><span class="ms fill">check_circle</span>Password changed. Other devices are signed out.</span>
+              <div class="r"><button class="b primary sm">Change password</button></div></div>
+          </form>
+
+          <!-- Passkeys -->
+          <section class="set">
+            <div class="set-h"><span class="tile"><span class="ms">passkey</span></span><div><h3>Passkeys</h3><p>Sign in with your fingerprint, face, or device PIN instead of a password.</p></div></div>
+            <div class="row">
+              <div><h4>Your passkeys</h4><p class="d">Stored on your device or in your password manager.</p></div>
+              <div class="ctl">
+                <div class="list">
+                  <div class="li"><span class="ms">passkey</span><div><b>MacBook Touch ID</b><small>Added Oct 14, 2026</small></div><button class="b ghost bad sm">Remove</button></div>
+                  <div class="li"><span class="ms">passkey</span><div><b>iPhone</b><small>Added Nov 30, 2026</small></div><button class="b ghost bad sm">Remove</button></div>
+                </div>
+                <div class="add"><div class="f"><label>Name for the new passkey</label><div class="in"><span class="muted">e.g. Work laptop</span></div></div></div>
+              </div>
+            </div>
+            <div class="set-f"><span class="ms">info</span>Your browser will ask where to save the new passkey.<div class="r"><button class="b primary sm"><span class="ms">add</span>Add passkey</button></div></div>
+          </section>
+
+          <!-- Passkeys: empty, and a browser without passkeys -->
+          <section class="set">
+            <div class="row" style="border-top:0">
+              <div><h4>Your passkeys</h4><p class="d">Variant: none added yet, in a browser that cannot use passkeys.</p></div>
+              <div class="ctl">
+                <p class="muted" style="font-size:13px;min-height:32px;display:flex;align-items:center">No passkeys yet.</p>
+                <p class="note"><span class="ms">info</span>This browser cannot create passkeys. Use a recent Chrome, Edge, Firefox or Safari.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Passkeys: the sign-in is older than 10 minutes -->
+          <section class="set">
+            <div class="row" style="border-top:0">
+              <div><h4>Your passkeys</h4><p class="d">Variant: adding a passkey needs a sign-in from the last 10 minutes.</p></div>
+              <div class="ctl">
+                <div class="alert" role="alert"><span class="ms">error</span>Sign in again to add a passkey.<button class="b quiet sm" style="margin-left:auto">Sign in again</button></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Sign out everywhere -->
+          <form class="set" onsubmit="return false">
+            <div class="set-h"><span class="tile"><span class="ms">devices</span></span><div><h3>Sessions</h3><p>Where you are signed in.</p></div></div>
+            <div class="row">
+              <div><h4>Sign out everywhere</h4><p class="d">Ends every sign-in for this account, on every device, including this one.</p></div>
+              <div class="ctl"><p class="muted" style="font-size:13px">Use this if you lost a device or signed in on a shared computer.</p></div>
+            </div>
+            <div class="set-f"><span class="ms">logout</span>You will sign in again after this.<div class="r"><button class="b quiet sm bad">Sign out everywhere</button></div></div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== D. Administration: reset a member's password ========== -->
+    <section class="frame wide">
+      <span class="tag"><b>D</b>Administration · Team · reset a member’s password</span>
+      <div>
+        <div class="member">
+          <div class="mrow">
+            <span class="avatar">MA</span><div><b>maya@acme.io</b></div>
+            <span class="role"><i></i>Viewer<span class="ms">expand_more</span></span>
+            <div class="pop-wrap">
+              <button class="icon-b on" title="Reset password" aria-expanded="true"><span class="ms">key</span></button>
+              <form class="pop" onsubmit="return false">
+                <div class="pop-b">
+                  <div><h4>Reset password</h4><p>For maya@acme.io. They are signed out everywhere, and their passkeys are removed too. Share the new password with them yourself.</p></div>
+                  <div class="f"><label>New password</label><div class="in focus"><span class="v">••••••••••••</span><span class="eye ms">visibility</span></div><p class="hint">8 to 72 characters</p></div>
+                </div>
+                <div class="pop-f"><button class="b ghost sm" type="button">Cancel</button><button class="b primary sm">Save password</button></div>
+              </form>
+            </div>
+            <button class="icon-b" title="Remove member"><span class="ms">person_remove</span></button>
+          </div>
+        </div>
+        <div class="spacer"></div>
+      </div>
+    </section>
+  </div>
+
+<script>
+  const root = document.documentElement;
+  const sync = () => document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-checked", String(root.classList.contains("dark") === (b.dataset.theme === "dark"))));
+  document.querySelectorAll(".theme button").forEach(b => b.onclick = () => { root.classList.toggle("dark", b.dataset.theme === "dark"); localStorage.setItem("wr-theme", b.dataset.theme); sync(); });
+  sync();
+</script>
+</body>
+</html>

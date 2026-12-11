@@ -1,6 +1,4 @@
-"use server";
-
-import { api, ApiError } from "@/lib/api";
+import { api, apiMessage } from "@/lib/http";
 
 export async function saveSourceMap(project: string, _state: string, form: FormData) {
   const script = String(form.get("script") ?? "").trim();
@@ -17,7 +15,6 @@ export async function saveSourceMap(project: string, _state: string, form: FormD
     await api(path, { method: "PUT", body: await file.text() });
     return "Source map saved.";
   } catch (error) {
-    if (error instanceof ApiError) return error.message;
-    throw error;
+    return apiMessage(error);
   }
 }

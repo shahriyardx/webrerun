@@ -1,37 +1,31 @@
-import Link from "next/link";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { ArrowRight, Bug } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { api, ApiError, currentUser } from "@/lib/api";
-import type { Project, Settings } from "@/lib/models";
+import { Loading } from "@/components/page-state";
+import { useApi } from "@/lib/use-api";
+import { useWorkspace } from "../workspace";
 import type { Issue } from "./issue-filter";
 import { IssueList } from "./issue-list";
 
 type IssuePage = { issues: Issue[]; cursor: string };
 
 const number = new Intl.NumberFormat("en");
-// Server components render once per request, so one clock read keeps relative times stable through hydration.
-const requestTime = () => Date.now();
-
-export default async function IssuesPage({ searchParams }: PageProps<"/issues">) {
-  const [params, projects, user] = await Promise.all([searchParams, api<Project[]>("/api/projects"), currentUser()]);
-  const project = projects.find(({ id }) => id === params.project) ?? projects[0];
-  const cursor = project?.id === params.project && typeof params.cursor === "string" ? params.cursor : "";
+export default function IssuesPage() {
+  const [params] = useSearchParams();
+  const { user, projects, settings } = useWorkspace();
+  const project = projects.find(({ id }) => id === params.get("project")) ?? projects[0];
+  const cursor = project && project.id === params.get("project") ? params.get("cursor") ?? "" : "";
   const canManage = user.role === "owner" || user.role === "admin";
-  const settings = user.role === "owner" ? await api<Settings>("/api/settings").catch(() => null) : null;
-  let page: IssuePage = { issues: [], cursor: "" };
-  let error = "";
-  if (project) {
-    try {
-      const suffix = cursor ? "?" + new URLSearchParams({ cursor }) : "";
-      page = await api<IssuePage>("/api/issues/" + encodeURIComponent(project.id) + suffix);
-    } catch (cause) {
-      if (!(cause instanceof ApiError)) throw cause;
-      error = cause.message;
-    }
-  }
+  const suffix = cursor ? "?" + new URLSearchParams({ cursor }) : "";
+  const loaded = useApi<IssuePage>(project ? "/api/issues/" + encodeURIComponent(project.id) + suffix : null);
+  // One clock read for the page keeps relative times steady while it is open.
+  const [now] = useState(Date.now);
+  const page = loaded.data ?? { issues: [], cursor: "" };
+  const error = loaded.error?.message ?? "";
   // Counts cover the loaded page; "+" says older or newer pages hold more.
   const plus = cursor || page.cursor ? "+" : "";
   const open = page.issues.filter((issue) => issue.status === "open");
@@ -50,7 +44,7 @@ export default async function IssuesPage({ searchParams }: PageProps<"/issues">)
           <span>Console errors grouped by message{settings ? ", last " + settings.retention_days + " days" : " in retained recordings"}</span>
         </p>
       </header>
-      {error ? (
+      {loaded.loading ? <Loading /> : error ? (
         <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
       ) : !project || !page.issues.length ? (
         <section className="empty-state">
@@ -59,7 +53,7 @@ export default async function IssuesPage({ searchParams }: PageProps<"/issues">)
           <p>{project ? "Recorded console errors will appear here." : user.role === "owner" ?
             "Create a project and install the recorder to start tracking errors." : "An owner can grant you access to a recording project."}</p>
           {!project && user.role === "owner" && <Button asChild className="mt-2">
-            <Link href="/projects">Create a project <ArrowRight data-icon="inline-end" /></Link>
+            <Link to="/projects">Create a project <ArrowRight data-icon="inline-end" /></Link>
           </Button>}
         </section>
       ) : (
@@ -69,7 +63,7 @@ export default async function IssuesPage({ searchParams }: PageProps<"/issues">)
           project={project.id}
           canManage={canManage}
           plus={plus}
-          now={requestTime()}
+          now={now}
           newest={cursor ? "/issues?" + new URLSearchParams({ project: project.id }) : ""}
           older={page.cursor ? "/issues?" + new URLSearchParams({ project: project.id, cursor: page.cursor }) : ""}
         />

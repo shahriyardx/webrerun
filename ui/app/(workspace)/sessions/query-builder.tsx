@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { ChevronDown, Plus, Search, X } from "lucide-react";
 import { cn } from "cn";

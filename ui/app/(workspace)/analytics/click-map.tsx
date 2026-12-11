@@ -1,7 +1,5 @@
-"use client";
-
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { Link } from "react-router";
 import type Player from "rrweb-player";
 import { ArrowRight, Camera, EyeOff, Flame, ImageOff, Info, Loader2, ScatterChart } from "lucide-react";
 import "rrweb-player/dist/style.css";
@@ -202,7 +200,7 @@ export function ClickMapView({ data, path, host, project, device, from }: {
             <span className="pointer-events-auto sticky bottom-2.5 left-2.5 z-[3] mt-[-38px] mb-2.5 ml-2.5 inline-flex items-center gap-1.5 rounded-full bg-surface/90 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground shadow-(--hairline)">
               {picture.status === "loading" ? <><Loader2 className="size-3.5 animate-spin" />Loading page picture…</>
                 : ready ? <><Camera className="size-3.5" />Page from a session on {stamp.format(ready.taken)} ·
-                  <Link className="font-semibold text-primary hover:underline" href={`/sessions/${project}/${snapshot?.session}?t=${Math.round(ready.offset)}`}>Open replay</Link></>
+                  <Link className="font-semibold text-primary hover:underline" to={`/sessions/${project}/${snapshot?.session}?t=${Math.round(ready.offset)}`}>Open replay</Link></>
                 : <><ImageOff className="size-3.5" />Page picture not available · dots shown on a blank page</>}
             </span>
           </div>
@@ -252,7 +250,7 @@ export function ClickMapView({ data, path, host, project, device, from }: {
               const hover = { onMouseEnter: () => find(element.selector), onFocus: () => find(element.selector), onMouseLeave: () => setBox(null), onBlur: () => setBox(null) };
               return (
                 <li key={i}>
-                  {href ? <Link href={href} title="Find sessions where this was clicked" className={className} {...hover}>{row}</Link>
+                  {href ? <Link to={href} title="Find sessions where this was clicked" className={className} {...hover}>{row}</Link>
                     : <div className={className} {...hover}>{row}</div>}
                 </li>
               );

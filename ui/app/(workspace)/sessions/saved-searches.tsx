@@ -1,7 +1,5 @@
-"use client";
-
 import { useActionState, useState } from "react";
-import Link from "next/link";
+import { Link } from "react-router";
 import { Bookmark, BookmarkPlus, X } from "lucide-react";
 import { cn } from "cn";
 
@@ -36,7 +34,7 @@ export function SavedSearches({ project, query, searches }: { project: string; q
             <p className={barMenuHeading}>Saved searches</p>
             {searches.map(({ id, name, query }) => (
               <div key={id} className="group/saved flex min-w-0 items-center rounded-[7px] hover:bg-accent dark:hover:bg-[oklch(0.275_0_0)]">
-                <Link href={"/sessions?" + query} title={name} className={cn(barMenuItem, "min-w-0 flex-1 hover:bg-transparent dark:hover:bg-transparent")}>
+                <Link to={"/sessions?" + query} title={name} className={cn(barMenuItem, "min-w-0 flex-1 hover:bg-transparent dark:hover:bg-transparent")}>
                   <Bookmark /><span className="truncate">{name}</span>
                 </Link>
                 <form action={action}>

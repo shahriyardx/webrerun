@@ -1,27 +1,35 @@
-import { cookies } from "next/headers";
-import { api, currentUser } from "@/lib/api";
-import { themeCookie } from "@/lib/theme";
-import type { Project, Settings } from "@/lib/models";
+import { Suspense } from "react";
+import { Outlet } from "react-router";
+
+import { Loading, PageError } from "@/components/page-state";
+import type { CurrentUser, Project, Settings } from "@/lib/models";
+import { useApi } from "@/lib/use-api";
+import { WorkspaceContext } from "./workspace";
 import { WorkspaceNav } from "./workspace-nav";
 
-export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
-  const [user, projects] = await Promise.all([
-    currentUser(),
-    api<Project[]>("/api/projects"),
-  ]);
-  const settings = user.role === "owner" ? await api<Settings>("/api/settings") : null;
-  const theme = (await cookies()).get(themeCookie)?.value === "dark" ? "dark" : "light";
+/** Signed-in pages. A 401 from any of these requests sends the browser to /login (lib/http.ts). */
+export default function WorkspaceLayout() {
+  const me = useApi<CurrentUser>("/api/me");
+  const projects = useApi<Project[]>("/api/projects");
+  const settings = useApi<Settings>(me.data?.role === "owner" ? "/api/settings" : null);
+  const error = me.error ?? projects.error;
+  if (error) return <main className="grid min-h-dvh place-items-center p-6"><PageError message={error.message} /></main>;
+  if (!me.data || !projects.data) return <Loading />;
+  const user = me.data;
 
   return (
-    <div className="workspace-shell">
-      <WorkspaceNav
-        projects={projects.map(({ id, name }) => ({ id, name }))}
-        email={user.traits.email}
-        role={user.role}
-        retentionDays={settings?.retention_days}
-        theme={theme}
-      />
-      <main id="workspace-content" className="workspace-content" tabIndex={-1}>{children}</main>
-    </div>
+    <WorkspaceContext value={{ user, projects: projects.data, settings: settings.data }}>
+      <div className="workspace-shell">
+        <WorkspaceNav
+          projects={projects.data.map(({ id, name }) => ({ id, name }))}
+          email={user.traits.email}
+          role={user.role}
+          retentionDays={settings.data?.retention_days}
+        />
+        <main id="workspace-content" className="workspace-content" tabIndex={-1}>
+          <Suspense fallback={<Loading />}><Outlet /></Suspense>
+        </main>
+      </div>
+    </WorkspaceContext>
   );
 }

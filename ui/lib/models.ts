@@ -1,5 +1,3 @@
-import { notFound } from "next/navigation";
-
 export interface Project {
   id: string;
   key: string;
@@ -75,6 +73,13 @@ export type Signal = {
   url: string;
 } & ({ kind: "rage_click" | "dead_click" | "custom_event" } | { kind: "lcp" | "cls" | "inp" });
 
+/** GET /api/meta: how this installation is reached. */
+export interface Meta {
+  ingest_url: string;
+  ui_origin: string;
+  trust_proxy: boolean;
+}
+
 export interface Settings {
   idle_minutes: number;
   retention_days: number;
@@ -95,8 +100,12 @@ export interface Member {
 
 export type CurrentUser = Member & { role: Role };
 
-// notFound() makes pages, route handlers and server actions answer 404 for ids the API could never issue.
+/** True for ids the API could issue; anything else is a page that cannot exist. */
+export function validSession(project: string, session: string) {
+  return /^[0-9a-f]{12}$/.test(project) && /^[A-Za-z0-9_-]{16,64}$/.test(session);
+}
+
 export function sessionPath(project: string, session: string) {
-  if (!/^[0-9a-f]{12}$/.test(project) || !/^[A-Za-z0-9_-]{16,64}$/.test(session)) notFound();
+  if (!validSession(project, session)) throw new Error("Not a recording id: " + project + "/" + session);
   return project + "/" + session;
 }

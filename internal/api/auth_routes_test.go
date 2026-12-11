@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -304,4 +305,39 @@ func TestLoginCapPerAccount(t *testing.T) {
 	if code := loginFrom(h, "198.51.100.200", first); code != 429 {
 		t.Fatalf("101st attempt from a new address gave %d", code)
 	}
+}
+
+func TestLoginSlowDownCoversIPv6Network(t *testing.T) {
+	h, _, _ := testAPI(t)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	wrong := `{"email":"first@example.test","password":"wrong-password"}`
+	// One host usually holds a whole /64, so each guess from a new address in it
+	// must still count against the same limit.
+	for i := 1; i <= 10; i++ {
+		if code := loginFrom(h, fmt.Sprintf("[2001:db8:1:2::%x]", i), wrong); code != 401 {
+			t.Fatalf("guess %d gave %d", i, code)
+		}
+	}
+	if code := loginFrom(h, "[2001:db8:1:2::ff]", wrong); code != 429 {
+		t.Fatalf("a new address in the same /64 gave %d, want 429", code)
+	}
+	if code := loginFrom(h, "[2001:db8:1:3::1]", wrong); code != 401 {
+		t.Fatalf("another /64 gave %d, want 401", code)
+	}
+}
+
+func TestSetupClosedAfterUpgrade(t *testing.T) {
+	a, _, _ := testAPIInstance(t)
+	h := a.Handler()
+	// v0.2.0 set this flag when its owner was created. After the upgrade the
+	// users table is empty, but the install is not new: web setup stays closed
+	// so the first visitor cannot claim it. `webrerun reset-password` creates
+	// the owner instead.
+	if _, err := a.store.Once(t.Context(), "setup"); err != nil {
+		t.Fatal(err)
+	}
+	if got := call(t, h, "GET", "/auth/setup", "", "", 200).Body.String(); !strings.Contains(got, `"needed":false`) {
+		t.Fatal(got)
+	}
+	call(t, h, "POST", "/auth/setup", "", first, 409)
 }

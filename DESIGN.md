@@ -279,8 +279,12 @@ Sign-in (built into `webrerun`):
   Sign-in uses discoverable credentials. The challenge is kept in a short
   signed cookie (`wr_webauthn`, 5 minutes). Adding a passkey needs a sign-in
   from the last 10 minutes.
-- Self-registration is off. The first owner is created on `/setup` while no
-  user exists. After that, setup is refused.
+- Self-registration is off. On a new install the first owner is created on
+  `/setup`. After that, setup is refused, even if the users table is lost. An
+  install upgraded from v0.2.0 never opens web setup; its owner is created with
+  `webrerun reset-password <email>`.
+- Sign-in slow-down: 10 failures per (address, email) and 50 per address in
+  15 minutes, and 100 per email per hour. IPv6 addresses count per /64.
 - Each installation has one organization. Owners manage members, all projects,
   and installation settings. Admins manage and replay recordings in assigned
   projects. Viewers can search and replay their assigned projects.

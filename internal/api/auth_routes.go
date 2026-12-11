@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -88,7 +89,18 @@ func refund(attempts ...attempt) {
 }
 
 func (a *API) ipAttempt(r *http.Request) attempt {
-	return attempt{a.ipLimiter, "ip:" + httpx.ClientIP(r, a.opt.TrustProxy)}
+	return attempt{a.ipLimiter, "ip:" + limitAddress(httpx.ClientIP(r, a.opt.TrustProxy))}
+}
+
+// limitAddress groups IPv6 clients by /64: one host usually holds a whole /64,
+// so counting single addresses would give it endless fresh attempts.
+func limitAddress(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Is4() {
+		return ip
+	}
+	prefix, _ := addr.Prefix(64)
+	return prefix.String()
 }
 
 func (a *API) login(w http.ResponseWriter, r *http.Request) {

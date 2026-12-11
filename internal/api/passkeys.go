@@ -282,7 +282,15 @@ func (a *API) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) {
 	now := later(time.Time{})
 	row := ch.Passkey{UserID: u.ID, CredentialID: base64.RawURLEncoding.EncodeToString(credential.ID), Credential: string(data),
 		Name: name, CreatedAt: now, UpdatedAt: now}
-	if err := a.users.PutPasskey(r.Context(), row); err != nil {
+	// Save under the lease that owner resets and removals take, and only if the
+	// account was not reset or removed while the ceremony ran.
+	err = a.writeUsers(r.Context(), func(ctx context.Context, users []ch.User) error {
+		if fresh, ok := findUser(users, u.ID); !ok || fresh.SessionEpoch != u.SessionEpoch {
+			return errUnauthorized
+		}
+		return a.users.PutPasskey(ctx, row)
+	})
+	if err != nil {
 		reply(w, err)
 		return
 	}

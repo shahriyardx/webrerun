@@ -57,13 +57,24 @@ func (a *API) newUser(email, hash string, access kv.Access) ch.User {
 // even if the users table is later lost; `webrerun reset-password` recovers.
 const setupDone = "setup-users"
 
+// setupDoneV2 is the flag v0.2.0 set when its owner was created. An upgraded
+// install has no users in ClickHouse yet, but it is not new: web setup stays
+// closed so the first visitor cannot claim it, and the owner is created with
+// `webrerun reset-password <email>`.
+const setupDoneV2 = "setup"
+
 // setupNeeded is true only when no user exists and setup never ran.
 func (a *API) setupNeeded(ctx context.Context, users []ch.User) (bool, error) {
 	if len(users) != 0 {
 		return false, nil
 	}
-	done, err := a.store.HasOnce(ctx, setupDone)
-	return !done, err
+	for _, flag := range []string{setupDone, setupDoneV2} {
+		done, err := a.store.HasOnce(ctx, flag)
+		if err != nil || done {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 func (a *API) getSetup(w http.ResponseWriter, r *http.Request) {

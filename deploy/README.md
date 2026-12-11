@@ -235,8 +235,15 @@ do not move over: you create the owner again and add the team again.
    prefix is your Compose project name.
 6. Point your proxy at port 8080 only. The dashboard hostname and any ingest
    hostname both go to 8080. Port 3000 is no longer used.
-7. Open the dashboard. It shows **Set up WebRerun**: create the owner, then add
-   the team under **Administration → Team**.
+7. Create the owner from the command line. Web setup stays closed on an
+   upgraded install, so nobody else can claim it first:
+
+   ```sh
+   docker compose exec webrerun webrerun reset-password you@example.com
+   ```
+
+   It creates the owner and prints a password. Sign in, change the password on
+   the **Account** page, then add the team under **Administration → Team**.
 
 ## Development
 

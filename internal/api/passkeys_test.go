@@ -315,3 +315,77 @@ func TestBadPasskeyNameKeepsTheCeremony(t *testing.T) {
 		}
 	}
 }
+
+// register builds a "none" attestation for the registration challenge, the way
+// a browser authenticator would.
+func (k softKey) register(t *testing.T, challenge string) string {
+	t.Helper()
+	b64 := base64.RawURLEncoding.EncodeToString
+	client, _ := json.Marshal(map[string]string{"type": "webauthn.create", "challenge": challenge, "origin": testOrigin})
+	point, _ := k.key.PublicKey.Bytes()
+	cose, err := webauthncbor.Marshal(webauthncose.EC2PublicKeyData{
+		PublicKeyData: webauthncose.PublicKeyData{KeyType: int64(webauthncose.EllipticKey), Algorithm: int64(webauthncose.AlgES256)},
+		Curve:         int64(webauthncose.P256), XCoord: point[1:33], YCoord: point[33:],
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rp := sha256.Sum256([]byte("rerun.test"))
+	authData := append(rp[:], 0x45)                       // user present, verified, attested credential data
+	authData = binary.BigEndian.AppendUint32(authData, 0) // sign count
+	authData = append(authData, make([]byte, 16)...)      // AAGUID
+	authData = binary.BigEndian.AppendUint16(authData, uint16(len(k.id)))
+	authData = append(append(authData, k.id...), cose...)
+	attestation, err := webauthncbor.Marshal(map[string]any{"fmt": "none", "attStmt": map[string]any{}, "authData": authData})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]any{"id": b64(k.id), "rawId": b64(k.id), "type": "public-key",
+		"response": map[string]string{"clientDataJSON": b64(client), "attestationObject": b64(attestation)}})
+	return string(body)
+}
+
+func TestPasskeyRegistration(t *testing.T) {
+	a, _, _ := testAPIInstance(t)
+	h, store := a.Handler(), a.users.(*memUsers)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	k := softKey{id: []byte("new-key"), user: "first", key: key}
+	w := ceremony(t, h, "/auth/passkey/register/begin", "first", "", "", 200)
+	var options struct {
+		PublicKey struct{ Challenge string } `json:"publicKey"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &options)
+	ceremony(t, h, "/auth/passkey/register/finish?name=Laptop", "first", challengeCookie(t, w).Value, k.register(t, options.PublicKey.Challenge), 201)
+	if keys, _ := store.Passkeys(t.Context(), "first"); len(keys) != 1 || keys[0].Name != "Laptop" {
+		t.Fatalf("passkey not saved: %+v", keys)
+	}
+}
+
+func TestPasskeyRegistrationLosesToReset(t *testing.T) {
+	a, _, _ := testAPIInstance(t)
+	h, store := a.Handler(), a.users.(*memUsers)
+	call(t, h, "POST", "/auth/setup", "", first, 201)
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	k := softKey{id: []byte("late-key"), user: "first", key: key}
+	w := ceremony(t, h, "/auth/passkey/register/begin", "first", "", "", 200)
+	var options struct {
+		PublicKey struct{ Challenge string } `json:"publicKey"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &options)
+	// The account is reset (sign-out counter raised) after the session check but
+	// before the passkey is saved, as an owner reset racing the ceremony would.
+	store.onPasskeys = func() {
+		store.onPasskeys = nil
+		store.mu.Lock()
+		u := store.users["first"]
+		u.SessionEpoch++
+		u.UpdatedAt = u.UpdatedAt.Add(time.Millisecond)
+		store.users["first"] = u
+		store.mu.Unlock()
+	}
+	ceremony(t, h, "/auth/passkey/register/finish?name=Late", "first", challengeCookie(t, w).Value, k.register(t, options.PublicKey.Challenge), 401)
+	if keys, _ := store.Passkeys(t.Context(), "first"); len(keys) != 0 {
+		t.Fatalf("a passkey was added after the reset: %+v", keys)
+	}
+}

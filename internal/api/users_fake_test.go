@@ -15,6 +15,9 @@ type memUsers struct {
 	err      error // returned by Users when set
 	users    map[string]ch.User
 	passkeys map[[2]string]ch.Passkey
+	// onPasskeys, when set, runs at the start of every Passkeys read. Tests use
+	// it to change data in the middle of a request.
+	onPasskeys func()
 }
 
 func newMemUsers() *memUsers {
@@ -49,6 +52,9 @@ func (m *memUsers) PutUser(_ context.Context, u ch.User) error {
 }
 
 func (m *memUsers) Passkeys(_ context.Context, userID string) ([]ch.Passkey, error) {
+	if hook := m.onPasskeys; hook != nil {
+		hook()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := []ch.Passkey{}

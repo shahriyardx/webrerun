@@ -1,7 +1,5 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
-import { api, ApiError } from "@/lib/api";
+import { api, apiMessage } from "@/lib/http";
+import { refresh } from "@/lib/use-api";
 import { formText, readMemberAccess, readSettings } from "./form-data";
 
 export interface FormState {
@@ -13,11 +11,10 @@ export interface FormState {
 async function mutate(path: string, method: string, body: unknown, message: string): Promise<FormState> {
   try {
     await api(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
-    revalidatePath("/(workspace)", "layout");
+    refresh();
     return { message };
   } catch (error) {
-    if (error instanceof ApiError) return { error: error.message };
-    throw error;
+    return { error: apiMessage(error) };
   }
 }
 
@@ -80,6 +77,10 @@ export async function removeMember(id: string): Promise<FormState> {
   return mutate("/api/admins/" + encodeURIComponent(id), "DELETE", undefined, "Member removed.");
 }
 
+export async function resetPassword(id: string, _state: FormState, form: FormData): Promise<FormState> {
+  return mutate("/api/admins/" + encodeURIComponent(id) + "/password", "PUT", { password: formText(form, "password") }, "Password reset.");
+}
+
 export async function deleteUser(_state: FormState, form: FormData): Promise<FormState> {
   const field = formText(form, "identity_type") === "email" ? "email" : "user_id";
   try {
@@ -87,14 +88,12 @@ export async function deleteUser(_state: FormState, form: FormData): Promise<For
       method: "POST",
       body: JSON.stringify({ project: formText(form, "project"), [field]: formText(form, "identifier").trim() }),
     });
-    revalidatePath("/admin");
-    revalidatePath("/projects");
+    refresh();
     return {
       message: "Deleted " + result.deleted + (result.deleted === 1 ? " session." : " sessions."),
       skipped: result.skipped,
     };
   } catch (error) {
-    if (error instanceof ApiError) return { error: error.message };
-    throw error;
+    return { error: apiMessage(error) };
   }
 }

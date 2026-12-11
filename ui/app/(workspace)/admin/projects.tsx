@@ -1,5 +1,3 @@
-"use client";
-
 import { useActionState, useId, useState } from "react";
 import {
   ArrowLeftRight, Braces, Check, CircleAlert, CircleDot, Code, CodeXml, FileCode, Globe, IdCard,

@@ -1,23 +1,29 @@
-import { redirect } from "next/navigation";
+import { Navigate } from "react-router";
 
-import { api, currentUser } from "@/lib/api";
-import type { Project } from "@/lib/models";
+import { Loading, PageError } from "@/components/page-state";
+import type { Meta } from "@/lib/models";
+import { useApi } from "@/lib/use-api";
 import { UserDeleteForm } from "../admin/forms";
 import { ProjectsPanel, type ProjectStats } from "../admin/projects";
+import { useWorkspace } from "../workspace";
 
-export default async function ProjectsPage() {
-  const user = await currentUser();
-  if (user.role !== "owner" && user.role !== "admin") redirect("/sessions");
-  const owner = user.role === "owner";
-  const [projects, stats] = await Promise.all([
-    api<Project[]>("/api/projects"),
-    owner ? api<{ projects: { project_id: string; sessions: number; bytes: number }[] }>("/api/stats") : null,
-  ]);
-  const perProject: ProjectStats | undefined = stats ? Object.fromEntries(stats.projects.map(({ project_id, ...row }) => [project_id, row])) : undefined;
-  const ingest = process.env.WR_PUBLIC_INGEST_URL ?? "http://localhost:8080";
+export default function ProjectsPage() {
+  const { user } = useWorkspace();
+  if (user.role !== "owner" && user.role !== "admin") return <Navigate to="/sessions" replace />;
+  return <Projects owner={user.role === "owner"} />;
+}
+
+function Projects({ owner }: { owner: boolean }) {
+  const { projects } = useWorkspace();
+  const stats = useApi<{ projects: { project_id: string; sessions: number; bytes: number }[] }>(owner ? "/api/stats" : null);
+  const meta = useApi<Meta>("/api/meta");
+  const failed = stats.error ?? meta.error;
+  if (failed) return <PageError message={failed.message} />;
+  if (!meta.data || stats.loading) return <Loading />;
+  const perProject: ProjectStats | undefined = stats.data ? Object.fromEntries(stats.data.projects.map(({ project_id, ...row }) => [project_id, row])) : undefined;
 
   return (
-    <ProjectsPanel projects={projects} owner={owner} stats={perProject} ingest={ingest}>
+    <ProjectsPanel projects={projects} owner={owner} stats={perProject} ingest={meta.data.ingest_url}>
       {/* Owners find this under Administration → Workspace settings; admins have no such page. */}
       {!owner && <UserDeleteForm projects={projects.map(({ id, name }) => ({ id, name }))} />}
     </ProjectsPanel>

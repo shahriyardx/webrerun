@@ -1,5 +1,3 @@
-"use client";
-
 import { useActionState, useId, useRef, useState } from "react";
 import { CircleAlert, CircleCheck, FileText, Link, Link2Off, ListTree, Upload, X } from "lucide-react";
 import { cn } from "cn";

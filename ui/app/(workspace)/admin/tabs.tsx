@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState } from "react";
 import { SlidersHorizontal, Users } from "lucide-react";
 import { Tabs } from "radix-ui";
@@ -24,7 +22,7 @@ export function AdminTabs({ members, team, settings }: {
     };
     // Projects moved to their own page; keep old /admin#projects links working.
     const onHash = () => location.hash === "#projects" ? location.replace("/projects") : open(location.hash);
-    // Next.js links change the hash with pushState, which fires no hashchange.
+    // Router links change the hash with pushState, which fires no hashchange.
     const onClick = (event: MouseEvent) => open((event.target as Element | null)?.closest?.("a[href^='/admin#']")?.getAttribute("href") ?? null);
     const frame = requestAnimationFrame(onHash);
     window.addEventListener("hashchange", onHash);

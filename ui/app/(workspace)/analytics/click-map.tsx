@@ -58,7 +58,7 @@ export function ClickMapView({ data, path, host, project, device, from }: {
     (async () => {
       try {
         const [response, { default: RRwebPlayer }] = await Promise.all([
-          fetch(`/replay/${project}/${snapshot.session}`, { cache: "no-store", signal: abort.signal }),
+          fetch(`/api/sessions/${project}/${snapshot.session}/events`, { cache: "no-store", signal: abort.signal }),
           import("rrweb-player"),
         ]);
         if (!response.ok) throw new Error("Replay request failed");

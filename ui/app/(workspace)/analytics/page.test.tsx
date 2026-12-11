@@ -76,3 +76,14 @@ test("empty funnel invites building a journey without calling the API", async ()
   expect(html).toContain("Map a journey to see where people leave");
   await waitFor(() => expect(api).not.toHaveBeenCalledWith(expect.stringContaining("/api/analytics/"), expect.anything()));
 });
+
+test("the click map picture loads its snapshot from the replay events API", async () => {
+  const fetch = vi.fn(async () => new Response("[]", { headers: { "content-type": "application/json" } }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    await renderAnalytics({ project: project.id, view: "click-map", path: "/cart", days: "1" }, "Most clicked elements");
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/123456789abc/aaaaaaaaaaaaaaaa/events", expect.anything()));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

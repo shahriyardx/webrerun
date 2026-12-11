@@ -216,6 +216,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
   await test.step("show the recorded data in the overview", async () => {
     await page.getByRole("link", { name: "Overview", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/localhost:\d+\/(\?.*)?$/);
     await expect(async () => {
       await page.reload();
       await expect(page.getByText(/Synthetic demo error/)).toBeVisible({ timeout: 2000 });
@@ -406,7 +407,11 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(nextPage.getByRole("button", { name: "Delete session" })).toHaveCount(0);
     await nextPage.goto("/admin");
     await expect(nextPage).toHaveURL(/\/sessions$/);
-    await nextPage.goto("/overview");
+    await nextPage.goto("/overview?days=30");
+    await expect(nextPage).toHaveURL(/\/\?days=30$/);
+    await nextPage.goto("/");
+    await expect(nextPage).toHaveURL(/\/$/);
+    await expect(nextPage.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
     await expect(nextPage.getByRole("heading", { name: "Recent sessions" })).toBeVisible();
     await expect(nextPage.getByRole("heading", { name: "Storage", exact: true })).toHaveCount(0);
     await expect(nextPage.getByRole("link", { name: /Install recorder/ })).toHaveCount(0);

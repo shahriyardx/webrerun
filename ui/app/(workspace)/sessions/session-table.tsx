@@ -213,7 +213,7 @@ export function SessionTable({
             </tbody>
           </table>
         </div> :
-        <p className="border-t px-[22px] py-8 text-sm text-muted-foreground">No recordings in this range.</p>}
+        <p className={cn(header && "border-t", "px-[22px] py-8 text-sm text-muted-foreground")}>No recordings in this range.</p>}
       {loading && <div role="status" aria-label="Loading more sessions">{[0, 1, 2].map((i) => <RowSkeleton key={i} />)}</div>}
       <footer className="flex flex-wrap items-center gap-3 px-[22px] py-3.5 text-[13px] text-muted-foreground">
         <span aria-live="polite"><b className="font-semibold text-foreground tabular-nums">{page.sessions.length}</b> {page.sessions.length === 1 ? "session" : "sessions"} shown</span>

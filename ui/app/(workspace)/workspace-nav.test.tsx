@@ -14,7 +14,7 @@ function Where() {
 }
 
 test("quick search opens the project's sessions for that user and empties itself", async () => {
-  render(<MemoryRouter initialEntries={["/overview?project=aaaa00000000"]}>
+  render(<MemoryRouter initialEntries={["/?project=aaaa00000000"]}>
     <WorkspaceNav projects={[{ id: "aaaa00000000", name: "Storefront" }]} email="owner@example.test" role="owner" />
     <Where />
   </MemoryRouter>);

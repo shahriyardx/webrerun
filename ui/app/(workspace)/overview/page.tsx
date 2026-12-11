@@ -51,7 +51,7 @@ export default function OverviewPage() {
           <div className="flex flex-wrap items-center gap-2">
             <nav aria-label="Reporting period" className="tabs-pill">
               {ranges.map((range) => (
-                <Link key={range.days} to={"/overview?" + overviewQuery(project.id, range.days)}
+                <Link key={range.days} to={"/?" + overviewQuery(project.id, range.days)}
                   aria-current={range.days === days ? "page" : undefined} className="tabs-pill-item">
                   {range.label}
                 </Link>

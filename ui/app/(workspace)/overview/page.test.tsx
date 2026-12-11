@@ -36,7 +36,7 @@ async function renderOverview(role: Role, projects: (typeof project)[], overview
     if (path.startsWith("/api/overview?")) return { ...emptyOverview, storage: overviewStorage, ...data };
     throw new Error("Unexpected API request " + path);
   });
-  const { container } = renderInWorkspace(<OverviewPage />, { url: "/overview?project=000000000000", role, projects });
+  const { container } = renderInWorkspace(<OverviewPage />, { url: "/?project=000000000000", role, projects });
   if (projects.length) await screen.findByText("Most visited pages");
   return container.innerHTML;
 }

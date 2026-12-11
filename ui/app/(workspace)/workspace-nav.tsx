@@ -39,7 +39,7 @@ export function WorkspaceNav({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
-  const overview = pathname === "/overview";
+  const overview = pathname === "/";
   const sessions = pathname.startsWith("/sessions");
   const issues = pathname === "/issues";
   const analytics = pathname === "/analytics";
@@ -57,7 +57,7 @@ export function WorkspaceNav({
   const overviewQuery = new URLSearchParams(sessionQuery);
   const days = query.get("days");
   if (days && overview) overviewQuery.set("days", days);
-  const toOverview = "/overview" + (overviewQuery.size ? "?" + overviewQuery : "");
+  const toOverview = "/" + (overviewQuery.size ? "?" + overviewQuery : "");
   const withProject = (path: string) => path + (sessionQuery.size ? "?" + sessionQuery : "");
   const name = email.split("@")[0];
 
@@ -75,7 +75,7 @@ export function WorkspaceNav({
   }, [setFocus]);
 
   function switchProject(id: string) {
-    const destination = analytics ? "/analytics" : issues ? "/issues" : overview || (!sessions && !admin && !account) ? "/overview" : "/sessions";
+    const destination = analytics ? "/analytics" : issues ? "/issues" : overview || (!sessions && !admin && !account) ? "/" : "/sessions";
     const params = overview ? new URLSearchParams(overviewQuery) :
       pathname === "/sessions" ? new URLSearchParams(query) : new URLSearchParams();
     params.set("project", id);

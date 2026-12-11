@@ -8,7 +8,7 @@ import type { SessionPage } from "@/lib/models";
 import { useApi } from "@/lib/use-api";
 import { useWorkspace } from "../workspace";
 import { Filters } from "./filters";
-import { LiveBadge, SessionTable } from "./session-table";
+import { SessionTable } from "./session-table";
 import { SavedSearches, type SavedSearch } from "./saved-searches";
 
 export default function SessionsPage() {
@@ -21,8 +21,6 @@ export default function SessionsPage() {
   const sessions = useApi<SessionPage>(filters.project ? "/api/sessions?" + query : null);
   const saved = useApi<SavedSearch[]>(filters.project ? "/api/saved-searches/" + filters.project : null);
   const initial = sessions.data ?? { sessions: [], cursor: "" };
-  const live = initial.sessions.filter((session) => session.live).length;
-  const range = filters.from || filters.to ? (filters.from ?? "…") + " – " + (filters.to ?? "today") + " UTC" : "Last 7 days";
   return (
     <div className="flex flex-col">
       <div className="mt-2 mb-5">
@@ -36,14 +34,7 @@ export default function SessionsPage() {
           </Filters>
           {sessions.error ? <p role="alert" className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">{sessions.error.message}</p> :
             sessions.loading ? <Loading shape="rows" /> :
-            <div><SessionTable key={"recordings:" + query} initial={initial} filters={filters} header={
-              <header className="flex flex-wrap items-center gap-3 px-[22px] pt-5 pb-4">
-                <h2 className="flex items-baseline gap-2.5 text-base font-semibold tracking-[-0.01em]">
-                  Recordings <small className="text-[12.5px] font-medium text-muted-foreground">{range} · newest first</small>
-                </h2>
-                {live > 0 && <span className="ml-auto"><LiveBadge>{live} live</LiveBadge></span>}
-              </header>
-            } /></div>}
+            <div><SessionTable key={"recordings:" + query} initial={initial} filters={filters} /></div>}
         </>
       ) : (
         <section className="empty-state">

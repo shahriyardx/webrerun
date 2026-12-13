@@ -74,6 +74,16 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+    /* One corner style for the whole app (mockup 31, option B). Use these, not other sizes:
+       rounded-control: buttons, inputs, selects, chips, tags, segmented switches;
+       rounded-item: rows and items inside menus, switches and lists;
+       rounded-menu: menus, popovers, dialogs' inner panels, toasts;
+       rounded-card: cards, panels, tables, empty states.
+       Avatars, dots, badges' counts and toggles stay rounded-full. */
+    --radius-control: 10px;
+    --radius-item: 8px;
+    --radius-menu: 14px;
+    --radius-card: 16px;
 }
 
 /* Theme tokens follow the sc-dash design system (globals.css + surfaces.css):
@@ -200,7 +210,7 @@
 
 /* ---------- Sidebar (Board UI) ---------- */
 .nav-link {
-  @apply flex h-10 items-center gap-3 rounded-xl px-[11px] text-[14.5px] font-medium text-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2;
+  @apply flex h-10 items-center gap-3 rounded-item px-[11px] text-[14.5px] font-medium text-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2;
 }
 .nav-link svg {
   @apply size-5 shrink-0;
@@ -230,26 +240,28 @@
 .workspace-sidebar[data-collapsed] .nav-link { justify-content: center; padding: 0; }
 .workspace-sidebar[data-collapsed] .sidebar-top { flex-direction: column; }
 .workspace-sidebar[data-collapsed] .sidebar-search { justify-content: center; padding: 0; }
-.workspace-sidebar[data-collapsed] .sidebar-workspace { justify-content: center; padding: 6px; }
+.workspace-sidebar[data-collapsed] .sidebar-bar { flex-direction: column; }
+.workspace-sidebar[data-collapsed] .sidebar-bar-divider { width: 22px; height: 1px; }
+.workspace-sidebar[data-collapsed] .sidebar-project { flex: none; justify-content: center; padding: 0; width: 40px; }
 .workspace-sidebar[data-collapsed] .sidebar-brand,
 .workspace-sidebar[data-collapsed] .sidebar-account { justify-content: center; padding: 0; flex: none; }
 
 .sidebar-top { @apply flex items-center gap-1; }
 .sidebar-brand {
-  @apply flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1 text-[15px] font-semibold tracking-[-0.01em] focus-visible:outline-2;
+  @apply flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-item px-1 text-[15px] font-semibold tracking-[-0.01em] focus-visible:outline-2;
 }
 .sidebar-logo {
-  @apply grid size-[30px] shrink-0 place-items-center rounded-[9px] bg-primary bg-linear-to-b from-white/20 to-black/5 shadow-[inset_0_1px_0_rgb(255_255_255/0.25)];
+  @apply grid size-[30px] shrink-0 place-items-center rounded-control bg-primary bg-linear-to-b from-white/20 to-black/5 shadow-[inset_0_1px_0_rgb(255_255_255/0.25)];
 }
 .sidebar-logo svg { @apply ml-0.5 size-[11px] fill-white; }
 .sidebar-account {
-  @apply flex h-[52px] w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-2xl px-2 outline-none hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-sidebar-accent data-current:bg-sidebar-accent;
+  @apply grid size-10 shrink-0 cursor-pointer place-items-center rounded-item outline-none hover:bg-foreground/6 focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-foreground/6 data-current:bg-foreground/6;
 }
 .sidebar-avatar { @apply grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-white; }
-.sidebar-collapse { @apply grid size-[30px] shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2; }
+.sidebar-collapse { @apply grid size-[30px] shrink-0 place-items-center rounded-control text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2; }
 
 .sidebar-search {
-  @apply flex h-10 items-center gap-2.5 rounded-xl bg-field pr-2 pl-3 text-muted-foreground focus-within:outline-2 focus-within:outline-ring;
+  @apply flex h-10 items-center gap-2.5 rounded-control bg-field pr-2 pl-3 text-muted-foreground focus-within:outline-2 focus-within:outline-ring;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 .dark .sidebar-search { background: var(--sidebar-accent); box-shadow: none; }
@@ -258,11 +270,15 @@
 
 .workspace-nav-group { @apply grid gap-1; }
 .workspace-sidebar-foot { @apply mt-auto flex flex-col gap-2; }
-.sidebar-workspace {
-  @apply relative mt-1 flex min-w-0 items-center gap-3 rounded-2xl bg-surface py-2.5 pr-3 pl-2.5 focus-within:outline-2 focus-within:outline-ring;
+.sidebar-bar {
+  @apply flex items-center gap-1 rounded-menu bg-surface p-1;
   box-shadow: var(--hairline);
 }
-.dark .sidebar-workspace { background: var(--sidebar-accent); box-shadow: none; }
+.dark .sidebar-bar { background: var(--sidebar-accent); box-shadow: none; }
+.sidebar-project {
+  @apply flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-item pr-2 pl-1.5 text-left outline-none hover:bg-foreground/6 focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-foreground/6;
+}
+.sidebar-bar-divider { @apply h-6 w-px shrink-0 bg-border; }
 
 .workspace-topbar {
   @apply sticky top-0 z-20 flex h-16 items-center gap-1.5 bg-background/85 px-8 text-sm text-muted-foreground backdrop-blur-md;
@@ -271,16 +287,16 @@
   @apply mx-auto w-full min-w-0 max-w-[1520px] px-8 pt-2 pb-12;
 }
 .workspace-skip {
-  @apply sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:p-2;
+  @apply sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-card focus:p-2;
 }
 
 /* Pill tabs (sc-dash), used by the theme switch and small segmented choices. */
 .tabs-pill {
-  @apply inline-flex h-10 items-center gap-0.5 rounded-full bg-field p-1;
+  @apply inline-flex h-10 items-center gap-0.5 rounded-control bg-field p-1;
   box-shadow: inset 0 1px 1px rgb(0 0 0 / .04), 0 0 0 1px color-mix(in srgb, var(--border) 50%, transparent);
 }
 .tabs-pill-item {
-  @apply inline-flex h-full items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-foreground/60 transition hover:text-foreground focus-visible:outline-2;
+  @apply inline-flex h-full items-center justify-center gap-1.5 rounded-item px-3.5 text-sm font-medium text-foreground/60 transition hover:text-foreground focus-visible:outline-2;
 }
 .tabs-pill-item:has(> svg:only-child) { @apply w-8 px-0; }
 .tabs-pill-item[data-active], .tabs-pill-item[aria-current="page"] {
@@ -291,17 +307,17 @@
 /* ---------- Content ---------- */
 /* Sign-in forms use a squarer, denser desktop shape than the app's pill controls. */
 .auth-card [data-slot="input"] {
-  @apply h-[38px] rounded-lg bg-surface px-3 text-sm;
+  @apply h-[38px] rounded-control bg-surface px-3 text-sm;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent);
 }
 .dark .auth-card [data-slot="input"] { @apply bg-surface-high; }
 .auth-card [data-slot="input"]:focus-visible {
   box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
-.auth-card [data-slot="button"] { @apply h-[38px] rounded-lg; }
+.auth-card [data-slot="button"] { @apply h-[38px] rounded-control; }
 .auth-card [data-slot="label"] { @apply text-[13px]; }
 .input-select {
-  @apply h-10 w-full rounded-xl bg-field px-3.5 text-sm focus-visible:outline-2 focus-visible:outline-ring;
+  @apply h-10 w-full rounded-control bg-field px-3.5 text-sm focus-visible:outline-2 focus-visible:outline-ring;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), inset 0 1px 2px rgb(0 0 0 / .04);
 }
 .page-heading { @apply flex flex-col gap-1.5; }
@@ -310,7 +326,7 @@
 
 .dashboard-panel,
 .workspace-content [data-slot="card"] {
-  @apply rounded-2xl bg-surface;
+  @apply rounded-card bg-surface;
   box-shadow: var(--hairline);
 }
 
@@ -322,20 +338,20 @@
 .session-search-project { @apply col-span-2 sm:col-span-1; }
 .session-search-applied { @apply flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-4 py-3 text-xs; }
 .filter-chip {
-  @apply inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full bg-tonal pr-1 pl-3 text-[13px] text-tonal-foreground;
+  @apply inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-control bg-tonal pr-1 pl-3 text-[13px] text-tonal-foreground;
 }
 .filter-chip-x {
-  @apply grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:outline-2;
+  @apply grid size-6 shrink-0 place-items-center rounded-item text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:outline-2;
 }
 .filter-chip-x svg { @apply size-3.5; }
 .session-filter-grid { @apply grid gap-6 p-5 sm:grid-cols-2 xl:grid-cols-[minmax(8rem,.7fr)_minmax(0,1fr)_minmax(17rem,1.25fr)]; }
 .session-filter-heading[data-slot] { @apply mb-3 flex items-center gap-2 text-sm font-semibold; }
 .session-filter-heading svg { @apply size-4 text-primary; }
 .session-filter-option {
-  @apply flex min-h-9 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-sm text-foreground hover:bg-surface has-checked:bg-tonal has-checked:text-tonal-foreground;
+  @apply flex min-h-9 cursor-pointer items-center gap-2.5 rounded-item px-2.5 text-sm text-foreground hover:bg-surface has-checked:bg-tonal has-checked:text-tonal-foreground;
 }
 
-.workspace-menu { @apply -ml-1.5 hidden size-9 place-items-center rounded-lg text-foreground hover:bg-sidebar-accent focus-visible:outline-2; }
+.workspace-menu { @apply -ml-1.5 hidden size-9 place-items-center rounded-control text-foreground hover:bg-sidebar-accent focus-visible:outline-2; }
 
 /* Mobile: the sidebar becomes a left sheet opened from the top bar's menu button. */
 @media (max-width: 920px) {
@@ -355,7 +371,7 @@
 }
 
 .empty-state {
-  @apply flex min-h-52 flex-col items-center justify-center gap-2 rounded-2xl bg-surface p-8 text-center;
+  @apply flex min-h-52 flex-col items-center justify-center gap-2 rounded-card bg-surface p-8 text-center;
   box-shadow: var(--hairline);
 }
 
@@ -440,7 +456,7 @@
 /* Small dark tooltip from data-tip (the element must be positioned). */
 .replay-tip:hover::after, .replay-tip:focus-visible::after {
   content: attr(data-tip);
-  @apply pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-30 -translate-x-1/2 rounded-lg px-[9px] py-[5px] font-sans text-xs font-medium tracking-normal whitespace-nowrap normal-case text-white;
+  @apply pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-30 -translate-x-1/2 rounded-item px-[9px] py-[5px] font-sans text-xs font-medium tracking-normal whitespace-nowrap normal-case text-white;
   background: oklch(0.205 0 0);
 }
 .dark .replay-tip:hover::after, .dark .replay-tip:focus-visible::after { background: oklch(0.3 0 0); }

@@ -20,8 +20,8 @@ function Stat({ icon, tone, label, value, unit, children }: {
 }) {
   return (
     // Phones: a small number without the icon or the chart, three to a row.
-    <div className="flex items-center gap-3.5 rounded-2xl bg-surface px-5 py-4 shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500 max-sm:min-w-0 max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
-      <IconTile tone={tone} size="md" className="rounded-[12px] max-sm:hidden [&_svg]:size-[19px]">{icon}</IconTile>
+    <div className="flex items-center gap-3.5 rounded-card bg-surface px-5 py-4 shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500 max-sm:min-w-0 max-sm:px-3 max-sm:py-2.5">
+      <IconTile tone={tone} size="md" className="max-sm:hidden [&_svg]:size-[19px]">{icon}</IconTile>
       <div className="max-sm:min-w-0">
         <div className="text-[13px] font-medium text-muted-foreground max-sm:text-[11.5px] max-sm:leading-tight">{label}</div>
         <div className="text-[26px] leading-[1.15] font-semibold tracking-[-0.03em] tabular-nums max-sm:mt-0.5 max-sm:text-lg">
@@ -103,12 +103,12 @@ function Administration() {
         team={<MembersPanel members={members} projects={projectOptions} currentId={user.id} />}
         settings={<div className="grid gap-[18px]">
           {warnProxy && (
-            <div className="flex items-start gap-3 rounded-xl bg-warning/14 px-4 py-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warning)_28%,transparent)]">
+            <div className="flex items-start gap-3 rounded-menu bg-warning/14 px-4 py-3.5 text-[13.5px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warning)_28%,transparent)]">
               <TriangleAlert className="size-5 shrink-0 text-warning" />
               <div>
                 <b className="block font-semibold">Sign-in rate limit is shared</b>
                 <p className="text-foreground/75">
-                  Public sign-in shares one request limit. Set <code className="rounded-md bg-warning/18 px-1.5 py-px font-mono text-xs">WR_TRUST_PROXY=true</code> after
+                  Public sign-in shares one request limit. Set <code className="rounded-[5px] bg-warning/18 px-1.5 py-px font-mono text-xs">WR_TRUST_PROXY=true</code> after
                   configuring the reverse proxy to forward the client IP.
                 </p>
               </div>

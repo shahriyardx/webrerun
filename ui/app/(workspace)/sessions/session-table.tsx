@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { ArrowDown, ArrowRight, Bot, CircleAlert, CloudOff, FileText, Monitor, Play, Smartphone, Tablet, User } from "lucide-react";
 import { Link } from "react-router";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { RowSkeleton } from "@/components/page-state";
 import { Badge } from "@/components/ui/badge";
@@ -31,15 +31,6 @@ function ago(ms: number, now = Date.now()) {
   return Math.floor(minutes / 1440) + " d ago";
 }
 
-function path(url: string) {
-  try {
-    const parsed = new URL(url);
-    return parsed.pathname + parsed.search;
-  } catch {
-    return url;
-  }
-}
-
 function who(session: Session) {
   if (session.name) return { title: session.name, detail: session.email || session.user_id, detailMono: !session.email };
   if (session.email) return { title: session.email, detail: session.user_id, detailMono: true };
@@ -59,21 +50,19 @@ export function LiveBadge({ children = "Live" }: { children?: ReactNode }) {
   return <Badge variant="success" className="gap-1.5"><Dot />{children}</Badge>;
 }
 
-function Row({ session, longest }: { session: Session; longest: number }) {
+function Row({ session }: { session: Session }) {
   const href = "/sessions/" + sessionPath(session.project_id, session.session_id);
   const person = who(session);
   const length = session.last_seen - session.started_at;
   const color = avatarColor(session.user_id || session.email || session.name);
   const initials = person.initials ?? person.title.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-  const dots = Math.max(1, Math.min(session.pages, 8));
-  const urls = session.urls ?? [];
   const DeviceIcon = deviceIcons[session.device] ?? Monitor;
   // Phones (below sm) restyle the same cells into a stacked row: name and time, then a wrapping line of facts.
   const cell = "border-b border-foreground/6 px-3.5 py-[11px] align-middle max-sm:border-0 max-sm:p-0";
   const quiet = !session.errors && !session.failed && !session.live;
 
   return (
-    <tr className="group/row relative transition-colors max-sm:flex max-sm:flex-wrap max-sm:items-start max-sm:gap-x-2.5 max-sm:gap-y-1 max-sm:border-b max-sm:border-foreground/6 max-sm:py-3.5 max-sm:pr-4 max-sm:pl-16 max-sm:text-[12.5px] max-sm:text-muted-foreground max-sm:before:order-1 max-sm:before:basis-full hover:bg-surface-box has-[:focus-visible]:bg-surface-box dark:hover:bg-[oklch(0.215_0_0)] dark:has-[:focus-visible]:bg-[oklch(0.215_0_0)]">
+    <tr className="group/row relative transition-colors max-sm:flex max-sm:flex-wrap max-sm:items-start max-sm:gap-x-2.5 max-sm:gap-y-1 max-sm:border-b max-sm:border-foreground/6 max-sm:py-3.5 max-sm:pr-[58px] max-sm:pl-16 max-sm:text-[12.5px] max-sm:text-muted-foreground max-sm:before:order-1 max-sm:before:basis-full hover:bg-surface-box has-[:focus-visible]:bg-surface-box dark:hover:bg-[oklch(0.215_0_0)] dark:has-[:focus-visible]:bg-[oklch(0.215_0_0)]">
       <td className={cn(cell, "pl-[22px] max-sm:min-w-0 max-sm:flex-1 max-sm:pl-0 max-sm:text-sm max-sm:text-foreground")}>
         <div className="flex items-center gap-3">
           <span aria-hidden style={person.anonymous ? undefined : { background: color }}
@@ -101,31 +90,13 @@ function Row({ session, longest }: { session: Session; longest: number }) {
         <small className="block text-[12.5px] sm:hidden">{duration(length)}</small>
       </td>
       <td className={cn(cell, "max-sm:hidden")}>
-        <div className="grid w-24 gap-1.5">
-          <b className="font-mono text-[12.5px] font-medium">{duration(length)}</b>
-          <div className="h-1 overflow-hidden rounded-full bg-surface-high">
-            <span className={cn("block h-full rounded-full", session.live ? "bg-success" : "bg-primary")}
-              style={{ width: Math.max(6, longest ? length / longest * 100 : 0) + "%" }} />
-          </div>
-        </div>
+        <b className="font-mono text-[12.5px] font-medium whitespace-nowrap">{duration(length)}</b>
       </td>
       <td className={cn(cell, "max-sm:order-4 max-sm:flex max-sm:min-w-0 max-sm:items-center max-sm:gap-2.5")}>
         <div className="flex items-center max-sm:gap-1">
-          <FileText className="size-[15px] sm:hidden" aria-hidden />
-          {Array.from({ length: dots }, (_, index) => (
-            <span key={index} className="contents max-sm:hidden">
-              {index > 0 && <span className="h-[1.5px] w-2 bg-border" />}
-              <span className={cn("size-2 rounded-full", index === dots - 1 ? "bg-primary" : "bg-[color-mix(in_srgb,var(--primary)_35%,var(--surface-1))]")} />
-            </span>
-          ))}
-          <span className="ml-2 text-[12.5px] whitespace-nowrap text-muted-foreground max-sm:ml-0">{session.pages} {session.pages === 1 ? "page" : "pages"}</span>
+          <FileText className="mr-1.5 size-[15px] text-muted-foreground max-sm:mr-0" aria-hidden />
+          <span className="text-[12.5px] whitespace-nowrap text-muted-foreground">{session.pages} {session.pages === 1 ? "page" : "pages"}</span>
         </div>
-        {urls.length > 0 && (
-          <span className="mt-[5px] block max-w-[210px] truncate font-mono text-[11.5px] max-sm:mt-0 max-sm:max-w-40 max-sm:text-xs text-muted-foreground" title={urls.map(path).join(" → ")}>
-            {urls.length > 1 && <>{path(urls[0])} → </>}
-            <b className="font-medium text-foreground/80">{path(urls[urls.length - 1])}</b>
-          </span>
-        )}
       </td>
       <td className={cn(cell, "max-sm:order-2", quiet && "max-sm:hidden")}>
         <div className="flex flex-wrap gap-1.5">
@@ -144,10 +115,11 @@ function Row({ session, longest }: { session: Session; longest: number }) {
           </div>
         </div>
       </td>
-      <td className="relative w-0 border-b border-foreground/6 p-0 max-sm:hidden">
-        <div className="absolute top-1/2 right-[18px] flex -translate-y-1/2 bg-[linear-gradient(to_right,transparent,var(--surface-box)_40px)] pl-10 opacity-0 transition-opacity group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 dark:bg-[linear-gradient(to_right,transparent,oklch(0.215_0_0)_40px)]">
-          <Button asChild size="sm" tabIndex={-1}>
-            <Link to={href}><Play data-icon="inline-start" className="fill-current" />{session.live ? "Watch live" : "Watch"}</Link>
+      {/* Desktop: a Watch button shows on hover. Phones have no hover: a round play button always sits on the right. */}
+      <td className="relative w-0 border-b border-foreground/6 p-0 max-sm:static max-sm:border-0">
+        <div className="absolute top-1/2 right-[18px] flex -translate-y-1/2 bg-[linear-gradient(to_right,transparent,var(--surface-box)_40px)] pl-10 opacity-0 transition-opacity group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 max-sm:right-3.5 max-sm:bg-none max-sm:pl-0 max-sm:opacity-100 dark:bg-[linear-gradient(to_right,transparent,oklch(0.215_0_0)_40px)] max-sm:dark:bg-none">
+          <Button asChild size="sm" tabIndex={-1} className="max-sm:size-9 max-sm:bg-tonal max-sm:bg-none max-sm:p-0! max-sm:text-primary max-sm:shadow-none">
+            <Link to={href}><Play data-icon="inline-start" className="fill-current max-sm:ml-0.5 max-sm:size-[15px]!" /><span className="max-sm:sr-only">{session.live ? "Watch live" : "Watch"}</span></Link>
           </Button>
         </div>
       </td>
@@ -193,10 +165,9 @@ export function SessionTable({
   if (!page.sessions.length && !preview) return <div className="empty-state"><h2>No matching recordings</h2><p>New recordings will appear here as they arrive. Try a wider date range or clear filters.</p></div>;
 
   const query = sessionQuery(filters);
-  const longest = Math.max(0, ...page.sessions.map((session) => session.last_seen - session.started_at));
   const th = "border-y border-foreground/7 bg-surface-box px-3.5 py-2.5 text-left text-[12.5px] font-medium whitespace-nowrap text-muted-foreground dark:bg-[oklch(0.19_0_0)]";
   return (
-    <section className="animate-in overflow-hidden rounded-2xl bg-surface shadow-(--hairline) delay-75 duration-500 fade-in-0 slide-in-from-bottom-[6px]" aria-label="Recordings">
+    <section className="animate-in overflow-hidden rounded-card bg-surface shadow-(--hairline) delay-75 duration-500 fade-in-0 slide-in-from-bottom-[6px]" aria-label="Recordings">
       {header}
       {page.sessions.length ?
         <div className="overflow-x-auto">
@@ -213,7 +184,7 @@ export function SessionTable({
               </tr>
             </thead>
             <tbody className="max-sm:block">
-              {page.sessions.map((session) => <Row key={session.project_id + "/" + session.session_id + "/" + session.started_at} session={session} longest={longest} />)}
+              {page.sessions.map((session) => <Row key={session.project_id + "/" + session.session_id + "/" + session.started_at} session={session} />)}
             </tbody>
           </table>
         </div> :

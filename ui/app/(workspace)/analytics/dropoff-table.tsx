@@ -9,14 +9,14 @@ import { CardHead, PlayDot } from "./parts";
 
 const th = "border-b border-foreground/9 px-3.5 py-3 text-left text-[12.5px] font-medium whitespace-nowrap text-muted-foreground";
 const td = "border-b border-foreground/6 px-3.5 py-3 whitespace-nowrap";
-const chip = "inline-flex h-7 items-center gap-1.5 rounded-full bg-(--quiet-bg) pr-2.5 pl-1.5 font-mono text-xs shadow-(--quiet-ring) transition hover:text-primary hover:shadow-(--quiet-hover)";
+const chip = "inline-flex h-7 items-center gap-1.5 rounded-control bg-(--quiet-bg) pr-2.5 pl-1.5 font-mono text-xs shadow-(--quiet-ring) transition hover:text-primary hover:shadow-(--quiet-hover)";
 
 /** Per-step drop-off with the latest sessions that left there (the API returns up to 30 per step). */
 export function DropoffTable({ steps, worst, project }: { steps: FunnelStep[]; worst: number; project: string }) {
   const [open, setOpen] = useState(worst);
   const [all, setAll] = useState(false);
   return (
-    <div className="overflow-hidden rounded-2xl bg-surface shadow-(--hairline)">
+    <div className="overflow-hidden rounded-card bg-surface shadow-(--hairline)">
       <CardHead title="Drop-off by step" sub="Open a step to watch recordings of people who left there" />
       <div className="mt-3 overflow-x-auto">
         <table className="w-full border-collapse text-sm">

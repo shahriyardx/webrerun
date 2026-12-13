@@ -8,7 +8,7 @@ import {
   TableHeader,
 } from "react-aria-components";
 import type { TableProps as AriaTableProps } from "react-aria-components";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 /**
  * Table primitive — built on react-aria-components `Table` for semantic markup,

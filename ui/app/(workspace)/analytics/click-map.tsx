@@ -166,13 +166,13 @@ export function ClickMapView({ data, path, host, project, device, from }: {
   const deviceName = device === "mobile" ? "mobile" : "desktop";
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="overflow-hidden rounded-2xl bg-surface shadow-(--hairline)">
+      <div className="overflow-hidden rounded-card bg-surface shadow-(--hairline)">
         <CardHead title={<>Clicks on <span className="font-mono font-semibold">{path}</span></>}
           sub={<><b className="font-semibold text-foreground">{integer.format(data.clicks)}</b> clicks from {integer.format(data.sessions)} {deviceName} sessions{host && <> · <span className="font-mono">{host}</span></>}</>}>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Layers">
             {LAYERS.map(({ kind, label, color, total }) => (
               <button key={kind} type="button" aria-pressed={layers[kind]} onClick={() => setLayers({ ...layers, [kind]: !layers[kind] })}
-                className="inline-flex h-8 items-center gap-[7px] rounded-[8px] bg-(--quiet-bg) pr-3 pl-2.5 text-[13px] font-medium text-muted-foreground shadow-(--quiet-ring) transition-shadow hover:shadow-(--quiet-hover) aria-pressed:text-foreground">
+                className="inline-flex h-8 items-center gap-[7px] rounded-control bg-(--quiet-bg) pr-3 pl-2.5 text-[13px] font-medium text-muted-foreground shadow-(--quiet-ring) transition-shadow hover:shadow-(--quiet-hover) aria-pressed:text-foreground">
                 <i aria-hidden className={cn("size-2.5 rounded-full", !layers[kind] && "opacity-35")}
                   style={{ background: color, boxShadow: layers[kind] ? `0 0 0 3px ${color}38` : undefined }} />
                 {label}<small className="font-mono text-[11.5px] text-muted-foreground">{integer.format(data[total])}</small>
@@ -188,17 +188,17 @@ export function ClickMapView({ data, path, host, project, device, from }: {
             ))}
           </div>
         </CardHead>
-        <div className="mx-[22px] mt-4 overflow-hidden rounded-xl bg-surface-box">
+        <div className="mx-[22px] mt-4 overflow-hidden rounded-menu bg-surface-box">
           <div ref={viewport} className="relative max-h-[620px] overflow-auto overscroll-contain">
             <div role="img" aria-label={"Clicks on the page " + path} className={cn("relative mx-auto", picture.status === "loading" && "animate-pulse")}
               style={{ width: pageWidth || undefined, height: pageHeight || 400, backgroundImage: ready ? undefined : BLANK_PAGE, backgroundSize: "5% 40px" }}>
               <div ref={stage} aria-hidden className={cn("click-picture absolute inset-0 overflow-hidden", !ready && "invisible")}
                 style={{ "--picture-scale": scale } as React.CSSProperties} />
               <canvas ref={canvas} className="pointer-events-none absolute inset-0 size-full" />
-              {box && <span aria-hidden className="pointer-events-none absolute rounded-[6px] outline-2 outline-offset-2 outline-primary"
+              {box && <span aria-hidden className="pointer-events-none absolute rounded-item outline-2 outline-offset-2 outline-primary"
                 style={{ left: box.left, top: box.top, width: box.width, height: box.height }} />}
             </div>
-            <span className="pointer-events-auto sticky bottom-2.5 left-2.5 z-[3] mt-[-38px] mb-2.5 ml-2.5 inline-flex items-center gap-1.5 rounded-full bg-surface/90 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground shadow-(--hairline)">
+            <span className="pointer-events-auto sticky bottom-2.5 left-2.5 z-[3] mt-[-38px] mb-2.5 ml-2.5 inline-flex items-center gap-1.5 rounded-control bg-surface/90 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground shadow-(--hairline)">
               {picture.status === "loading" ? <span role="status" aria-label="Loading page picture" className="flex items-center gap-1.5"><Skeleton className="size-3.5 rounded-full" /><Skeleton className="h-2.5 w-40" /></span>
                 : ready ? <><Camera className="size-3.5" />Page from a session on {stamp.format(ready.taken)} ·
                   <Link className="font-semibold text-primary hover:underline" to={`/sessions/${project}/${snapshot?.session}?t=${Math.round(ready.offset)}`}>Open replay</Link></>
@@ -213,7 +213,7 @@ export function ClickMapView({ data, path, host, project, device, from }: {
       </div>
 
       <div className="grid content-start gap-4">
-        <section className="grid grid-cols-4 rounded-2xl bg-surface px-2 pt-3.5 pb-4 shadow-(--hairline)">
+        <section className="grid grid-cols-4 rounded-card bg-surface px-2 pt-3.5 pb-4 shadow-(--hairline)">
           {([[data.clicks, "Clicks", ""], [data.sessions, "Sessions", ""], [data.rage, "Rage", "text-destructive"], [data.dead, "Dead", "text-warning"]] as const).map(([value, label, tone]) => (
             <div key={label} className="border-l border-foreground/8 px-3.5 first:border-l-0">
               <b className={cn("block text-[22px] font-semibold tracking-[-0.02em] tabular-nums", tone)}>{integer.format(value)}</b>
@@ -222,7 +222,7 @@ export function ClickMapView({ data, path, host, project, device, from }: {
           ))}
         </section>
 
-        <section className="overflow-hidden rounded-2xl bg-surface shadow-(--hairline)">
+        <section className="overflow-hidden rounded-card bg-surface shadow-(--hairline)">
           <CardHead title="Most clicked elements" sub="By visible text and selector · hover to find on page" />
           <ol className="grid gap-0.5 px-2.5 pt-2 pb-2.5">
             {data.elements.map((element, i) => {
@@ -247,7 +247,7 @@ export function ClickMapView({ data, path, host, project, device, from }: {
                   )}
                 </>
               );
-              const className = "group/el grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[14px] px-2.5 py-[9px] transition-colors hover:bg-surface-box";
+              const className = "group/el grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-item px-2.5 py-[9px] transition-colors hover:bg-surface-box";
               const hover = { onMouseEnter: () => find(element.selector), onFocus: () => find(element.selector), onMouseLeave: () => setBox(null), onBlur: () => setBox(null) };
               return (
                 <li key={i}>
@@ -257,7 +257,7 @@ export function ClickMapView({ data, path, host, project, device, from }: {
               );
             })}
           </ol>
-          <p className="mx-3 mb-3 flex items-start gap-2 rounded-xl bg-surface-box px-3 py-2.5 text-[12.5px] text-muted-foreground">
+          <p className="mx-3 mb-3 flex items-start gap-2 rounded-control bg-surface-box px-3 py-2.5 text-[12.5px] text-muted-foreground">
             <EyeOff className="mt-px size-4 shrink-0" />Clicks inside masked or blocked parts are not saved. Clicks on form fields are saved without text.
           </p>
         </section>

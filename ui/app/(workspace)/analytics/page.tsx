@@ -15,7 +15,7 @@ import { DropoffTable } from "./dropoff-table";
 import { DAY_LABELS, funnelSummary, integer, percent, type ClickMap, type FunnelStep } from "./metrics";
 import { CardHead, EmptyBox, GhostFunnel, PlayDot } from "./parts";
 
-const card = "overflow-hidden rounded-2xl bg-surface shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500 fill-mode-backwards";
+const card = "overflow-hidden rounded-card bg-surface shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500 fill-mode-backwards";
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 const DAY = 86_400_000;
@@ -96,7 +96,7 @@ function dateRanges() {
 }
 
 function ErrorNote({ message }: { message: string }) {
-  return <p role="alert" className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">{message}</p>;
+  return <p role="alert" className="rounded-card bg-destructive/10 p-4 text-sm text-destructive">{message}</p>;
 }
 
 function Kpi({ tone, icon: Icon, label, value, unit, children, delay }: {
@@ -175,7 +175,7 @@ function FunnelResults({ steps, project, days }: { steps: FunnelStep[]; project:
               <div key={i} className="relative min-w-0">
                 {i > 0 && (
                   <div className="absolute left-0 z-[2] -translate-x-1/2 -translate-y-1/2" style={{ top: 260 - 130 * (prev / entered) - 40 }}>
-                    <span className={cn("inline-flex h-[26px] items-center gap-0.5 rounded-full bg-surface pr-2.5 pl-1.5 text-[12.5px] font-semibold whitespace-nowrap tabular-nums shadow-(--quiet-ring)",
+                    <span className={cn("inline-flex h-[26px] items-center gap-0.5 rounded-control bg-surface pr-2.5 pl-1.5 text-[12.5px] font-semibold whitespace-nowrap tabular-nums shadow-(--quiet-ring)",
                       bad && "text-destructive shadow-[0_0_0_1px_color-mix(in_srgb,var(--destructive)_40%,transparent),0_0_0_4px_color-mix(in_srgb,var(--destructive)_10%,transparent)]")}>
                       {bad ? <ArrowDownRight className="size-4" /> : <ArrowRight className="size-4 text-success" />}{percent(step.reached, prev)}%
                     </span>
@@ -184,12 +184,12 @@ function FunnelResults({ steps, project, days }: { steps: FunnelStep[]; project:
                 <div aria-hidden className="flex h-[260px] items-end justify-center px-3.5">
                   <div className="flex h-full w-full max-w-[150px] flex-col justify-end">
                     {drop > 0 && (
-                      <div style={{ height: drop * 100 + "%" }} className={cn("rounded-t-[12px]",
+                      <div style={{ height: drop * 100 + "%" }} className={cn("rounded-t-control",
                         bad ? "bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--destructive)_22%,transparent)_0_6px,color-mix(in_srgb,var(--destructive)_6%,transparent)_6px_12px)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_35%,transparent)]"
                           : "bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--foreground)_7%,transparent)_0_6px,transparent_6px_12px)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_7%,transparent)]")} />
                     )}
                     <div style={{ height: share * 100 + "%" }} className={cn("relative bg-linear-to-b from-white/18 to-black/5",
-                      drop > 0 ? "rounded-b-[12px]" : "rounded-[12px]",
+                      drop > 0 ? "rounded-b-control" : "rounded-control",
                       i === last ? "bg-chart-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_6px_18px_-8px_color-mix(in_srgb,var(--chart-2)_70%,transparent)]"
                         : "bg-chart-1 shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_6px_18px_-8px_color-mix(in_srgb,var(--chart-1)_70%,transparent)]")}>
                       <b className={cn("absolute inset-x-0 text-center text-[13px] font-semibold tabular-nums",

@@ -68,7 +68,7 @@ export function ReplayTimeline({ lanes, timeline, time, selected, disabled, onSe
             {label}
             <em className="ml-auto font-mono text-[11.5px] text-muted-foreground not-italic">{markers.length}</em>
           </span>
-          <div className="relative h-6 rounded-md bg-surface-box" style={{ gridRow: laneIndex + 1, gridColumn: 2 }} role="group" aria-label={label}>
+          <div className="relative h-6 rounded-item bg-surface-box" style={{ gridRow: laneIndex + 1, gridColumn: 2 }} role="group" aria-label={label}>
             <div className="absolute inset-y-0 inset-x-[13px]" ref={laneIndex === 0 ? track : undefined}>
               {markerGroups(markers, timeline, width).map((group, index) => {
                 const first = group.markers[0];
@@ -90,12 +90,12 @@ export function ReplayTimeline({ lanes, timeline, time, selected, disabled, onSe
                       {group.markers.length > 9 ? "9+" : group.markers.length}
                     </PopoverTrigger>
                     <PopoverContent side="top" align="center" sideOffset={10} collisionPadding={8} aria-label={description}
-                      className="grid max-h-72 w-80 max-w-[calc(100vw-1rem)] gap-0.5 overflow-auto rounded-[14px] p-1.5">
+                      className="grid max-h-72 w-80 max-w-[calc(100vw-1rem)] gap-0.5 overflow-auto p-1.5">
                       <p className="px-2 pt-1 pb-0.5 text-[11.5px] font-medium text-muted-foreground">{group.markers.length} markers at {when}</p>
                       {group.markers.map((marker, markerIndex) => (
                         <PopoverClose key={markerIndex} asChild>
                           <button type="button" onClick={() => onSeek(marker)} aria-label={markerTitle(marker, timeline.start)}
-                            className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-2 rounded-[9px] px-2 py-[7px] text-left text-[13px] outline-none hover:bg-accent focus-visible:bg-accent">
+                            className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-2 rounded-item px-2 py-[7px] text-left text-[13px] outline-none hover:bg-accent focus-visible:bg-accent">
                             <marker.Icon className="size-4" style={{ color: marker.color }} aria-hidden />
                             <span className="wrap-anywhere">{marker.label}</span>
                             <span className="font-mono text-xs text-muted-foreground">{clock(marker.ts - timeline.start)}</span>
@@ -118,7 +118,7 @@ export function ReplayTimeline({ lanes, timeline, time, selected, disabled, onSe
       </div>
 
       <div className="pointer-events-none relative z-2 mx-[13px] self-stretch" style={{ gridRow: `1 / span ${lanes.length + 1}`, gridColumn: 2 }} aria-hidden>
-        <i className="absolute top-0 bottom-[11px] w-0.5 -translate-x-px rounded-xs bg-primary/70" style={{ left: at(progress) }} />
+        <i className="absolute top-0 bottom-[11px] w-0.5 -translate-x-px rounded-full bg-primary/70" style={{ left: at(progress) }} />
         <b className="absolute -top-[21px] -translate-x-1/2 rounded-full bg-primary px-[7px] font-mono text-[11px] leading-4 font-medium text-primary-foreground"
           style={{ left: at(progress) }}>{clock(time)}</b>
       </div>

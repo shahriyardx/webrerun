@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, CircleAlert, CircleCheck, Copy } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,10 +17,10 @@ export const fieldSurface =
   "aria-invalid:shadow-[0_0_0_1px_var(--destructive)] aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 " +
   "has-[input[aria-invalid=true]]:shadow-[0_0_0_1px_var(--destructive)] has-[input[aria-invalid=true]]:ring-3 has-[input[aria-invalid=true]]:ring-destructive/20 dark:has-[input[aria-invalid=true]]:ring-destructive/40";
 export const noSpinner = "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
-export const smallTile = "size-7 rounded-[9px] [&_svg]:size-4";
+export const smallTile = "size-7 rounded-control [&_svg]:size-4";
 
 export function Section({ className, ...props }: React.ComponentProps<"section">) {
-  return <section className={cn("rounded-2xl bg-surface shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500", className)} {...props} />;
+  return <section className={cn("rounded-card bg-surface shadow-(--hairline) animate-in fade-in-0 slide-in-from-bottom-1.5 duration-500", className)} {...props} />;
 }
 
 export function SectionHeader({ title, description, tile, children }: {
@@ -62,7 +62,7 @@ export function Row({ title, description, htmlFor, icon, className, children }: 
 const rowTitle = "block text-[13.5px] font-semibold";
 const rowHelp = "mt-0.5 text-[12.5px] text-muted-foreground [&_code]:font-mono [&_code]:text-xs";
 /** The primary bar at a row's left edge that marks an unsaved change. */
-const changedMark = "before:absolute before:inset-y-3.5 before:left-0 before:w-[3px] before:rounded-r-[3px] before:bg-primary";
+const changedMark = "before:absolute before:inset-y-3.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary";
 
 /**
  * Projects page settings row: title and help on the left, the control on the right (stacked when the card is narrow).
@@ -110,7 +110,7 @@ export function SettingGroup({ title, children }: { title?: string; children: Re
 /** Save bar: on wide screens it sticks to the bottom of the window while its card is on screen; on phones it stays in place. */
 export function SectionFooter({ actions, children }: { actions: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="z-10 flex lg:sticky lg:bottom-0 flex-wrap items-center gap-2.5 rounded-b-2xl border-t border-foreground/7 bg-surface-box px-6 py-3.5 text-[13px] text-muted-foreground [&>svg]:size-[18px] [&>svg]:shrink-0">
+    <div className="z-10 flex lg:sticky lg:bottom-0 flex-wrap items-center gap-2.5 rounded-b-card border-t border-foreground/7 bg-surface-box px-6 py-3.5 text-[13px] text-muted-foreground [&>svg]:size-[18px] [&>svg]:shrink-0">
       {children}
       <div className="ml-auto flex gap-2">{actions}</div>
     </div>
@@ -134,7 +134,7 @@ export function IconInput({ icon, className, inputClassName, children, ...props 
   icon?: React.ReactNode; inputClassName?: string;
 }) {
   return (
-    <div className={cn("flex h-10 min-w-0 items-center gap-2.5 rounded-full px-3.5 text-muted-foreground [&>svg]:size-[19px] [&>svg]:shrink-0", fieldSurface, className)}>
+    <div className={cn("flex h-10 min-w-0 items-center gap-2.5 rounded-control px-3.5 text-muted-foreground [&>svg]:size-[19px] [&>svg]:shrink-0", fieldSurface, className)}>
       {icon}
       <input className={cn("h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground", inputClassName)} {...props} />
       {children}
@@ -152,13 +152,13 @@ export function Segmented({ name, label, options, value, onValueChange, stack = 
 }) {
   return (
     <div role="radiogroup" aria-label={label} className={cn(
-      "inline-flex h-10 w-fit max-w-full shrink-0 rounded-full bg-field p-1 shadow-[inset_0_1px_1px_rgb(0_0_0/0.04),0_0_0_1px_color-mix(in_srgb,var(--border)_50%,transparent)]",
+      "inline-flex h-10 w-fit max-w-full shrink-0 rounded-control bg-field p-1 shadow-[inset_0_1px_1px_rgb(0_0_0/0.04),0_0_0_1px_color-mix(in_srgb,var(--border)_50%,transparent)]",
       stack ? "@max-lg:grid @max-lg:h-auto @max-lg:w-full @max-lg:gap-2 @max-lg:rounded-none @max-lg:bg-transparent @max-lg:p-0 @max-lg:shadow-none" : "@max-lg:flex @max-lg:w-full")}>
       {options.map((option) => (
         <label key={option.value} className={cn(
-          "group/option inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap text-foreground/60 transition hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-[0_1px_2px_rgb(0_0_0/0.12),inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_color-mix(in_srgb,var(--border)_60%,transparent)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 dark:has-checked:bg-background [&_svg]:size-[18px]",
+          "group/option inline-flex cursor-pointer items-center gap-1.5 rounded-item px-3.5 text-sm font-medium whitespace-nowrap text-foreground/60 transition hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-[0_1px_2px_rgb(0_0_0/0.12),inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_color-mix(in_srgb,var(--border)_60%,transparent)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 dark:has-checked:bg-background [&_svg]:size-[18px]",
           stack
-            ? "@max-lg:items-start @max-lg:gap-3 @max-lg:rounded-[14px] @max-lg:p-3.5 @max-lg:whitespace-normal @max-lg:text-foreground @max-lg:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent)] @max-lg:has-checked:bg-primary/8 @max-lg:has-checked:shadow-[inset_0_0_0_1.5px_var(--primary)] dark:@max-lg:has-checked:bg-primary/10"
+            ? "@max-lg:items-start @max-lg:gap-3 @max-lg:rounded-control @max-lg:p-3.5 @max-lg:whitespace-normal @max-lg:text-foreground @max-lg:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent)] @max-lg:has-checked:bg-primary/8 @max-lg:has-checked:shadow-[inset_0_0_0_1.5px_var(--primary)] dark:@max-lg:has-checked:bg-primary/10"
             : "@max-lg:flex-1 @max-lg:justify-center @max-lg:px-2")}>
           <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value}
             onChange={(event) => onValueChange(event.target.value)} />
@@ -220,7 +220,7 @@ function highlight(code: string) {
 
 export function CodeBlock({ icon, title, note, code }: { icon: React.ReactNode; title: string; note?: string; code: string }) {
   return (
-    <div className="overflow-hidden rounded-xl bg-surface-box shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_6%,transparent)]">
+    <div className="overflow-hidden rounded-menu bg-surface-box shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_6%,transparent)]">
       <div className="flex h-[42px] items-center gap-2 border-b border-foreground/6 pr-1.5 pl-3.5 text-[12.5px] font-medium text-muted-foreground [&>svg]:size-[17px]">
         {icon}<span className="whitespace-nowrap">{title}</span>{note && <span className="min-w-0 truncate font-normal">· {note}</span>}
         <CopyButton text={code} label={"Copy " + title.toLowerCase()} className="ml-auto h-[30px] shrink-0 max-sm:w-[34px] max-sm:p-0!" compact />

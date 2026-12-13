@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" class="dark"><head><meta charset="utf-8"><title>WebRerun — How applied filters show (mockup 27)</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  :root { --bg:#0a0a0a; --card:#161616; --field:#1f1f1f; --line:rgb(255 255 255 / .09); --ring:inset 0 0 0 1px rgb(255 255 255 / .1); --fg:#f5f5f5; --muted:#a1a1a1; --primary:#3b82f6; --danger:#f87171; --warn:#fbbf24; --slow:#c084fc; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.45 "Google Sans Flex", system-ui, sans-serif; padding: 40px; }
+  .ms { font-family: "Material Symbols Rounded"; font-size: 18px; line-height: 1; font-weight: 400; }
+  header.page h1 { font-size: 22px; font-weight: 600; }
+  header.page p { color: var(--muted); max-width: 900px; margin-top: 6px; }
+  section { margin-top: 40px; }
+  section > h2 { font-size: 17px; font-weight: 600; display: flex; gap: 10px; align-items: baseline; }
+  section > h2 small { color: var(--primary); font-size: 13px; font-weight: 500; }
+  section > p { color: var(--muted); max-width: 900px; margin: 4px 0 14px; }
+  .frames { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .frame { border-radius: 14px; box-shadow: var(--ring); padding: 22px 24px 18px; background: var(--bg); }
+  .frame > span.w { display: block; color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .w1024 { width: 1024px; } .w720 { width: 720px; }
+  h3.t { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  .sub { color: var(--muted); font-size: 13px; margin: 2px 0 16px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 10px; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: 999px; background: var(--field); box-shadow: var(--ring); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+  .btn .ms { color: var(--muted); }
+  .btn.ic { width: 36px; padding: 0; justify-content: center; }
+  .btn.on { box-shadow: inset 0 0 0 1px var(--primary); color: #93c5fd; }
+  .btn.on .ms { color: #93c5fd; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; box-shadow: var(--ring); font-size: 13px; color: var(--fg); white-space: nowrap; }
+  .chip.on { background: color-mix(in srgb, var(--primary) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 70%, transparent); }
+  .dot { width: 7px; height: 7px; border-radius: 9px; display: inline-block; }
+  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  .search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--field); color: var(--muted); font-size: 13.5px; flex: 1; min-width: 200px; }
+  .search kbd { margin-left: auto; font: 11px "Geist Mono"; padding: 1px 6px; border-radius: 6px; box-shadow: var(--ring); }
+  .label { color: var(--muted); font-size: 12.5px; margin-right: 2px; }
+  .count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--primary); color: #fff; font-size: 11px; display: inline-grid; place-items: center; font-weight: 600; }
+  .table { margin-top: 14px; height: 70px; border-radius: 14px; background: var(--card); }
+  .menu { margin-top: 6px; width: 250px; border-radius: 14px; background: #1c1c1c; box-shadow: var(--ring), 0 12px 30px rgb(0 0 0 / .5); padding: 6px; }
+  .menu div { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; font-size: 13.5px; }
+  .menu div:first-child { background: rgb(255 255 255 / .05); }
+  .menu .box { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--muted); display: grid; place-items: center; }
+  .menu .box.on { background: var(--primary); box-shadow: none; }
+  .menu small { margin-left: auto; color: var(--muted); }
+  ul.notes { color: var(--muted); margin: 14px 0 0 18px; max-width: 900px; }
+  ul.notes li { margin: 4px 0; } ul.notes b { color: var(--fg); font-weight: 500; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 11px; border-radius: 999px; background: var(--field); font-size: 12.5px; }
+  .tag .ms { font-size: 15px; color: var(--muted); }
+</style><style>
+  .qt { display:inline-flex; align-items:center; height:30px; border-radius:8px; background:var(--field); box-shadow:var(--ring); font-size:12.5px; overflow:hidden; white-space:nowrap; }
+  .qt .k { color:var(--muted); padding-left:10px; }
+  .qt .o { color:var(--muted); padding:0 5px; }
+  .qt .v { font-weight:500; }
+  .qt .v.mono { font:500 12px "Geist Mono", monospace; }
+  .qt .x { display:grid; place-items:center; width:26px; height:100%; color:var(--muted); }
+  .qt .x .ms { font-size:15px; }
+  .qt .pad { padding-right:4px; }
+  .and { color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; padding:0 2px; }
+  .grp { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 4px 0 9px; border-radius:10px; box-shadow:inset 0 0 0 1px rgb(255 255 255 / .14); border:1px dashed rgb(255 255 255 / .0); background:rgb(255 255 255 / .02); }
+  .grp > .lbl { color:var(--muted); font-size:11.5px; }
+  .grp .qt { height:26px; }
+  .clear { color:var(--muted); font-size:12.5px; margin-left:4px; }
+  .sum { display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 4px 0 11px; border-radius:8px; background:color-mix(in srgb, var(--primary) 12%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); color:#bfdbfe; font-size:13px; font-weight:500; }
+  .sum .ms { color:#93c5fd; }
+  .sum .x { display:grid; place-items:center; width:24px; height:24px; color:#93c5fd; }
+  .pop { margin-top:8px; width:380px; border-radius:14px; background:#1c1c1c; box-shadow:var(--ring), 0 12px 30px rgb(0 0 0 / .5); padding:12px 14px; }
+  .pop h4 { font-size:12px; color:var(--muted); font-weight:500; margin-bottom:8px; }
+  .pop li { list-style:none; display:flex; gap:8px; align-items:baseline; padding:5px 0; font-size:13px; border-top:1px solid var(--line); }
+  .pop li:first-child { border-top:0; }
+  .pop li .j { width:34px; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  .pop .foot { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
+</style></head><body>
+<header class="page"><h1>Applied filters · mockup 27</h1>
+<p>Today the query builder's conditions show as one long sentence in a single mono pill: "Device type is mobile AND Visited URL contains / A…". It is cut off, hard to read, and you can only clear all of it at once. Example below: Device is Mobile, URL contains /checkout, and (console errors OR request status 404).</p></header>
+
+<section><h2>Today <small>for comparison</small></h2><div class="frames"><div class="frame w1024"><span class="w">1024 px</span><h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div><div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="search" style="flex:0 0 300px"><span class="ms">search</span>Search users<kbd>/</kbd></span><span style="margin-left:auto"></span><span class="btn"><span class="ms">bolt</span>Signals<span class="ms">expand_more</span></span><span class="btn on"><span class="ms">tune</span>More filters<span class="count">4</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div>
+<div class="row"><span class="tag" style="font:12px Geist Mono;padding-right:6px">Device type is mobile AND Visited URL contains /checkout AND (Had cons…<span class="ms">close</span></span></div><div class="table"></div></div></div></section>
+
+<section><h2>A · One tag per condition <small>Recommended</small></h2>
+<p>Each condition is its own small tag: name in grey, value in white, × to remove just that one. Small "and / or" words sit between tags. A group ("Any of") is a framed box holding its own tags. Click a tag to open the builder at that condition. "Clear all" at the end.</p>
+<div class="frames"><div class="frame w1024"><span class="w">1024 px</span><h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div><div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="search" style="flex:0 0 300px"><span class="ms">search</span>Search users<kbd>/</kbd></span><span style="margin-left:auto"></span><span class="btn"><span class="ms">bolt</span>Signals<span class="ms">expand_more</span></span><span class="btn on"><span class="ms">tune</span>More filters<span class="count">4</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div><div class="row" style="gap:6px"><span class="qt"><span class="k">Device</span><span class="o">is</span><span class="v">Mobile</span><span class="x"><span class="ms">close</span></span></span><span class="and">and</span><span class="qt"><span class="k">Visited URL</span><span class="o">contains</span><span class="v mono">/checkout</span><span class="x"><span class="ms">close</span></span></span><span class="and">and</span><span class="grp"><span class="lbl">Any of</span><span class="qt"><span class="k">Had console errors</span><span class="pad"></span><span class="x"><span class="ms">close</span></span></span><span class="and">or</span><span class="qt"><span class="k">Request status</span><span class="o">is</span><span class="v mono">404</span><span class="x"><span class="ms">close</span></span></span><span class="x" style="display:grid;place-items:center;width:22px;color:var(--muted)"><span class="ms" style="font-size:15px">close</span></span></span><span class="clear">Clear all</span></div><div class="table"></div></div>
+<div class="frame w720"><span class="w">720 px · tags wrap onto a second line</span><h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div><div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days</span><span class="search"><span class="ms">search</span>Search users</span><span class="btn"><span class="ms">bolt</span>Signals</span><span class="btn ic on"><span class="ms">tune</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div><div class="row" style="gap:6px"><span class="qt"><span class="k">Device</span><span class="o">is</span><span class="v">Mobile</span><span class="x"><span class="ms">close</span></span></span><span class="and">and</span><span class="qt"><span class="k">Visited URL</span><span class="o">contains</span><span class="v mono">/checkout</span><span class="x"><span class="ms">close</span></span></span><span class="and">and</span><span class="grp"><span class="lbl">Any of</span><span class="qt"><span class="k">Had console errors</span><span class="pad"></span><span class="x"><span class="ms">close</span></span></span><span class="and">or</span><span class="qt"><span class="k">Request status</span><span class="o">is</span><span class="v mono">404</span><span class="x"><span class="ms">close</span></span></span><span class="x" style="display:grid;place-items:center;width:22px;color:var(--muted)"><span class="ms" style="font-size:15px">close</span></span></span><span class="clear">Clear all</span></div><div class="table"></div></div></div>
+<ul class="notes"><li><b>Readable:</b> you see every value without hovering.</li><li><b>Precise:</b> remove one condition without opening the builder.</li><li><b>Cost:</b> a big query (8+ conditions) takes two lines; after 6 tags the rest fold into "+3 more".</li></ul></section>
+
+<section><h2>B · One summary chip <small>Most compact</small></h2>
+<p>One blue chip: "4 conditions · Mobile, /checkout, +2". Click it to see the whole query as a short list, with Edit and Clear buttons.</p>
+<div class="frames"><div class="frame w1024"><span class="w">1024 px · chip clicked</span><h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div><div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="search" style="flex:0 0 300px"><span class="ms">search</span>Search users<kbd>/</kbd></span><span style="margin-left:auto"></span><span class="btn"><span class="ms">bolt</span>Signals<span class="ms">expand_more</span></span><span class="btn on"><span class="ms">tune</span>More filters<span class="count">4</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div><div class="row"><span class="sum"><span class="ms">filter_alt</span>4 conditions<span style="color:var(--muted);font-weight:400">·</span><span style="font-weight:400;color:var(--fg)">Mobile, /checkout, +2</span><span class="x"><span class="ms" style="font-size:15px">close</span></span></span></div><div class="pop"><h4>Sessions that match all of these</h4><ul style="padding:0">
+<li><span class="j"></span><span><span style="color:var(--muted)">Device is</span> Mobile</span></li>
+<li><span class="j">and</span><span><span style="color:var(--muted)">Visited URL contains</span> <code style="font:12px Geist Mono">/checkout</code></span></li>
+<li><span class="j">and</span><span>Any of: <span style="color:var(--muted)">Had console errors</span> <b style="color:var(--muted);font-weight:400">or</b> <span style="color:var(--muted)">Request status is</span> <code style="font:12px Geist Mono">404</code></span></li>
+</ul><div class="foot"><span class="btn" style="height:32px">Clear</span><span class="btn" style="height:32px;background:var(--primary);box-shadow:none">Edit filters</span></div></div></div></div>
+<ul class="notes"><li><b>Always one line,</b> however big the query.</li><li><b>Cost:</b> you must click to see the full query, and removing one condition means opening the builder.</li></ul></section>
+<div style="height:30px"></div></body></html>

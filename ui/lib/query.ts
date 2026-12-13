@@ -107,6 +107,29 @@ function describeCondition(condition: Condition): string {
   return [label, operatorLabels[condition.o] ?? condition.o, condition.v, field?.unit].filter((part) => part !== undefined && part !== "").join(" ");
 }
 
+/**
+ * The short text of a condition's chip: usually just the value ("Mobile", "/checkout", "404"),
+ * with the operator only when it is not a plain match, and the field name only for counts and
+ * yes/no filters. The chip's icon tells which filter it is; describeQuery gives the full words.
+ */
+export function conditionChip(condition: Condition): { text: string; mono?: boolean } {
+  const field = fieldById.get(condition.f);
+  const label = field?.label ?? condition.f;
+  const op = operatorLabels[condition.o] ?? condition.o;
+  if (field?.bare?.includes(condition.o)) {
+    const name = label.replace(/^Had /, "");
+    return { text: condition.o === "did_not" ? "No " + name.toLowerCase() : name[0].toUpperCase() + name.slice(1) };
+  }
+  let value = String(condition.v ?? "");
+  if (field?.kind === "choice" && value) value = value[0].toUpperCase() + value.slice(1);
+  if (field?.unit) value += " " + field.unit;
+  if (condition.f === "event") return { text: (condition.o === "did_not" ? "No " : "") + value, mono: true };
+  if (condition.f === "event_property") return { text: condition.k + " " + op + " " + value, mono: true };
+  if (field?.kind === "number" && condition.o !== "eq") return { text: label + " " + op + " " + value };
+  const plain = condition.o === "is" || condition.o === "eq" || condition.o === "contains";
+  return { text: plain ? value : op + " " + value, mono: field?.mono };
+}
+
 export function describeQuery(group: Group, top = true): string {
   const text = group.c.map((node) => isGroup(node) ? describeQuery(node, false) : describeCondition(node)).join(group.m === "all" ? " AND " : " OR ");
   const wrapped = top && !group.not ? text : "(" + text + ")";

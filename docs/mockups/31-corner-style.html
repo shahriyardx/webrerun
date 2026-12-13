@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="en" class="dark"><head><meta charset="utf-8"><title>WebRerun — One corner style (mockup 31)</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0a;--card:#161616;--field:#1f1f1f;--ring:inset 0 0 0 1px rgb(255 255 255/.1);--fg:#f5f5f5;--muted:#a1a1a1;--primary:#3b82f6;--line:rgb(255 255 255/.08)}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--fg);font:14px/1.45 "Google Sans Flex",system-ui,sans-serif;padding:40px}
+.ms{font-family:"Material Symbols Rounded";font-size:17px;line-height:1}
+h1{font-size:22px;font-weight:600}header p{color:var(--muted);max-width:980px;margin-top:6px}
+.opts{display:flex;gap:30px;margin-top:28px;flex-wrap:wrap}.opt h2{font-size:16px;font-weight:600}.opt>p{color:var(--muted);font-size:13px;margin:4px 0 12px;width:820px}
+.frame{width:820px;padding:20px 22px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line)}
+h3{font-size:24px;font-weight:600;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center}
+.b{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;background:var(--field);box-shadow:var(--ring);font-size:13px;font-weight:500;white-space:nowrap}.b .ms{color:var(--muted)}
+.b.ic{width:34px;padding:0;justify-content:center}.b.on{box-shadow:inset 0 0 0 1px var(--primary);color:#93c5fd}.b.on .ms{color:#93c5fd}.b.pri{background:var(--primary);box-shadow:none;color:#fff}
+.in{display:flex;align-items:center;gap:8px;height:34px;width:280px;padding:0 12px;background:var(--field);color:var(--muted);font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 10px;background:rgb(255 255 255/.06);font-size:12.5px}.chip .ms{font-size:15px;color:var(--muted)}
+.card{background:var(--card);overflow:hidden}.r{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}.r:first-child{border-top:0}
+.r>div{flex:1}.r b{display:block;font-size:13.5px}.r small{color:var(--muted);font-size:12px}
+.av{width:32px;height:32px;border-radius:99px;background:#10b981;display:grid;place-items:center;font-size:12px;font-weight:600}
+.pill{font-size:11.5px;padding:3px 9px;background:rgb(248 113 113/.14);color:#f87171}
+.play{width:32px;height:32px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 18%,transparent);color:#93c5fd}.play .ms{font-variation-settings:"FILL" 1}
+.menu{width:220px;padding:6px;background:#1c1c1c;box-shadow:var(--ring),0 12px 30px rgb(0 0 0/.5)}.menu>div{display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:13px}.menu>div.on{background:rgb(255 255 255/.06)}
+.box{width:15px;height:15px;box-shadow:inset 0 0 0 1.5px var(--muted)}.btnrow{justify-content:flex-end;padding-top:10px!important;gap:6px!important}
+ul{color:var(--muted);font-size:13px;margin:12px 0 0 18px}li{margin:3px 0}li b{color:var(--fg);font-weight:500}
+</style></head><body>
+<header><h1>One corner style · mockup 31</h1><p>Today about 20 different corner sizes are in use: buttons are full pills, the Sessions bar and chips are 8 px, menus 12 px, cards 16 px, and some spots 6, 7, 9, 10 or 14 px. Pick one style; every page then uses only these four sizes.</p></header>
+<div class="opts"><div class="opt"><h2>A · Pill controls</h2><p>Every button, input, chip and tag is a full pill, like the main buttons today. Soft, friendly look.</p><div class="frame">
+<h3>Sessions</h3>
+<div class="row"><span class="b" style="border-radius:999px"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="in" style="border-radius:999px"><span class="ms">search</span>Search users</span><span style="margin-left:auto"></span><span class="b on" style="border-radius:999px"><span class="ms">bolt</span>Signals<span class="ms">expand_more</span></span><span class="b ic" style="border-radius:999px"><span class="ms">tune</span></span></div>
+<div class="row" style="margin-top:8px"><span class="chip" style="border-radius:999px"><span class="ms">smartphone</span>Mobile<span class="ms x">close</span></span><span class="chip" style="border-radius:999px"><span class="ms">link</span>/checkout<span class="ms x">close</span></span></div>
+<div style="display:flex;gap:14px;margin-top:12px;align-items:flex-start">
+<div class="card" style="border-radius:16px;flex:1"><div class="r"><span class="av">DV</span><div><b>Demo Visitor</b><small>visitor@example.test</small></div><span class="pill" style="border-radius:999px">1 error</span><span class="play" style="border-radius:999px"><span class="ms">play_arrow</span></span></div><div class="r"><span class="av" style="background:#6366f1">SH</span><div><b>Shahriyar</b><small>Chrome · Linux</small></div><span class="pill" style="border-radius:999px">2 failed</span><span class="play" style="border-radius:999px"><span class="ms">play_arrow</span></span></div></div>
+<div class="menu" style="border-radius:14px"><div style="border-radius:10px" class="on"><span class="box" style="border-radius:5px"></span>Errors</div><div style="border-radius:10px"><span class="box" style="border-radius:5px"></span>Failed requests</div><div style="border-radius:10px"><span class="box" style="border-radius:5px"></span>Slow pages</div><div class="btnrow"><span class="b" style="border-radius:999px">Cancel</span><span class="b pri" style="border-radius:999px">Apply</span></div></div>
+</div></div>
+<ul><li>Buttons, inputs, chips, tags: <b>999px</b></li><li>Menus and popups: <b>14px</b>, items inside: <b>10px</b></li><li>Cards and panels: <b>16px</b></li><li>Avatars and dots stay round.</li></ul></div><div class="opt"><h2>B · Soft square controls</h2><p>Every button, input, chip and tag has 10 px corners. Calmer and more 'tool-like'; matches cards and menus better.</p><div class="frame">
+<h3>Sessions</h3>
+<div class="row"><span class="b" style="border-radius:10px"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="in" style="border-radius:10px"><span class="ms">search</span>Search users</span><span style="margin-left:auto"></span><span class="b on" style="border-radius:10px"><span class="ms">bolt</span>Signals<span class="ms">expand_more</span></span><span class="b ic" style="border-radius:10px"><span class="ms">tune</span></span></div>
+<div class="row" style="margin-top:8px"><span class="chip" style="border-radius:10px"><span class="ms">smartphone</span>Mobile<span class="ms x">close</span></span><span class="chip" style="border-radius:10px"><span class="ms">link</span>/checkout<span class="ms x">close</span></span></div>
+<div style="display:flex;gap:14px;margin-top:12px;align-items:flex-start">
+<div class="card" style="border-radius:16px;flex:1"><div class="r"><span class="av">DV</span><div><b>Demo Visitor</b><small>visitor@example.test</small></div><span class="pill" style="border-radius:10px">1 error</span><span class="play" style="border-radius:10px"><span class="ms">play_arrow</span></span></div><div class="r"><span class="av" style="background:#6366f1">SH</span><div><b>Shahriyar</b><small>Chrome · Linux</small></div><span class="pill" style="border-radius:10px">2 failed</span><span class="play" style="border-radius:10px"><span class="ms">play_arrow</span></span></div></div>
+<div class="menu" style="border-radius:14px"><div style="border-radius:8px" class="on"><span class="box" style="border-radius:5px"></span>Errors</div><div style="border-radius:8px"><span class="box" style="border-radius:5px"></span>Failed requests</div><div style="border-radius:8px"><span class="box" style="border-radius:5px"></span>Slow pages</div><div class="btnrow"><span class="b" style="border-radius:10px">Cancel</span><span class="b pri" style="border-radius:10px">Apply</span></div></div>
+</div></div>
+<ul><li>Buttons, inputs, chips, tags: <b>10px</b></li><li>Menus and popups: <b>14px</b>, items inside: <b>8px</b></li><li>Cards and panels: <b>16px</b></li><li>Avatars and dots stay round.</li></ul></div></div></body></html>

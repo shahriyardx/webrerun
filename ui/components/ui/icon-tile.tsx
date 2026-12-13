@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 /**
  * The Board UI icon square, as in sc-dash: a colour tone is a solid square lit
@@ -20,9 +20,9 @@ const TONES = {
 export type TileTone = keyof typeof TONES
 
 const SIZES = {
-  sm: "size-8 rounded-[10px] [&_svg]:size-4",
-  md: "size-10 rounded-xl [&_svg]:size-[18px]",
-  lg: "size-11 rounded-2xl [&_svg]:size-5",
+  sm: "size-8 rounded-control [&_svg]:size-4",
+  md: "size-10 rounded-control [&_svg]:size-[18px]",
+  lg: "size-11 rounded-control [&_svg]:size-5",
 } as const
 
 export function IconTile({ tone = "plain", size = "sm", className, children }: {

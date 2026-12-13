@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 // Days are UTC dates written as YYYY-MM-DD, the format the sessions API takes.
 const iso = (date: Date) => date.toISOString().slice(0, 10);
@@ -43,12 +43,12 @@ export function RangeCalendar({ from, to, max, onChange, className }: {
     <div className={cn("grid gap-1", className)}>
       <div className="flex items-center justify-between px-0.5">
         <button type="button" onClick={() => shift(-1)} aria-label="Previous month"
-          className="grid size-7 place-items-center rounded-[7px] text-muted-foreground hover:bg-accent hover:text-foreground">
+          className="grid size-7 place-items-center rounded-item text-muted-foreground hover:bg-accent hover:text-foreground">
           <ChevronLeft className="size-4" />
         </button>
         <span className="text-[13px] font-medium" aria-live="polite">{monthName.format(month)}</span>
         <button type="button" onClick={() => shift(1)} aria-label="Next month" disabled={!!max && iso(month) >= max.slice(0, 8) + "01"}
-          className="grid size-7 place-items-center rounded-[7px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-35 disabled:hover:bg-transparent">
+          className="grid size-7 place-items-center rounded-item text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-35 disabled:hover:bg-transparent">
           <ChevronRight className="size-4" />
         </button>
       </div>
@@ -66,8 +66,8 @@ export function RangeCalendar({ from, to, max, onChange, className }: {
               aria-label={day} title={day}
               className={cn("h-8 font-mono text-[12.5px] tabular-nums transition-colors disabled:opacity-30",
                 inRange && !edge && "bg-primary/12 text-foreground",
-                day === from && "rounded-l-[8px]", day === to && "rounded-r-[8px]",
-                edge ? "bg-primary font-semibold text-primary-foreground" : "rounded-[8px] hover:bg-accent",
+                day === from && "rounded-l-item", day === to && "rounded-r-item",
+                edge ? "bg-primary font-semibold text-primary-foreground" : "rounded-item hover:bg-accent",
                 inRange && !edge && "rounded-none")}>
               {Number(day.slice(8))}
             </button>

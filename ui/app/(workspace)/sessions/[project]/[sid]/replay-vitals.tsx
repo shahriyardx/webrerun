@@ -74,7 +74,7 @@ export function PageWebVitals({ visit, selected, seek }: {
             onClick={() => seek(measurement.ts)}
             aria-pressed={selected === measurement.ts}
             title={vitals[kind].name + ": " + label}
-            className="inline-flex items-center gap-1.5 rounded-sm text-[11.5px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 aria-pressed:text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-item text-[11.5px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 aria-pressed:text-foreground"
           >
             <span className={"size-1.5 rounded-full " + color} aria-hidden />
             <abbr title={vitals[kind].name} className="font-medium no-underline">{kind.toUpperCase()}</abbr>

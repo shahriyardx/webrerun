@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Check } from "lucide-react"
 import { DropdownMenu as Menu } from "radix-ui"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import { floatingSurface, menuItem } from "./menu-styles"
 

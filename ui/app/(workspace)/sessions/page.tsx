@@ -32,7 +32,7 @@ export default function SessionsPage() {
           <Filters key={"filters:" + query} filters={filters}>
             {filters.project && <SavedSearches key={query} project={filters.project} query={query} searches={saved.data ?? []} />}
           </Filters>
-          {sessions.error ? <p role="alert" className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">{sessions.error.message}</p> :
+          {sessions.error ? <p role="alert" className="rounded-card bg-destructive/10 p-4 text-sm text-destructive">{sessions.error.message}</p> :
             sessions.loading ? <Loading shape="rows" /> :
             <div><SessionTable key={"recordings:" + query} initial={initial} filters={filters} /></div>}
         </>

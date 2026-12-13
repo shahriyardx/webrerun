@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" class="dark"><head><meta charset="utf-8"><title>WebRerun — Compact sidebar bottom (mockup 29)</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  :root { --bg:#0a0a0a; --side:#111; --card:#1a1a1a; --line:rgb(255 255 255 / .08); --fg:#f5f5f5; --muted:#a1a1a1; --primary:#3b82f6; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--fg); font:14px/1.45 "Google Sans Flex", system-ui, sans-serif; padding:40px; }
+  .ms { font-family:"Material Symbols Rounded"; font-size:20px; line-height:1; }
+  h1 { font-size:22px; font-weight:600; } header p { color:var(--muted); max-width:900px; margin-top:6px; }
+  .opts { display:flex; gap:36px; margin-top:30px; flex-wrap:wrap; align-items:flex-start; }
+  .opt h2 { font-size:16px; font-weight:600; margin-bottom:4px; } .opt h2 small { color:var(--primary); font-size:12.5px; font-weight:500; margin-left:6px; }
+  .opt p { color:var(--muted); font-size:13px; width:280px; margin-bottom:12px; min-height:58px; }
+  .side { width:264px; height:560px; background:var(--side); border-radius:16px; box-shadow:inset 0 0 0 1px var(--line); padding:14px 12px; display:flex; flex-direction:column; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:600; padding:4px 6px 12px; }
+  .logo { width:30px; height:30px; border-radius:9px; background:linear-gradient(#4f8ff7,#2563eb); display:grid; place-items:center; color:#fff; } .logo .ms { font-size:18px; font-variation-settings:"FILL" 1; }
+  .nav a { display:flex; align-items:center; gap:12px; height:38px; padding:0 10px; border-radius:10px; color:#d4d4d4; text-decoration:none; font-size:14.5px; }
+  .nav a .ms { color:var(--muted); }
+  .nav a.on { background:var(--primary); color:#fff; } .nav a.on .ms { color:#fff; }
+  .search { display:flex; align-items:center; gap:10px; height:38px; padding:0 10px; border-radius:11px; background:var(--card); color:var(--muted); font-size:14px; margin-bottom:10px; }
+  .grow { flex:1; }
+  .proj { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:14px; background:var(--card); }
+  .sq { width:34px; height:34px; border-radius:10px; background:linear-gradient(#4f8ff7,#2563eb); display:grid; place-items:center; font-weight:600; color:#fff; flex:none; }
+  .sq.sm { width:26px; height:26px; border-radius:8px; font-size:12.5px; }
+  .proj b { display:block; font-weight:600; font-size:15px; } .proj small { color:var(--muted); font-size:12.5px; }
+  .proj .ms, .acct .ms { color:var(--muted); margin-left:auto; font-size:18px; }
+  .acct { display:flex; align-items:center; gap:10px; padding:10px; }
+  .av { width:30px; height:30px; border-radius:99px; background:#8b5cf6; display:grid; place-items:center; font-size:13px; font-weight:600; color:#fff; flex:none; }
+  .av.sm { width:26px; height:26px; font-size:12px; }
+  .acct b { display:block; font-weight:500; font-size:13.5px; max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .acct small { color:var(--muted); font-size:12px; }
+  .bar { display:flex; align-items:center; gap:8px; padding:6px; border-radius:14px; background:var(--card); }
+  .bar .pick { display:flex; align-items:center; gap:9px; flex:1; min-width:0; padding:3px 6px; border-radius:10px; }
+  .bar .pick b { font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar .pick .ms { margin-left:auto; color:var(--muted); font-size:18px; }
+  .div { width:1px; height:22px; background:var(--line); }
+  .ic { width:34px; height:34px; display:grid; place-items:center; border-radius:10px; color:var(--muted); }
+  .top-proj { display:flex; align-items:center; gap:9px; height:40px; padding:0 8px; border-radius:11px; box-shadow:inset 0 0 0 1px var(--line); margin-bottom:12px; font-weight:600; }
+  .top-proj .ms { margin-left:auto; color:var(--muted); font-size:18px; }
+  ul { color:var(--muted); font-size:13px; width:280px; margin:12px 0 0 16px; } li { margin:3px 0; } li b { color:var(--fg); font-weight:500; }
+</style></head><body>
+<header><h1>Compact sidebar bottom · mockup 29</h1><p>Today the bottom of the sidebar stacks three things: an Administration link, a big project card (Storefront, Kept 30 days) and the account row. It takes about 190 px and feels heavy. Two tighter layouts; the top of the sidebar is unchanged.</p></header>
+<div class="opts">
+<div class="opt"><h2>Today</h2><p>Three stacked blocks, about 190 px.</p>
+<div class="side"><div class="brand"><span class="logo"><span class="ms">play_arrow</span></span>WebRerun</div><div class="search"><span class="ms">search</span>Quick Search</div>
+<div class="nav"><a><span class="ms">home</span>Overview</a><a class="on"><span class="ms">videocam</span>Sessions</a><a><span class="ms">bug_report</span>Issues</a><a><span class="ms">monitoring</span>Analytics</a><a><span class="ms">folder</span>Projects</a></div><div class="grow"></div>
+<div class="nav"><a><span class="ms">tune</span>Administration</a></div><div style="height:8px"></div>
+<div class="proj"><span class="sq">S</span><div><b>Storefront</b><small>Kept 30 days</small></div><span class="ms">unfold_more</span></div>
+<div class="acct"><span class="av">I</span><div><b>initial@webrerun.example</b><small>● Owner</small></div><span class="ms">more_horiz</span></div></div></div>
+
+<div class="opt"><h2>A · One slim bar <small>Recommended</small></h2><p>Project and account share one 48 px bar. Left: project picker. Right: your avatar opens the account menu. Administration moves into that menu (owners only).</p>
+<div class="side"><div class="brand"><span class="logo"><span class="ms">play_arrow</span></span>WebRerun</div><div class="search"><span class="ms">search</span>Quick Search</div>
+<div class="nav"><a><span class="ms">home</span>Overview</a><a class="on"><span class="ms">videocam</span>Sessions</a><a><span class="ms">bug_report</span>Issues</a><a><span class="ms">monitoring</span>Analytics</a><a><span class="ms">folder</span>Projects</a></div><div class="grow"></div>
+<div class="bar"><span class="pick"><span class="sq sm">S</span><b>Storefront</b><span class="ms">unfold_more</span></span><span class="div"></span><span class="av sm" title="initial@webrerun.example · Owner">I</span></div></div>
+<ul><li><b>About 48 px</b> instead of 190 px.</li><li>"Kept 30 days" moves into the project menu.</li><li>Account menu: email and role at the top, then Administration, Account settings, Theme, Sign out.</li></ul></div>
+
+<div class="opt"><h2>B · Project at the top</h2><p>The project picker moves to the top, under the logo, like a workspace switcher. The bottom is only the account row; Administration stays as a nav item.</p>
+<div class="side"><div class="brand"><span class="logo"><span class="ms">play_arrow</span></span>WebRerun</div>
+<div class="top-proj"><span class="sq sm">S</span>Storefront<span class="ms">unfold_more</span></div><div class="search"><span class="ms">search</span>Quick Search</div>
+<div class="nav"><a><span class="ms">home</span>Overview</a><a class="on"><span class="ms">videocam</span>Sessions</a><a><span class="ms">bug_report</span>Issues</a><a><span class="ms">monitoring</span>Analytics</a><a><span class="ms">folder</span>Projects</a><a><span class="ms">tune</span>Administration</a></div><div class="grow"></div>
+<div class="acct" style="border-top:1px solid var(--line);padding-top:12px"><span class="av sm">I</span><div><b>initial@webrerun.example</b><small>● Owner</small></div><span class="ms">more_horiz</span></div></div>
+<ul><li>The project you are looking at sits next to the data it scopes.</li><li>Bottom is one row, about 50 px.</li><li>Cost: the top gets one more row.</li></ul></div>
+</div></body></html>

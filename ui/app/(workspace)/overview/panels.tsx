@@ -147,7 +147,7 @@ function Rankings({ entries, errors = false }: { entries: { label: string; value
       {entries.map(({ label, value, href }) => (
         <li key={label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
           {href ? (
-            <Link to={href} className="truncate rounded-sm font-mono text-xs hover:text-primary hover:underline" title={label}>{label}</Link>
+            <Link to={href} className="truncate rounded-item font-mono text-xs hover:text-primary hover:underline" title={label}>{label}</Link>
           ) : <span className="truncate font-mono text-xs" title={label}>{label}</span>}
           <span className="text-[12.5px] font-semibold tabular-nums">{integer.format(value)}</span>
           <Meter width={percentage(share(value, top))} className={errors ? "bg-destructive" : undefined} />
@@ -196,7 +196,7 @@ export function TopErrors({ errors, affected, filters, days }: {
       <div className="flex flex-wrap items-center gap-2 border-t border-foreground/7 py-2.5 pr-3.5 pl-5 text-[13px] text-muted-foreground">
         <span>{integer.format(affected)} {affected === 1 ? "session" : "sessions"} had errors</span>
         <Link to={sessionListHref({ ...filters, errors: "true" })}
-          className="ml-auto inline-flex items-center gap-0.5 rounded-sm font-medium text-primary hover:underline">
+          className="ml-auto inline-flex items-center gap-0.5 rounded-item font-medium text-primary hover:underline">
           Open sessions<ArrowRight className="size-4" aria-hidden />
         </Link>
       </div>
@@ -281,7 +281,7 @@ export function StorageBreakdown({ storage }: { storage: Storage }) {
         </div>
         <dl className="grid grid-cols-2 gap-2 @lg:grid-cols-4">
           {facts.map(([label, value, swatch]) => (
-            <div key={label} className="rounded-xl bg-surface-box px-3 py-2">
+            <div key={label} className="rounded-menu bg-surface-box px-3 py-2">
               <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {swatch && <span className={cn("size-2 shrink-0 rounded-xs", swatch)} aria-hidden />}{label}
               </dt>

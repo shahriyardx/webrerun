@@ -4,7 +4,7 @@ import {
   Check, ChevronDown, ChevronUp, CircleAlert, CircleDot, Code, CodeXml, FileCode, Globe, Info, Key, Laptop, Link, Package, Plus,
   SquareTerminal, Trash2, User, X,
 } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -155,7 +155,7 @@ function ProjectEditor({ project, ingest, sessions, onCreated, children }: {
   return <>
     {project?.key && ingest && <InstallCard id={id} ingest={ingest} projectKey={project.key} sessions={sessions} />}
     {!project && (
-      <p className="flex items-center gap-2 rounded-xl bg-surface-box px-4 py-3 text-[13px] text-muted-foreground">
+      <p className="flex items-center gap-2 rounded-menu bg-surface-box px-4 py-3 text-[13px] text-muted-foreground">
         <Info className="size-[18px] shrink-0" />The install code and project key appear here once the project is created.
       </p>
     )}
@@ -212,7 +212,7 @@ function ProjectEditor({ project, ingest, sessions, onCreated, children }: {
     </Section>
     {children}
     {project && (isDirty || state.message) && (
-      <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-2.5 rounded-xl bg-popover py-2.5 pr-3 pl-[18px] text-[13px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent),0_12px_32px_-12px_rgb(0_0_0/0.45)] animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+      <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-2.5 rounded-menu bg-popover py-2.5 pr-3 pl-[18px] text-[13px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent),0_12px_32px_-12px_rgb(0_0_0/0.45)] animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
         {isDirty ? <>
           <FooterStatus state={{ error: state.error }}>
             <span className="size-[7px] shrink-0 rounded-full bg-primary" />
@@ -262,7 +262,7 @@ function InstallCard({ id, ingest, projectKey, sessions }: { id: string; ingest:
           </div>
         </div>
         {(!fresh || !open) && (
-          <span className="inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-full bg-surface-box pr-1 pl-3 text-xs text-muted-foreground max-sm:order-last max-sm:h-11 max-sm:basis-full max-sm:rounded-[14px] max-sm:pl-3.5">
+          <span className="inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-control bg-surface-box pr-1 pl-3 text-xs text-muted-foreground max-sm:order-last max-sm:h-11 max-sm:basis-full max-sm:pl-3.5">
             <span className="whitespace-nowrap">Project key</span><span className="min-w-0 flex-1 truncate font-mono text-foreground">{projectKey}</span>
             <CopyButton text={projectKey} label="Copy project key" variant="ghost" className="h-6 px-2 text-xs max-sm:h-8" />
           </span>
@@ -322,7 +322,7 @@ function OriginsField({ id, form }: { id: string; form: ProjectForm }) {
   const error = form.formState.errors.origin;
   return <>
     {list.items.length > 0 && (
-      <ul className="overflow-hidden rounded-xl shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent)]">
+      <ul className="overflow-hidden rounded-menu shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent)]">
         {list.items.map((origin) => {
           const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(origin);
           return (
@@ -357,7 +357,7 @@ function PathsField({ id, form }: { id: string; form: ProjectForm }) {
     <div>
       <div className="flex flex-wrap items-center gap-2">
         {list.items.map((path) => (
-          <span key={path} className="inline-flex h-8 items-center overflow-hidden rounded-full bg-(--quiet-bg) text-[13px] shadow-(--quiet-ring) transition-shadow hover:shadow-(--quiet-hover)">
+          <span key={path} className="inline-flex h-8 items-center overflow-hidden rounded-control bg-(--quiet-bg) text-[13px] shadow-(--quiet-ring) transition-shadow hover:shadow-(--quiet-hover)">
             <span className="pr-1 pl-3 font-mono font-medium">{path}</span>
             <button type="button" aria-label={"Remove " + path} onClick={() => list.remove(path)}
               className="grid h-full place-items-center pr-2.5 pl-1 text-muted-foreground hover:text-destructive"><X className="size-4" /></button>
@@ -365,7 +365,7 @@ function PathsField({ id, form }: { id: string; form: ProjectForm }) {
         ))}
         {adding || error ? (
           <input autoFocus aria-label="Page path" placeholder="/checkout" {...invalid(id, error)} {...draft}
-            className={cn("h-8 w-40 rounded-full px-3 font-mono text-[13px] outline-none placeholder:text-muted-foreground", fieldSurface)}
+            className={cn("h-8 w-40 rounded-control px-3 font-mono text-[13px] outline-none placeholder:text-muted-foreground", fieldSurface)}
             onBlur={(event) => {
               void draft.onBlur(event);
               // A valid path is added when the box is left; a wrong one stays open with its error.
@@ -397,7 +397,7 @@ function RateField({ id, form }: { id: string; form: ProjectForm }) {
             style={{ "--v": percent + "%" } as React.CSSProperties}
             className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[linear-gradient(to_right,var(--primary)_var(--v),color-mix(in_srgb,var(--foreground)_12%,transparent)_var(--v))] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_0_0_1px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.3),0_0_0_5px_color-mix(in_srgb,var(--primary)_12%,transparent)] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_0_0_1px_rgb(0_0_0/0.14),0_1px_3px_rgb(0_0_0/0.3),0_0_0_5px_color-mix(in_srgb,var(--primary)_12%,transparent)]" />
         </div>
-        <label className={cn("flex h-10 w-24 items-center justify-end gap-1 rounded-full px-3.5 font-mono text-sm font-medium", fieldSurface)}>
+        <label className={cn("flex h-10 w-24 items-center justify-end gap-1 rounded-control px-3.5 font-mono text-sm font-medium", fieldSurface)}>
           <input type="number" step="any" aria-label="Record rate (%)" {...invalid(id, error)} {...form.register("sample_rate", { valueAsNumber: true })}
             className={cn("w-full min-w-0 bg-transparent text-right outline-none", noSpinner)} />
           <span className="text-muted-foreground">%</span>

@@ -55,7 +55,7 @@ export function FunnelBuilder({ project, days, steps: initial, ranges, ran }: {
   ])));
   return (
     // Phones: one column, with range and Run moved under the steps (flex order; the header box becomes display: contents).
-    <form onSubmit={run} noValidate className="overflow-hidden rounded-2xl bg-surface shadow-(--hairline) max-sm:flex max-sm:flex-col">
+    <form onSubmit={run} noValidate className="overflow-hidden rounded-card bg-surface shadow-(--hairline) max-sm:flex max-sm:flex-col">
       <div className="flex flex-wrap items-center gap-3 px-[22px] pt-5 pb-0.5 max-sm:contents">
         <div className="min-w-0 max-sm:px-4 max-sm:pt-4">
           <h3 className="text-base font-semibold tracking-[-0.01em]">Funnel steps</h3>
@@ -74,16 +74,16 @@ export function FunnelBuilder({ project, days, steps: initial, ranges, ran }: {
               <li key={field.id} className="flex items-start gap-[3px] max-sm:flex-col max-sm:items-stretch">
                 {i > 0 && <><ArrowRight aria-hidden className="mt-3 size-[18px] text-foreground/28 max-sm:hidden" /><Connector /></>}
                 <div className="max-sm:[&>[role=alert]]:ml-10">
-                  <span className="inline-flex h-[42px] items-center gap-2 rounded-full bg-(--quiet-bg) px-[5px] shadow-(--quiet-ring) transition-shadow focus-within:shadow-(--quiet-hover) hover:shadow-(--quiet-hover) max-sm:flex max-sm:gap-2.5 max-sm:bg-transparent max-sm:px-0 max-sm:shadow-none!">
+                  <span className="inline-flex h-[42px] items-center gap-2 rounded-control bg-(--quiet-bg) px-[5px] shadow-(--quiet-ring) transition-shadow focus-within:shadow-(--quiet-hover) hover:shadow-(--quiet-hover) max-sm:flex max-sm:gap-2.5 max-sm:bg-transparent max-sm:px-0 max-sm:shadow-none!">
                     <span aria-hidden className="grid size-[30px] shrink-0 place-items-center rounded-full bg-primary bg-linear-to-b from-white/18 to-black/6 text-[13px] font-semibold text-primary-foreground tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]">{i + 1}</span>
                     <input maxLength={512} title="A page path such as /checkout"
                       aria-label={`Step ${i + 1} page path`} placeholder={["/products", "/cart", "/checkout"][i] ?? "/path"}
                       size={Math.max(8, Math.min(32, length + 1))} spellCheck={false} autoComplete="off"
                       {...invalid(id, error)} {...form.register(`steps.${i}.path`)}
-                      className="min-w-0 bg-transparent font-mono text-[12.5px] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground max-sm:h-[42px] max-sm:flex-1 max-sm:rounded-full max-sm:bg-(--quiet-bg) max-sm:px-3.5 max-sm:text-[13px] max-sm:shadow-(--quiet-ring) max-sm:transition-shadow max-sm:hover:shadow-(--quiet-hover) max-sm:focus:shadow-(--quiet-hover)" />
+                      className="min-w-0 bg-transparent font-mono text-[12.5px] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground max-sm:h-[42px] max-sm:flex-1 max-sm:rounded-control max-sm:bg-(--quiet-bg) max-sm:px-3.5 max-sm:text-[13px] max-sm:shadow-(--quiet-ring) max-sm:transition-shadow max-sm:hover:shadow-(--quiet-hover) max-sm:focus:shadow-(--quiet-hover)" />
                     <button type="button" disabled={fields.length <= 2} onClick={() => remove(i)}
                       title={fields.length <= 2 ? "A funnel needs at least two steps" : "Remove step"} aria-label={`Remove step ${i + 1}`}
-                      className="grid size-[26px] shrink-0 place-items-center rounded-full text-muted-foreground max-sm:size-9 transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35">
+                      className="grid size-[26px] shrink-0 place-items-center rounded-control text-muted-foreground max-sm:size-9 transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35">
                       <X className="size-4" />
                     </button>
                   </span>
@@ -96,8 +96,8 @@ export function FunnelBuilder({ project, days, steps: initial, ranges, ran }: {
             <li className="max-sm:flex max-sm:flex-col">
               <Connector />
               <button type="button" onClick={() => append({ path: "" })} title="Add step (up to 8)" aria-label="Add step"
-                className="ml-1.5 inline-flex size-[42px] items-center justify-center rounded-full text-primary shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--primary)_35%,transparent)] transition hover:bg-primary/12 focus-visible:outline-2 focus-visible:outline-ring max-sm:ml-0 max-sm:w-auto max-sm:justify-start max-sm:gap-2.5 max-sm:self-start max-sm:pr-3 max-sm:text-[13.5px] max-sm:font-medium max-sm:shadow-none">
-                <span className="contents max-sm:grid max-sm:size-[30px] max-sm:place-items-center max-sm:rounded-full max-sm:shadow-[inset_0_0_0_1.5px_var(--primary)]"><Plus className="size-[19px] max-sm:size-4" /></span>
+                className="ml-1.5 inline-flex size-[42px] items-center justify-center rounded-control text-primary shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--primary)_35%,transparent)] transition hover:bg-primary/12 focus-visible:outline-2 focus-visible:outline-ring max-sm:ml-0 max-sm:w-auto max-sm:justify-start max-sm:gap-2.5 max-sm:self-start max-sm:pr-3 max-sm:text-[13.5px] max-sm:font-medium max-sm:shadow-none">
+                <span className="contents max-sm:grid max-sm:size-[30px] max-sm:place-items-center max-sm:rounded-control max-sm:shadow-[inset_0_0_0_1.5px_var(--primary)]"><Plus className="size-[19px] max-sm:size-4" /></span>
                 <span className="sm:hidden">Add step</span>
               </button>
             </li>
@@ -144,13 +144,13 @@ export function ClickMapForm({ project, days, path, device, pages }: {
   const anchor = useRef<HTMLLabelElement>(null);
   const matches = pages.filter(({ url }) => value === path || url.includes(value));
   return (
-    <form noValidate className="relative z-[5] rounded-2xl bg-surface shadow-(--hairline)"
+    <form noValidate className="relative z-[5] rounded-card bg-surface shadow-(--hairline)"
       onSubmit={form.handleSubmit((values) => navigate(clickMapHref(project, values.days, values.device, values.path)))}>
       <div className="flex flex-wrap items-start gap-2.5 p-3">
         <div className="max-w-full">
           <Popover open={open && pages.length > 0} onOpenChange={setOpen}>
             <PopoverAnchor asChild>
-              <label ref={anchor} className="group/page inline-flex h-[38px] max-w-full min-w-[300px] cursor-text items-center gap-2 rounded-full bg-(--quiet-bg) pr-3.5 pl-3 text-sm font-medium shadow-(--quiet-ring) transition-shadow focus-within:text-primary focus-within:shadow-(--quiet-hover) hover:shadow-(--quiet-hover)">
+              <label ref={anchor} className="group/page inline-flex h-[38px] max-w-full min-w-[300px] cursor-text items-center gap-2 rounded-control bg-(--quiet-bg) pr-3.5 pl-3 text-sm font-medium shadow-(--quiet-ring) transition-shadow focus-within:text-primary focus-within:shadow-(--quiet-hover) hover:shadow-(--quiet-hover)">
                 <AppWindow className="size-[18px] text-muted-foreground group-focus-within/page:text-primary" />
                 <span className="text-muted-foreground">Page</span>
                 <input maxLength={512} title="A page path such as /checkout"

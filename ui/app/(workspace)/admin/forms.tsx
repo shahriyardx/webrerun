@@ -5,7 +5,7 @@ import {
   Search, ShieldUser, Trash2, TriangleAlert, User, UserMinus, UserPlus, UserX,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,9 +44,9 @@ function Stepper({ setting, form, id }: { setting: Setting; form: UseFormReturn<
     const next = Number.isFinite(value) ? Math.round(value) + by : min;
     form.setValue(name, Math.min(max, Math.max(min, next)), { shouldDirty: true, shouldValidate: true });
   };
-  const button = "grid h-full w-[38px] place-items-center rounded-full text-muted-foreground transition-colors hover:text-primary [&_svg]:size-[18px]";
+  const button = "grid h-full w-[38px] place-items-center rounded-control text-muted-foreground transition-colors hover:text-primary [&_svg]:size-[18px]";
   return (
-    <div className={cn("inline-flex h-10 w-fit items-center rounded-full", fieldSurface)}>
+    <div className={cn("inline-flex h-10 w-fit items-center rounded-control", fieldSurface)}>
       <button type="button" className={button} aria-label={"Decrease " + label.toLowerCase()} onClick={() => step(-1)}><Minus /></button>
       <input type="number" aria-label={label + " (" + unit + ")"} {...invalid(id, form.formState.errors[name])} {...form.register(name, { valueAsNumber: true })}
         className={cn("w-14 bg-transparent text-center font-mono text-sm font-medium tabular-nums outline-none", noSpinner)} />
@@ -171,7 +171,7 @@ function ProjectPicker({ projects, value, onChange }: { projects: ProjectOption[
   return (
     <div className="flex flex-wrap gap-2">
       {projects.map((project) => (
-        <label key={project.id} className="flex h-8 cursor-pointer items-center gap-2 rounded-lg pr-3 pl-2.5 text-[13px] font-medium shadow-(--quiet-ring) transition has-data-[state=checked]:shadow-[0_0_0_1.5px_var(--primary)]">
+        <label key={project.id} className="flex h-8 cursor-pointer items-center gap-2 rounded-control pr-3 pl-2.5 text-[13px] font-medium shadow-(--quiet-ring) transition has-data-[state=checked]:shadow-[0_0_0_1.5px_var(--primary)]">
           <Checkbox checked={value.includes(project.id)} className="size-4 rounded-[5px]"
             onCheckedChange={(checked) => onChange(checked ? [...value, project.id] : value.filter((id) => id !== project.id))} />
           {project.name}
@@ -230,7 +230,7 @@ function AddMemberDialog({ projects, open, onOpenChange }: { projects: ProjectOp
             <legend className={fieldLabel}>Role</legend>
             <div className="grid gap-2">
               {(Object.keys(roleLabels) as Role[]).map((value) => (
-                <label key={value} className="grid cursor-pointer grid-cols-[18px_minmax(0,1fr)] gap-2.5 rounded-[10px] px-3 py-[11px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent)] transition has-checked:bg-primary/10 has-checked:shadow-[0_0_0_1.5px_var(--primary)]">
+                <label key={value} className="grid cursor-pointer grid-cols-[18px_minmax(0,1fr)] gap-2.5 rounded-control px-3 py-[11px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent)] transition has-checked:bg-primary/10 has-checked:shadow-[0_0_0_1.5px_var(--primary)]">
                   <input type="radio" value={value} {...form.register("role")}
                     className="mt-0.5 size-4 cursor-pointer appearance-none rounded-full shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--foreground)_30%,transparent)] outline-none checked:shadow-[inset_0_0_0_4.5px_var(--primary)] focus-visible:ring-3 focus-visible:ring-ring/50" />
                   <span>
@@ -336,10 +336,10 @@ function ProjectChips({ member, projects }: { member: Member; projects: ProjectO
   }
   const names = projects.filter((project) => member.project_ids?.includes(project.id)).map((project) => project.name);
   if (!names.length) {
-    return <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-warning/14 px-2 text-[12.5px] text-warning"><TriangleAlert className="size-3.5" />No projects</span>;
+    return <span className="inline-flex h-6 items-center gap-1.5 rounded-control bg-warning/14 px-2 text-[12.5px] text-warning"><TriangleAlert className="size-3.5" />No projects</span>;
   }
   // Phones: plain comma-separated names in the row's facts line.
-  const chip = "inline-flex h-6 max-w-full items-center truncate rounded-md bg-surface-box px-2 text-[12.5px] max-sm:h-auto max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground max-sm:not-last:after:content-[',']";
+  const chip = "inline-flex h-6 max-w-full items-center truncate rounded-control bg-surface-box px-2 text-[12.5px] max-sm:h-auto max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground max-sm:not-last:after:content-[',']";
   return (
     <span className="flex min-w-0 flex-wrap gap-1.5">
       {names.slice(0, 3).map((name) => <span key={name} className={chip}>{name}</span>)}
@@ -485,7 +485,7 @@ export function UserDeleteForm({ projects, zone }: { projects: ProjectOption[]; 
       <FieldMessage id={id + "-identifier"} error={errors.identifier} />
     </div>
     {state.message && (
-      <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-box px-3.5 py-2.5 text-[13px]">
+      <div role="status" className="flex flex-wrap items-center gap-2 rounded-control bg-surface-box px-3.5 py-2.5 text-[13px]">
         <CircleCheck className="size-[18px] shrink-0 text-success" />{state.message}
         {Boolean(state.skipped?.length) && <>
           <span className="text-muted-foreground">{state.skipped?.length === 1 ? "1 live session skipped:" : state.skipped?.length + " live sessions skipped:"}</span>

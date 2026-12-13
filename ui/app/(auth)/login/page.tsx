@@ -60,7 +60,7 @@ export default function LoginPage() {
     <AuthCard note="Need an account? Ask your admin.">
       <form onSubmit={submit} noValidate className="grid gap-4">
         {error && (
-          <p role="alert" className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2.5 text-[13px] text-destructive">
+          <p role="alert" className="flex items-center gap-2 rounded-control bg-destructive/10 px-3 py-2.5 text-[13px] text-destructive">
             <CircleAlert className="size-4 shrink-0" aria-hidden />{error}
           </p>
         )}

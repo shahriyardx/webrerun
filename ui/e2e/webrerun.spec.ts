@@ -259,7 +259,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await page.screenshot({ path: testInfo.outputPath("click-map.png"), fullPage: true });
     await elements.getByRole("link", { name: /Track checkout/ }).click();
     await expect(page).toHaveURL(/clicked_element/);
-    await expect(page.getByRole("button", { name: /^Edit query: Clicked element is button#checkout AND Visited URL contains \/$/ })).toBeVisible();
+    await expect(page.getByRole("group", { name: /^Query: Clicked element is button#checkout AND Visited URL contains \/$/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Demo Visitor/ })).toBeVisible();
   });
 
@@ -277,10 +277,10 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await expect(row.getByText(/^1 (error|failed)$/)).toHaveCount(2);
     await page.screenshot({ path: testInfo.outputPath("sessions.png") });
 
-    await page.getByRole("button", { name: "Rage clicks", exact: true }).click();
-    await expect(page).toHaveURL(/rage_clicks=true/);
-    await page.getByRole("button", { name: "Dead clicks", exact: true }).click();
-    await expect(page).toHaveURL(/dead_clicks=true/);
+    await page.getByRole("button", { name: "Signals", exact: true }).click();
+    await page.getByRole("button", { name: "Slow pages", exact: true }).click();
+    await expect(page).toHaveURL(/slow=true/);
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "More filters", exact: true }).click();
     const builder = page.getByRole("region", { name: "Query builder" });
     const first = builder.getByRole("group", { name: "Condition", exact: true }).first();
@@ -303,7 +303,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await clicked.getByLabel("Value").fill("Track checkout");
     await builder.getByRole("button", { name: "Apply" }).click();
     await expect(page).toHaveURL(/[?&]q=/);
-    await expect(page.getByRole("button", { name: /^Edit query: Event checkout_started AND \(Had console errors OR Request status is 404\) AND Clicked element contains Track checkout$/ })).toBeVisible();
+    await expect(page.getByRole("group", { name: /^Query: Event checkout_started AND \(Had console errors OR Request status is 404\) AND Clicked element contains Track checkout$/ })).toBeVisible();
     await expect(row).toBeVisible();
     await page.getByRole("button", { name: "Saved searches", exact: true }).click();
     await page.getByRole("button", { name: "Save current search…" }).click();

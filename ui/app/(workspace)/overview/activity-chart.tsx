@@ -33,7 +33,7 @@ function DayTip({ active, payload, daily }: TooltipContentProps & { daily: boole
   if (!active || !row) return null;
   const rate = share(row.errors, row.sessions);
   return (
-    <div className="grid gap-1 rounded-xl bg-popover px-3 py-2 text-xs whitespace-nowrap text-popover-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent),0_12px_32px_-12px_rgb(0_0_0/.35)]">
+    <div className="grid gap-1 rounded-menu bg-popover px-3 py-2 text-xs whitespace-nowrap text-popover-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent),0_12px_32px_-12px_rgb(0_0_0/.35)]">
       <b className="font-semibold">{daily ? weekdayFormat.format(row.start) : hourFormat.format(row.start) + " UTC"}</b>
       {row.note && <span className="text-muted-foreground">{row.note}</span>}
       <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -93,7 +93,7 @@ export function ActivityChart({ data, daily }: { data: ActivityHour[]; daily: bo
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <p className="grid h-full place-items-center rounded-xl bg-surface-box px-4 text-center text-sm text-muted-foreground">No sessions started in this period.</p>
+            <p className="grid h-full place-items-center rounded-menu bg-surface-box px-4 text-center text-sm text-muted-foreground">No sessions started in this period.</p>
           )}
         </div>
       </CardContent>

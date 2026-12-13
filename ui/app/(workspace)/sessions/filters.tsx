@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { Calendar, Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
-import { cn } from "cn";
+import { Calendar, Check, ChevronDown, Search, SlidersHorizontal, X, Zap } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -10,14 +10,17 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { RangeCalendar } from "@/components/ui/range-calendar";
 import { sessionQuery, type SessionFilters } from "@/lib/filters";
 import { useZodForm } from "@/lib/form";
-import { decodeQuery, describeQuery, encodeQuery, fromFlat } from "@/lib/query";
+import { decodeQuery, encodeQuery, fromFlat } from "@/lib/query";
 import { QueryBuilder } from "./query-builder";
+import { QueryTags, softChip, softRemove } from "./query-tags";
 
 type Key = keyof SessionFilters;
 
-// The five signals people filter by most: one click each, applied at once.
-const toggles: [Key, string][] = [
-  ["errors", "Errors"], ["failed", "Failed requests"], ["rage_clicks", "Rage clicks"], ["dead_clicks", "Dead clicks"], ["slow", "Slow pages"],
+// The signals people filter by most, ticked in the Signals menu; the dot matches the list's badge colour.
+const toggles: { key: Key; label: string; dot: string }[] = [
+  { key: "errors", label: "Errors", dot: "bg-destructive" },
+  { key: "failed", label: "Failed requests", dot: "bg-amber-400" },
+  { key: "slow", label: "Slow pages", dot: "bg-violet-400" },
 ];
 // Old flat filters still in some links and saved searches; the builder takes them over when it opens.
 const flatChips: { key: Key; label: string; chip: string }[] = [
@@ -41,20 +44,55 @@ const presets = [
 ];
 
 // Compact 32px controls from the approved mockup (13-session-filters, option C).
-export const barButton = "h-8 gap-1.5 rounded-[8px] px-2.5 text-[13px] [&_svg:not([class*='size-'])]:size-[17px]";
-export const barMenu = "rounded-[12px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent),0_18px_40px_-12px_rgb(0_0_0/0.28)] dark:shadow-[0_0_0_1px_oklch(1_0_0/12%),0_18px_40px_-12px_rgb(0_0_0/0.75)]";
-export const barMenuItem = "flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-[7px] px-2 text-left text-[13px] whitespace-nowrap outline-none hover:bg-accent focus-visible:bg-accent dark:hover:bg-[oklch(0.275_0_0)] dark:focus-visible:bg-[oklch(0.275_0_0)] [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-muted-foreground";
+export const barButton = "h-8 gap-1.5 rounded-control px-2.5 text-[13px] [&_svg:not([class*='size-'])]:size-[17px]";
+export const barMenu = "rounded-menu shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent),0_18px_40px_-12px_rgb(0_0_0/0.28)] dark:shadow-[0_0_0_1px_oklch(1_0_0/12%),0_18px_40px_-12px_rgb(0_0_0/0.75)]";
+export const barMenuItem = "flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-item px-2 text-left text-[13px] whitespace-nowrap outline-none hover:bg-accent focus-visible:bg-accent dark:hover:bg-[oklch(0.275_0_0)] dark:focus-visible:bg-[oklch(0.275_0_0)] [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-muted-foreground";
 export const barMenuHeading = "px-2 pt-1.5 pb-1 text-[11.5px] font-medium text-muted-foreground";
-const field = "flex h-8 cursor-text items-center gap-2 rounded-[8px] bg-field px-2.5 text-muted-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:shadow-(--quiet-hover) [&_svg]:size-[17px] [&_svg]:shrink-0";
+const field = "flex h-8 cursor-text items-center gap-2 rounded-control bg-field px-2.5 text-muted-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:shadow-(--quiet-hover) [&_svg]:size-[17px] [&_svg]:shrink-0";
 const bare = "w-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden";
 const keyHint = "h-[18px] bg-surface-high px-1.5 font-normal text-muted-foreground shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)]";
 // The user search; an empty box removes the filter. The input's maxLength keeps it within what the API takes.
 const searchSchema = z.object({ user: z.string().trim().transform((user) => user || undefined) });
 
-const separator = <span aria-hidden className="mx-[3px] h-5 w-px bg-border max-sm:hidden" />;
-// Phones: search, More filters and the saved-search bookmark share the first row (negative order);
-// the date and quick toggles follow as one sideways-scrolling chip row.
-const chip = "max-sm:h-9 max-sm:shrink-0 max-sm:rounded-full max-sm:px-3";
+// One row (mockup 26, option B): date, search, Signals, More filters, saved searches. Turned-on
+// filters show as removable tags on the line under it. Phones put search and the icon buttons first.
+const chip = "max-sm:h-10 max-sm:shrink-0 max-sm:px-3";
+const iconOnPhone = "max-sm:size-10 max-sm:px-0";
+// Turned-on filters are soft chips, the same as the query's (mockup 28, option D).
+const tag = softChip;
+const tagRemove = softRemove;
+const count = "grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-[5px] text-[11px] font-semibold text-primary-foreground tabular-nums";
+
+function Signals({ filters, go }: { filters: SessionFilters; go: (next: SessionFilters) => void }) {
+  const on = toggles.filter(({ key }) => enabled(filters[key])).length;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="sm" aria-label={on ? "Signals, " + on + " on" : "Signals"}
+          className={cn(barButton, iconOnPhone, on > 0 && "text-primary shadow-[0_0_0_1px_color-mix(in_srgb,var(--primary)_55%,transparent)] [&_svg:not([class*='text-'])]:text-primary")}>
+          <Zap /><span className="max-sm:sr-only">Signals</span>
+          {on > 0 && <span aria-hidden className={cn(count, "max-sm:absolute max-sm:-top-1 max-sm:-right-1")}>{on}</span>}
+          <ChevronDown className="-mr-[3px] -ml-0.5 max-sm:hidden" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={6} className={cn(barMenu, "grid w-[230px] gap-0.5 p-1.5")}>
+        <p className={barMenuHeading}>Show only sessions with</p>
+        {toggles.map(({ key, label, dot }) => {
+          const pressed = enabled(filters[key]);
+          return (
+            <button key={key} type="button" aria-pressed={pressed} className={barMenuItem}
+              onClick={() => go({ ...filters, [key]: pressed ? undefined : "true" })}>
+              <span aria-hidden className={cn("grid size-4 shrink-0 place-items-center rounded-[5px]", pressed ? "bg-primary text-primary-foreground" : "shadow-[inset_0_0_0_1.5px_var(--muted-foreground)]")}>
+                {pressed && <Check className="size-3! text-primary-foreground" />}
+              </span>
+              <span aria-hidden className={cn("size-[7px] shrink-0 rounded-full", dot)} />{label}
+            </button>
+          );
+        })}
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function DateRange({ filters, go }: { filters: SessionFilters; go: (next: SessionFilters) => void }) {
   const [from, setFrom] = useState(filters.from ?? "");
@@ -80,7 +118,7 @@ function DateRange({ filters, go }: { filters: SessionFilters; go: (next: Sessio
         <RangeCalendar from={from} to={to} max={day(0)} className="px-1" onChange={(start, end) => { setFrom(start); setTo(end); }} />
         <div className="flex items-center gap-2 px-2 pt-2 pb-0.5 text-[11.5px] text-muted-foreground">
           <span className="font-mono tabular-nums">{from && to ? (from === to ? from : from + " → " + to) : "Pick a start day"}</span>
-          <Button type="button" size="sm" className="ml-auto h-7 rounded-[8px] px-2.5 text-[13px]" disabled={!from || !to} onClick={() => go({ ...filters, from, to })}>Apply</Button>
+          <Button type="button" size="sm" className="ml-auto h-7 px-2.5 text-[13px]" disabled={!from || !to} onClick={() => go({ ...filters, from, to })}>Apply</Button>
         </div>
       </PopoverContent>
     </Popover>
@@ -94,9 +132,9 @@ export function Filters({ filters, children }: { filters: SessionFilters; childr
   const userField = useRef<HTMLInputElement>(null);
   const go = (next: SessionFilters) => navigate("/sessions?" + sessionQuery(next));
   const applied = flatChips.filter(({ key }) => filters[key]);
+  const signals = toggles.filter(({ key }) => enabled(filters[key]));
   const [building, setBuilding] = useState(false);
   const query = decodeQuery(filters.q);
-  const summary = query ? describeQuery(query) : "";
 
   useEffect(() => {
     const slash = (event: globalThis.KeyboardEvent) => {
@@ -119,56 +157,44 @@ export function Filters({ filters, children }: { filters: SessionFilters; childr
     <>
     <form aria-label="Search sessions" onSubmit={submit} noValidate
       className="relative z-10 mb-3 flex animate-in flex-wrap items-center gap-1.5 duration-500 fade-in-0 slide-in-from-bottom-[6px] max-sm:gap-2">
-      <div className="contents max-sm:-mx-4 max-sm:flex max-sm:w-[calc(100%+2rem)] max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none]">
       <DateRange filters={filters} go={go} />
-      {separator}
-      {toggles.map(([key, label]) => {
-        const on = enabled(filters[key]);
-        return (
-          <button key={key} type="button" aria-pressed={on} onClick={() => go({ ...filters, [key]: on ? undefined : "true" })}
-            className={cn(chip, "inline-flex h-8 items-center gap-1.5 rounded-[8px] px-[11px] text-[13px] font-medium whitespace-nowrap text-foreground/75 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_11%,transparent)] transition outline-none hover:bg-surface-high hover:text-foreground focus-visible:shadow-(--quiet-hover) aria-pressed:bg-primary/12 aria-pressed:text-primary aria-pressed:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_45%,transparent)]")}>
-            {on && <Check className="-ml-[3px] size-4" aria-hidden />}{label}
-          </button>
-        );
-      })}
-      </div>
-      {separator}
-      <Button type="button" variant="outline" size="sm" className={cn(barButton, "max-sm:-order-2 max-sm:size-10 max-sm:rounded-full max-sm:px-0")}
-        aria-expanded={building} onClick={() => setBuilding(!building)}>
-        <SlidersHorizontal /><span className="max-sm:sr-only">More filters</span>
-      </Button>
-      {query && (
-        <span className="inline-flex h-8 max-w-[420px] min-w-0 items-center rounded-[8px] bg-(--quiet-bg) text-[12.5px] shadow-(--quiet-ring)">
-          <button type="button" title={summary} aria-label={"Edit query: " + summary} onClick={() => setBuilding(true)}
-            className="min-w-0 truncate px-2.5 text-left font-mono text-xs">{summary}</button>
-          <Link to={"/sessions?" + sessionQuery({ ...filters, q: undefined })} aria-label="Clear query"
-            className="grid h-full w-[26px] shrink-0 place-items-center rounded-r-[8px] text-muted-foreground hover:text-destructive">
-            <X className="size-[15px]" aria-hidden />
-          </Link>
-        </span>
-      )}
-      <div role="group" aria-label="Applied filters" className="contents">
-        {applied.map(({ key, label, chip }) => {
-          const value = filters[key]!;
-          return (
-            <span key={key} title={value} className="inline-flex h-8 max-w-full min-w-0 items-center rounded-[8px] bg-(--quiet-bg) pl-2.5 text-[12.5px] whitespace-nowrap shadow-(--quiet-ring)">
-              <span className="mr-[5px] text-muted-foreground">{chip}</span>
-              <span className={cn("truncate", (key === "url" || key === "event") && "font-mono text-xs font-medium")}>{shown(key, value)}</span>
-              <Link to={"/sessions?" + sessionQuery({ ...filters, [key]: undefined })} aria-label={"Remove " + label}
-                className="grid h-full w-[26px] shrink-0 place-items-center rounded-r-[8px] text-muted-foreground transition-colors outline-none hover:text-destructive focus-visible:text-destructive">
-                <X className="size-[15px]" aria-hidden />
-              </Link>
-            </span>
-          );
-        })}
-      </div>
-      <label className={cn(field, "ml-auto max-w-[210px] min-w-[150px] flex-1 max-sm:-order-3 max-sm:ml-0 max-sm:h-10 max-sm:max-w-none max-sm:rounded-[12px]")}>
+      <label className={cn(field, "w-[300px] min-w-[180px] max-sm:-order-3 max-sm:h-10 max-sm:w-auto max-sm:flex-1")}>
         <Search aria-hidden />
         <input type="search" aria-label="User" placeholder="Search users" maxLength={512} className={bare}
           {...user} ref={(input) => { registerUser(input); userField.current = input; }} />
         <Kbd className={cn(keyHint, "max-sm:hidden")}>/</Kbd>
       </label>
-      {children}
+      <span className="relative inline-flex sm:ml-auto max-sm:-order-2"><Signals filters={filters} go={go} /></span>
+      <Button type="button" variant="outline" size="sm" aria-label="More filters" className={cn(barButton, "max-lg:size-8 max-lg:px-0", iconOnPhone, "max-sm:-order-2")}
+        aria-expanded={building} onClick={() => setBuilding(!building)}>
+        <SlidersHorizontal /><span className="max-lg:sr-only">More filters</span>
+      </Button>
+      <span className="contents max-sm:-order-1 max-sm:inline-flex">{children}</span>
+      {(signals.length > 0 || query || applied.length > 0) && (
+        <div role="group" aria-label="Applied filters" className="flex basis-full flex-wrap items-center gap-1.5 max-sm:order-1">
+          {signals.map(({ key, label, dot }) => (
+            <span key={key} className={tag}>
+              <span aria-hidden className={cn("size-[7px] rounded-full", dot)} />{label}
+              <Link to={"/sessions?" + sessionQuery({ ...filters, [key]: undefined })} aria-label={"Remove " + label} className={tagRemove}>
+                <X className="size-[14px]" aria-hidden />
+              </Link>
+            </span>
+          ))}
+          {query && <QueryTags query={query} filters={filters} onEdit={() => setBuilding(true)} />}
+          {applied.map(({ key, label, chip }) => {
+            const value = filters[key]!;
+            return (
+              <span key={key} title={value} className={tag}>
+                <span className="text-muted-foreground">{chip}</span>
+                <span className={cn("truncate", (key === "url" || key === "event") && "font-mono text-xs font-medium")}>{shown(key, value)}</span>
+                <Link to={"/sessions?" + sessionQuery({ ...filters, [key]: undefined })} aria-label={"Remove " + label} className={tagRemove}>
+                  <X className="size-[14px]" aria-hidden />
+                </Link>
+              </span>
+            );
+          })}
+        </div>
+      )}
     </form>
     {building && (() => {
       const { group, rest } = fromFlat(filters);

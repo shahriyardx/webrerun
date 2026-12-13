@@ -33,14 +33,18 @@ const pushed = () => {
   return Object.fromEntries(new URLSearchParams(seen.location!.search));
 };
 
-test("quick toggles apply at once and keep the other filters", () => {
+test("the Signals menu toggles a signal at once and keeps the other filters", () => {
   render(<Filters filters={{ project: project.id, errors: "1", url: "/cart" }} />);
+  expect(screen.queryByRole("button", { name: "Slow pages" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Signals, 1 on" }));
   const errors = screen.getByRole("button", { name: "Errors" });
   expect(errors.getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("button", { name: "Slow pages" }).getAttribute("aria-pressed")).toBe("false");
+  expect(screen.queryByRole("button", { name: "Rage clicks" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Dead clicks" })).toBeNull();
 
-  fireEvent.click(screen.getByRole("button", { name: "Rage clicks" }));
-  expect(pushed()).toEqual({ project: project.id, url: "/cart", errors: "1", rage_clicks: "true" });
+  fireEvent.click(screen.getByRole("button", { name: "Slow pages" }));
+  expect(pushed()).toEqual({ project: project.id, url: "/cart", errors: "1", slow: "true" });
   fireEvent.click(errors);
   expect(pushed()).toEqual({ project: project.id, url: "/cart" });
 });
@@ -55,11 +59,30 @@ test("More filters opens the builder with old flat keys turned into conditions",
   expect(pushed()).toEqual({ project: project.id, errors: "true", q });
 });
 
-test("a query shows as a summary that clears with one click", () => {
-  const q = JSON.stringify({ m: "any", c: [{ f: "has_errors", o: "did" }, { f: "browser", o: "is", v: "Safari" }] });
+test("a query shows one value chip per condition; each removes only itself, Clear all removes the query", () => {
+  const q = JSON.stringify({ m: "all", c: [{ f: "device", o: "is", v: "mobile" }, { f: "url", o: "contains", v: "/checkout" }] });
   render(<Filters filters={{ project: project.id, q }} />);
-  expect(screen.getByRole("button", { name: "Edit query: Had console errors OR Browser is Safari" })).toBeTruthy();
+  const chips = screen.getByRole("group", { name: "Query: Device type is mobile AND Visited URL contains /checkout" });
+  expect(chips.textContent).toBe("Mobile/checkoutClear all");
+  expect(within(chips).getByRole("button", { name: "Edit Device type is mobile" })).toBeTruthy();
+  const href = within(chips).getByRole("link", { name: "Remove Visited URL contains /checkout" }).getAttribute("href")!;
+  expect(JSON.parse(new URLSearchParams(href.split("?")[1]).get("q")!)).toEqual({ m: "all", c: [{ f: "device", o: "is", v: "mobile" }] });
   expect(screen.getByRole("link", { name: "Clear query" }).getAttribute("href")).toBe("/sessions?project=" + project.id);
+});
+
+test("a group becomes one chip, and a top-level any query is one chip that clears the query", () => {
+  const grouped = JSON.stringify({ m: "all", c: [{ f: "device", o: "is", v: "mobile" }, { m: "any", c: [{ f: "has_errors", o: "did" }, { f: "request_status", o: "eq", v: 404 }] }] });
+  const { unmount } = render(<Filters filters={{ project: project.id, q: grouped }} />);
+  const chips = screen.getByRole("group", { name: /^Query: / });
+  expect(chips.textContent).toContain("Console errorsor404");
+  const link = within(chips).getByRole("link", { name: "Remove Had console errors OR Request status is 404" });
+  expect(JSON.parse(new URLSearchParams(link.getAttribute("href")!.split("?")[1]).get("q")!)).toEqual({ m: "all", c: [{ f: "device", o: "is", v: "mobile" }] });
+  unmount();
+
+  const any = JSON.stringify({ m: "any", c: [{ f: "has_errors", o: "did" }, { f: "browser", o: "is", v: "Safari" }] });
+  render(<Filters filters={{ project: project.id, q: any }} />);
+  const one = screen.getByRole("group", { name: "Query: Had console errors OR Browser is Safari" });
+  expect(within(one).getByRole("link", { name: "Remove Had console errors OR Browser is Safari" }).getAttribute("href")).toBe("/sessions?project=" + project.id);
 });
 
 test("set filters show as chips that remove only their own key", () => {
@@ -71,7 +94,10 @@ test("set filters show as chips that remove only their own key", () => {
   expect(Object.fromEntries(new URLSearchParams(href.split("?")[1]))).toEqual({
     project: project.id, slow: "t", event: "checkout_started", min_seconds: "45",
   });
-  expect(within(chips).queryByRole("link", { name: /Slow/ })).toBeNull();
+  const slow = within(chips).getByRole("link", { name: "Remove Slow pages" }).getAttribute("href")!;
+  expect(Object.fromEntries(new URLSearchParams(slow.split("?")[1]))).toEqual({
+    project: project.id, event: "checkout_started", browser: "Safari", min_seconds: "45",
+  });
 });
 
 test("user search applies on Enter, and slash focuses it", async () => {
@@ -119,14 +145,15 @@ test("session rows show signals, device, and a watch link to the replay", () => 
   expect(first.textContent).toContain("1 failed");
   expect(first.textContent).toContain("Live now");
   expect(first.textContent).toContain("Chrome · macOS");
-  expect(first.textContent).toContain("/checkout");
+  expect(first.textContent).toContain("3 pages");
+  expect(first.textContent).not.toContain("/checkout");
   expect(second.textContent).toContain("Anonymous");
   expect(second.textContent).toContain("None");
   expect(second.textContent).toContain("Ended 1 min ago");
   expect(screen.getByText("Load more", { exact: false })).toBeTruthy();
 });
 
-test("on phones each row keeps a facts line: live, signals, device, pages and first page", () => {
+test("on phones each row keeps a facts line: live, signals, device and pages", () => {
   const now = Date.now();
   const session: Session = {
     project_id: project.id, session_id: "abcdefghijklmnop", started_at: now - 120_000, last_seen: now - 30_000,
@@ -143,7 +170,7 @@ test("on phones each row keeps a facts line: live, signals, device, pages and fi
   const order = (cell: HTMLElement) => Number(/max-sm:order-(\d)/.exec(cell.className)?.[1] ?? 0);
   const facts = within(first).getAllByRole("cell").filter(order).sort((a, b) => order(a) - order(b));
   expect(facts.map((cell) => cell.textContent)).toEqual([
-    expect.stringMatching(/^Live.*1 error/), expect.stringContaining("Safari · iOS"), expect.stringMatching(/2 pages.*\/cart/),
+    expect.stringMatching(/^Live.*1 error/), expect.stringContaining("Safari · iOS"), expect.stringMatching(/^2 pages$/),
   ]);
   expect(within(facts[0]).getByText("Live", { exact: true })).toBeTruthy();
   // A session with nothing to flag drops the empty signals cell on phones.

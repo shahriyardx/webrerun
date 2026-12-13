@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { Controller } from "react-hook-form";
 import { CircleAlert, CircleCheck, FileText, Link, Link2Off, Upload, X } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldMessage, invalid, useZodForm } from "@/lib/form";
@@ -73,7 +73,7 @@ export function SourceMapCard({ project }: { project: Pick<Project, "id" | "name
             </div>
             <div role="status" className="empty:hidden">
               {state && (
-                <p className={cn("flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[13px]", saved ? "bg-success-soft" : "bg-destructive/10 text-destructive")}>
+                <p className={cn("flex items-center gap-2 rounded-control px-3.5 py-2.5 text-[13px]", saved ? "bg-success-soft" : "bg-destructive/10 text-destructive")}>
                   {saved ? <CircleCheck className="size-[18px] shrink-0 text-success" /> : <CircleAlert className="size-[18px] shrink-0" />}{state}
                 </p>
               )}

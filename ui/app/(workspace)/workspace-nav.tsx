@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
-  Activity, Bug, ChevronsUpDown, CircleUserRound, Ellipsis, FolderOpen, House, LogOut,
+  Activity, Bug, ChevronsUpDown, CircleUserRound, FolderOpen, House, LogOut,
   Menu, PanelLeft, Search, Settings2, Video,
 } from "lucide-react";
 import { z } from "zod";
@@ -133,24 +133,21 @@ export function WorkspaceNav({
           {managesProjects && item("/projects", projectsPage, FolderOpen, "Projects")}
         </nav>
 
+        {/* Mockup 29, option A: project picker and account menu share one slim bar. */}
         <div className="workspace-sidebar-foot">
-          <nav className="workspace-nav-group" aria-label="Manage workspace">
-            {owner && item("/admin", admin, Settings2, "Administration")}
-          </nav>
+          <div className="sidebar-bar">
           {project ? (
             <DropdownMenu>
-              <DropdownMenuTrigger className="sidebar-workspace w-full cursor-pointer text-left outline-none" aria-label="Workspace project">
-                <IconTile tone="primary" size="md"><span className="text-sm font-bold">{initial(project.name)}</span></IconTile>
-                <span className="nav-label grid min-w-0 leading-tight">
-                  <span className="truncate font-semibold">{project.name}</span>
-                  <span className="truncate text-[13px] text-muted-foreground">
-                    {retentionDays !== undefined ? `Kept ${retentionDays} ${retentionDays === 1 ? "day" : "days"}` : `${projects.length} ${projects.length === 1 ? "project" : "projects"}`}
-                  </span>
-                </span>
+              <DropdownMenuTrigger className="sidebar-project" aria-label="Workspace project" title={project.name}>
+                <IconTile tone="primary" size="sm" className="size-7"><span className="text-[13px] font-bold">{initial(project.name)}</span></IconTile>
+                <span className="nav-label truncate text-sm font-semibold">{project.name}</span>
                 <ChevronsUpDown className="nav-label ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
-                <DropdownMenuLabel>Projects</DropdownMenuLabel>
+              <DropdownMenuContent side={collapsed ? "right" : "top"} align="start" className="min-w-60">
+                <DropdownMenuLabel>
+                  Projects
+                  {retentionDays !== undefined && <span className="block text-xs font-normal text-muted-foreground">{project.name} keeps recordings {retentionDays} {retentionDays === 1 ? "day" : "days"}</span>}
+                </DropdownMenuLabel>
                 <DropdownMenuRadioGroup value={project.id} onValueChange={switchProject}>
                   {projects.map((p) => (
                     <DropdownMenuRadioItem key={p.id} value={p.id}>
@@ -160,38 +157,41 @@ export function WorkspaceNav({
                 </DropdownMenuRadioGroup>
                 {managesProjects && <>
                   <div className="-mx-1.5 my-1 h-px bg-border" />
-                  <Link to="/projects" className="flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
+                  <Link to="/projects" className="flex h-9 items-center gap-2.5 rounded-item px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
                     <FolderOpen className="size-4" aria-hidden /> Manage projects
                   </Link>
                 </>}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <div className="sidebar-workspace">
-              <IconTile tone="primary" size="md"><FolderOpen /></IconTile>
+            <div className="sidebar-project cursor-default">
+              <IconTile tone="primary" size="sm" className="size-7"><FolderOpen /></IconTile>
               {owner ? (
-                <Link className="nav-label text-sm font-semibold hover:underline" to="/projects">Create a project</Link>
-              ) : <p className="nav-label text-sm text-muted-foreground">No projects assigned</p>}
+                <Link className="nav-label truncate text-sm font-semibold hover:underline" to="/projects">Create a project</Link>
+              ) : <p className="nav-label truncate text-sm text-muted-foreground">No projects assigned</p>}
             </div>
           )}
+          <span className="sidebar-bar-divider" aria-hidden />
           <DropdownMenu>
-            <DropdownMenuTrigger className="sidebar-account" aria-label="Account menu" title={email} data-current={account || undefined}>
+            <DropdownMenuTrigger className="sidebar-account" aria-label="Account menu" title={email + " · " + roleLabels[role]} data-current={account || admin || undefined}>
               <span className="sidebar-avatar" style={{ background: avatarColor(email) }} aria-hidden>{initial(email)}</span>
-              <span className="nav-label grid min-w-0 text-left leading-tight">
-                <span className="truncate text-sm font-semibold">{email}</span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side={collapsed ? "right" : "top"} align="end" className="w-64">
+              <DropdownMenuLabel className="grid gap-0.5">
+                <span className="truncate text-sm font-semibold text-foreground">{email}</span>
+                <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
                   <span className={"size-1.5 rounded-full " + roleDots[role]} />{roleLabels[role]}
                 </span>
-              </span>
-              <Ellipsis className="nav-label ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side={collapsed ? "right" : "top"} align={collapsed ? "end" : "start"} className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {owner && <DropdownMenuItem asChild><Link to="/admin"><Settings2 aria-hidden /> Administration</Link></DropdownMenuItem>}
               <DropdownMenuItem asChild><Link to="/settings"><CircleUserRound aria-hidden /> Account settings</Link></DropdownMenuItem>
               <ThemeMenuItem />
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={signOut}><LogOut aria-hidden /> Sign out</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         </div>
       </aside>
       <div className="workspace-topbar" aria-label="Current view">

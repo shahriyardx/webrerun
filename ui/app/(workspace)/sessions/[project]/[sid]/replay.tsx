@@ -63,7 +63,7 @@ const levelBadge: Record<string, string> = {
 };
 
 const count = "font-mono text-[11.5px] font-normal text-muted-foreground tabular-nums in-data-[state=active]:text-primary";
-const panelTab = "h-full flex-none rounded-none px-2.5 text-[13px] after:bottom-0! after:inset-x-2.5! focus-visible:rounded-md";
+const panelTab = "h-full flex-none rounded-none px-2.5 text-[13px] after:bottom-0! after:inset-x-2.5! focus-visible:rounded-item";
 const scroll = "min-h-0 overflow-auto pt-1 pb-2 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]";
 
 export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, network, pages, signals = [], notes, heading, actions }: {
@@ -271,7 +271,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
       </header>
 
       <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_384px]">
-        <section ref={panel} aria-label="Session playback" className="flex min-w-0 flex-col rounded-2xl bg-surface shadow-(--hairline)">
+        <section ref={panel} aria-label="Session playback" className="flex min-w-0 flex-col rounded-card bg-surface shadow-(--hairline)">
           <div className="flex h-10 items-center gap-1.5 px-4 text-xs text-muted-foreground">
             {location?.secure && <Lock className="size-[13px] shrink-0" aria-hidden />}
             <span className="min-w-0 truncate font-mono">{location ? <>{location.host}<b className="font-medium text-foreground">{location.path}</b></> : "—"}</span>
@@ -279,11 +279,11 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
               {ready && scale > 0 && Math.round(scale * 100) + "%"}
             </span>
           </div>
-          <div ref={frame} className={cn("mx-3 overflow-hidden rounded-xl bg-surface-box", fullscreen && "flex min-h-0 flex-1 items-center")}>
+          <div ref={frame} className={cn("mx-3 overflow-hidden rounded-menu bg-surface-box", fullscreen && "flex min-h-0 flex-1 items-center")}>
             <div className="mx-auto w-full overflow-hidden" style={ratio && !fullscreen ? { maxWidth: Math.round(MAX_HEIGHT / ratio) } : undefined}>
               <div ref={target} data-replay-player className="replay-player bg-white" hidden={!ready} />
               {status === "loading" && (
-                <div role="status" aria-label="Loading recording" className="aspect-[16/10] p-3"><Skeleton className="size-full rounded-lg" /></div>
+                <div role="status" aria-label="Loading recording" className="aspect-[16/10] p-3"><Skeleton className="size-full rounded-item" /></div>
               )}
               {!ready && status !== "loading" && (
                 <div className="grid aspect-[16/10] place-items-center bg-surface-box p-4 text-center text-sm text-muted-foreground" role="status">
@@ -304,7 +304,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
             onFullscreen={() => void (document.fullscreenElement ? document.exitFullscreen() : panel.current?.requestFullscreen())} />
         </section>
 
-        <section aria-label="Session activity" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl bg-surface shadow-(--hairline) max-xl:h-[34rem] xl:[contain:size]">
+        <section aria-label="Session activity" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-card bg-surface shadow-(--hairline) max-xl:h-[34rem] xl:[contain:size]">
           <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
             <div className="border-b border-foreground/8 px-2">
               <TabsList variant="line" className="h-11! w-full gap-0 p-0">
@@ -357,7 +357,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
                       </span>
                     </button>
                     {expanded === index && (
-                      <div className="mr-4 mb-2 ml-[58px] grid gap-1.5 rounded-xl bg-surface-box px-3 py-2.5 text-xs">
+                      <div className="mr-4 mb-2 ml-[58px] grid gap-1.5 rounded-menu bg-surface-box px-3 py-2.5 text-xs">
                         <span className="font-mono wrap-anywhere text-foreground/85">{entry.url}</span>
                         <span className="font-mono text-muted-foreground">{formatBytes(entry.size)}{entry.error && " · " + entry.error}</span>
                         {entry.request_body && <><strong className="font-semibold">Request body</strong><pre className="font-mono text-[11.5px] leading-[1.55] wrap-anywhere whitespace-pre-wrap text-foreground/85">{entry.request_body}</pre></>}
@@ -431,7 +431,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
         time={Math.round(Math.max(0, Math.min(timeline.length, time)))}
         seek={(offset) => seek(timeline.start + offset)} share={(offset) => void share(offset)} />}
 
-      <div role="status" className={cn("pointer-events-none fixed bottom-7 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-[oklch(0.205_0_0)] px-4 py-2.5 text-[13.5px] font-medium text-white transition-all duration-200 dark:bg-[oklch(0.3_0_0)]",
+      <div role="status" className={cn("pointer-events-none fixed bottom-7 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-menu bg-[oklch(0.205_0_0)] px-4 py-2.5 text-[13.5px] font-medium text-white transition-all duration-200 dark:bg-[oklch(0.3_0_0)]",
         toast ? "pointer-events-auto translate-y-0 opacity-100" : "translate-y-5 opacity-0")}>
         {toast && <><CircleCheck className="size-[18px] shrink-0 text-green-400" aria-hidden /><span className="wrap-anywhere">{toast}</span></>}
       </div>

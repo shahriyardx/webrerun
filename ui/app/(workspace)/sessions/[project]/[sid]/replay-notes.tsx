@@ -48,7 +48,7 @@ export function ReplayNotes({ project, sid, notes, canWrite, time, seek, share }
   });
 
   return (
-    <section aria-label="Replay notes" className={cn("grid overflow-hidden rounded-2xl bg-surface shadow-(--hairline)", canWrite && "xl:grid-cols-[minmax(0,1fr)_384px]")}>
+    <section aria-label="Replay notes" className={cn("grid overflow-hidden rounded-card bg-surface shadow-(--hairline)", canWrite && "xl:grid-cols-[minmax(0,1fr)_384px]")}>
       <div className="min-w-0 px-[22px] pt-5 pb-3.5">
         <div className="mb-2 flex flex-wrap items-center gap-2.5">
           <h2 className="text-base font-semibold tracking-[-0.01em]">Replay notes</h2>
@@ -59,7 +59,7 @@ export function ReplayNotes({ project, sid, notes, canWrite, time, seek, share }
           {notes.map((note) => (
             <li key={note.id} className="group/note grid grid-cols-[74px_minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-1 border-t border-foreground/7 py-3 first:border-t-0">
               <button type="button" onClick={() => seek(note.offset_ms)} aria-label={"Play from " + clock(note.offset_ms)}
-                className="inline-flex h-[26px] items-center gap-[3px] justify-self-start rounded-full bg-primary/12 pr-2.5 pl-1.5 font-mono text-xs font-medium text-primary transition-colors hover:bg-primary/20 focus-visible:outline-2">
+                className="inline-flex h-[26px] items-center gap-[3px] justify-self-start rounded-control bg-primary/12 pr-2.5 pl-1.5 font-mono text-xs font-medium text-primary transition-colors hover:bg-primary/20 focus-visible:outline-2">
                 <Play className="size-4 fill-current" aria-hidden />{clock(note.offset_ms)}
               </button>
               <div className="flex min-w-0 items-center gap-2 text-[13px]">
@@ -84,7 +84,7 @@ export function ReplayNotes({ project, sid, notes, canWrite, time, seek, share }
           <h3 className="flex items-center gap-2 text-sm font-semibold"><NotebookPen className="size-5 text-primary" aria-hidden />Add a note</h3>
           <div>
             <Textarea id="replay-note" aria-label="Replay note" placeholder="Add a note at the current playback time" rows={3}
-              className="min-h-[92px] resize-none rounded-[14px] bg-surface px-3.5 py-3 text-[13.5px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_9%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] focus-visible:border-transparent focus-visible:shadow-(--quiet-hover) focus-visible:ring-0 md:text-[13.5px] dark:bg-[oklch(0.235_0_0)]"
+              className="min-h-[92px] resize-none bg-surface px-3.5 py-3 text-[13.5px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_9%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] focus-visible:border-transparent focus-visible:shadow-(--quiet-hover) focus-visible:ring-0 md:text-[13.5px] dark:bg-[oklch(0.235_0_0)]"
               {...invalid("replay-note", errors.text)} {...add.register("text")} />
             <FieldMessage id="replay-note" error={errors.text} />
           </div>

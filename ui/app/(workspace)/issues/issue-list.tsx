@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import {
   ArrowDown, ArrowDownWideNarrow, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, BellOff, ChartColumn, Check,
-  ChevronDown, Circle, CircleAlert, CircleCheck, Clock, Copy, Ellipsis, History, Link2Off, MonitorPlay, Play,
+  ChevronDown, CircleAlert, CircleCheck, Clock, Copy, Ellipsis, History, Link2Off, MonitorPlay, Play,
   EllipsisVertical, RefreshCw, RotateCcw, Search, SquareTerminal, Users,
 } from "lucide-react";
 
@@ -20,14 +20,14 @@ import { saveIssueStatus } from "./actions";
 import { ago, shortTime, visibleIssues, type Issue, type IssueSort, type IssueStatus } from "./issue-filter";
 
 const number = new Intl.NumberFormat("en");
-const COLS = "grid grid-cols-[minmax(0,1fr)_76px_64px_76px_104px_172px]";
+const COLS = "grid grid-cols-[minmax(0,1fr)_76px_64px_76px_120px_172px]";
 /** "·" before an item of the phone facts line. */
 const DOT = "max-sm:before:mr-1.5 max-sm:before:content-['·']";
 
 const tabs = [
-  { status: "open", label: "Open", icon: Circle },
-  { status: "resolved", label: "Resolved", icon: CircleCheck },
-  { status: "ignored", label: "Ignored", icon: BellOff },
+  { status: "open", label: "Open" },
+  { status: "resolved", label: "Resolved" },
+  { status: "ignored", label: "Ignored" },
 ] as const;
 
 const sorts = [
@@ -80,46 +80,44 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
     <TabsPrimitive.Root
       value={status}
       onValueChange={(value) => { setStatus(value as IssueStatus); setKept(new Set()); setExpanded(""); }}
-      className="overflow-hidden rounded-2xl bg-surface shadow-(--hairline)"
     >
-      <TabsPrimitive.List aria-label="Issue status" className="flex gap-[26px] overflow-x-auto border-b border-foreground/9 px-[22px] pt-1.5 [scrollbar-width:none] max-sm:gap-5 max-sm:px-4">
-        {tabs.map(({ status: value, label, icon: Icon }) => {
+      {/* Mockup 30, option A: the filter bar sits above the list, like Sessions; status is a segmented switch. */}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5 max-sm:gap-2">
+      <label className="flex h-8 w-[300px] min-w-[180px] items-center gap-2 rounded-control bg-field px-2.5 text-muted-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:shadow-(--quiet-hover) max-sm:h-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
+        <Search className="size-[17px] shrink-0" aria-hidden />
+        <input
+          ref={search}
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search error messages"
+          aria-label="Search error messages"
+          className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        />
+        <Kbd className="h-[18px] bg-surface-high px-1.5 font-normal text-muted-foreground shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)] max-sm:hidden">/</Kbd>
+      </label>
+      <span aria-live="polite" className="sr-only">{number.format(shown.length)} {status} {shown.length === 1 ? "issue" : "issues"}</span>
+      <TabsPrimitive.List aria-label="Issue status" className="ml-auto inline-flex h-8 items-center gap-0.5 rounded-control bg-field p-[3px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent)] max-sm:order-1 max-sm:ml-0 max-sm:h-10 max-sm:w-full">
+        {tabs.map(({ status: value, label }) => {
           const count = issues.filter((issue) => issue.status === value).length;
           return (
             <TabsPrimitive.Trigger
               key={value}
               value={value}
-              className="relative inline-flex items-center gap-2 rounded-sm pt-2.5 pb-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:after:opacity-100 data-[state=active]:[&>svg]:text-primary [&>svg]:size-4"
+              className="inline-flex h-full items-center justify-center gap-1.5 rounded-item px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=active]:bg-surface-high data-[state=active]:text-foreground data-[state=active]:shadow-[0_1px_2px_rgb(0_0_0/0.25)] max-sm:flex-1"
             >
-              <Icon aria-hidden />{label}
-              <Badge variant={value === "open" && count ? "destructive" : "secondary"} className="h-[18px] px-1.5 font-mono text-[11px]">
+              {label}
+              <span className={"font-mono text-[11px] tabular-nums " + (value === "open" && count ? "text-destructive" : "text-muted-foreground")}>
                 {number.format(count) + plus}
-              </Badge>
+              </span>
             </TabsPrimitive.Trigger>
           );
         })}
       </TabsPrimitive.List>
-
-      <TabsPrimitive.Content value={status} className="outline-none">
-        <div className="flex flex-wrap items-center gap-2 border-b border-foreground/9 px-[22px] py-3 max-sm:flex-nowrap max-sm:px-4">
-          <label className="flex h-9 w-[360px] max-w-full items-center max-sm:h-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 gap-2.5 rounded-full bg-field px-3.5 text-muted-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_7%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:shadow-[0_0_0_1px_var(--primary),0_0_0_3px_color-mix(in_srgb,var(--primary)_16%,transparent)]">
-            <Search className="size-[18px] shrink-0" aria-hidden />
-            <input
-              ref={search}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search error messages"
-              aria-label="Search error messages"
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-            />
-            <Kbd className="max-sm:hidden bg-surface-high font-normal text-muted-foreground shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)]">/</Kbd>
-          </label>
-          <div className="ml-auto flex items-center gap-3 text-[13px] text-muted-foreground">
-            <span aria-live="polite" className="max-sm:sr-only"><b className="font-semibold text-foreground tabular-nums">{number.format(shown.length)}</b> {status} {shown.length === 1 ? "issue" : "issues"}</span>
+      <div className="contents">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="text-[13.5px] max-sm:size-10 max-sm:p-0!">
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-[13px] max-sm:size-10 max-sm:p-0! [&_svg:not([class*='size-'])]:size-[17px]">
                   <ArrowDownWideNarrow data-icon="inline-start" className="max-sm:m-0" aria-hidden />
                   <span className="text-muted-foreground max-sm:sr-only">Sort</span><span className="max-sm:sr-only">{sortLabel}</span>
                   <ChevronDown data-icon="inline-end" className="max-sm:hidden" aria-hidden />
@@ -140,9 +138,10 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </div>
+      </div>
+      </div>
 
+      <TabsPrimitive.Content value={status} className="overflow-hidden rounded-card bg-surface shadow-(--hairline) outline-none">
         <div className="relative overflow-x-auto">
           <div className="min-w-[760px] max-sm:min-w-0">
             <div className={COLS + " max-sm:hidden border-b border-foreground/9 text-xs font-medium whitespace-nowrap text-muted-foreground"} aria-hidden>
@@ -231,7 +230,7 @@ function IssueRow({ issue, project, canManage, now, tab, open, onToggle, onChang
               type="button"
               aria-expanded={open}
               title={issue.message}
-              className="min-w-0 truncate rounded-sm text-left font-mono text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:line-clamp-2 max-sm:leading-[1.35] max-sm:whitespace-normal max-sm:wrap-anywhere"
+              className="min-w-0 truncate rounded-item text-left font-mono text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:line-clamp-2 max-sm:leading-[1.35] max-sm:whitespace-normal max-sm:wrap-anywhere"
             >
               {issue.message}
             </button>
@@ -269,7 +268,7 @@ function IssueRow({ issue, project, canManage, now, tab, open, onToggle, onChang
             <time dateTime={new Date(issue.last_seen).toISOString()} title={dateTime(issue.last_seen)} className="block font-medium tabular-nums max-sm:inline max-sm:font-normal max-sm:lowercase">
               <span className="sr-only max-sm:not-sr-only">Last seen </span>{ago(issue.last_seen, now)}
             </time>
-            <small className="block text-xs text-muted-foreground tabular-nums max-sm:hidden">{shortTime(issue.last_seen, now)}</small>
+            <small className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">{shortTime(issue.last_seen, now)}</small>
           </div>
         </div>
         <div
@@ -316,7 +315,7 @@ function StatusMark({ status }: { status: IssueStatus }) {
     resolved: ["bg-success-soft text-success", CircleCheck],
     ignored: ["bg-surface-high text-muted-foreground", BellOff],
   }[status];
-  return <span className={"row-span-2 grid size-[26px] place-items-center rounded-[8px] " + tone} aria-hidden><Icon className="size-4" /></span>;
+  return <span className={"row-span-2 grid size-[26px] place-items-center rounded-control " + tone} aria-hidden><Icon className="size-4" /></span>;
 }
 
 function NewBadge({ className }: { className: string }) {
@@ -339,7 +338,7 @@ function IssueDetail({ issue, replay, now, canManage, pending, save }: {
 }) {
   return (
     <div className="grid gap-4 border-b border-foreground/6 bg-[color-mix(in_srgb,var(--primary)_3%,var(--surface-1))] px-[22px] pt-1 pb-5 shadow-[inset_3px_0_0_var(--primary)] max-sm:px-4 md:grid-cols-[minmax(0,1fr)_300px]">
-      <section className="self-start overflow-hidden rounded-xl bg-surface shadow-(--hairline)">
+      <section className="self-start overflow-hidden rounded-card bg-surface shadow-(--hairline)">
         <header className="flex items-center gap-2 border-b px-3.5 py-2.5 text-[13px] font-semibold">
           <SquareTerminal className="size-4 text-muted-foreground" aria-hidden />Error message
           <span className="min-w-0 truncate font-normal text-muted-foreground">· latest occurrence</span>
@@ -357,9 +356,9 @@ function IssueDetail({ issue, replay, now, canManage, pending, save }: {
       </section>
       <div className="grid content-start gap-3">
         {replay && (
-          <div className="grid gap-3 rounded-xl bg-surface p-3.5 shadow-(--hairline)">
-            <div aria-hidden className="relative h-[92px] overflow-hidden rounded-[10px] bg-surface-box bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--foreground)_6%,transparent)_0_14px,transparent_14px),repeating-linear-gradient(to_bottom,transparent_0_22px,color-mix(in_srgb,var(--foreground)_5%,transparent)_22px_30px)] shadow-[inset_0_0_0_1px_var(--border)]">
-              <span className="absolute inset-0 m-auto grid size-[38px] place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_16px_-4px_color-mix(in_srgb,var(--primary)_70%,transparent)]">
+          <div className="grid gap-3 rounded-card bg-surface p-3.5 shadow-(--hairline)">
+            <div aria-hidden className="relative h-[92px] overflow-hidden rounded-menu bg-surface-box bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--foreground)_6%,transparent)_0_14px,transparent_14px),repeating-linear-gradient(to_bottom,transparent_0_22px,color-mix(in_srgb,var(--foreground)_5%,transparent)_22px_30px)] shadow-[inset_0_0_0_1px_var(--border)]">
+              <span className="absolute inset-0 m-auto grid size-[38px] place-items-center rounded-control bg-primary text-primary-foreground shadow-[0_6px_16px_-4px_color-mix(in_srgb,var(--primary)_70%,transparent)]">
                 <Play className="size-5 fill-current" />
               </span>
             </div>

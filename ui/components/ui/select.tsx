@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Check, ChevronDown } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import { floatingSurface, menuItem, quietTrigger } from "./menu-styles"
 

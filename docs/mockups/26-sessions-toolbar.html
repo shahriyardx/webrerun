@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRerun — Sessions filter bar (mockup 26)</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  :root { --bg:#0a0a0a; --card:#161616; --field:#1f1f1f; --line:rgb(255 255 255 / .09); --ring:inset 0 0 0 1px rgb(255 255 255 / .1); --fg:#f5f5f5; --muted:#a1a1a1; --primary:#3b82f6; --danger:#f87171; --warn:#fbbf24; --slow:#c084fc; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.45 "Google Sans Flex", system-ui, sans-serif; padding: 40px; }
+  .ms { font-family: "Material Symbols Rounded"; font-size: 18px; line-height: 1; font-weight: 400; }
+  header.page h1 { font-size: 22px; font-weight: 600; }
+  header.page p { color: var(--muted); max-width: 900px; margin-top: 6px; }
+  section { margin-top: 40px; }
+  section > h2 { font-size: 17px; font-weight: 600; display: flex; gap: 10px; align-items: baseline; }
+  section > h2 small { color: var(--primary); font-size: 13px; font-weight: 500; }
+  section > p { color: var(--muted); max-width: 900px; margin: 4px 0 14px; }
+  .frames { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .frame { border-radius: 14px; box-shadow: var(--ring); padding: 22px 24px 18px; background: var(--bg); }
+  .frame > span.w { display: block; color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .w1024 { width: 1024px; } .w720 { width: 720px; }
+  h3.t { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  .sub { color: var(--muted); font-size: 13px; margin: 2px 0 16px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 10px; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: 999px; background: var(--field); box-shadow: var(--ring); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+  .btn .ms { color: var(--muted); }
+  .btn.ic { width: 36px; padding: 0; justify-content: center; }
+  .btn.on { box-shadow: inset 0 0 0 1px var(--primary); color: #93c5fd; }
+  .btn.on .ms { color: #93c5fd; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; box-shadow: var(--ring); font-size: 13px; color: var(--fg); white-space: nowrap; }
+  .chip.on { background: color-mix(in srgb, var(--primary) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 70%, transparent); }
+  .dot { width: 7px; height: 7px; border-radius: 9px; display: inline-block; }
+  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  .search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--field); color: var(--muted); font-size: 13.5px; flex: 1; min-width: 200px; }
+  .search kbd { margin-left: auto; font: 11px "Geist Mono"; padding: 1px 6px; border-radius: 6px; box-shadow: var(--ring); }
+  .label { color: var(--muted); font-size: 12.5px; margin-right: 2px; }
+  .count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--primary); color: #fff; font-size: 11px; display: inline-grid; place-items: center; font-weight: 600; }
+  .table { margin-top: 14px; height: 70px; border-radius: 14px; background: var(--card); }
+  .menu { margin-top: 6px; width: 250px; border-radius: 14px; background: #1c1c1c; box-shadow: var(--ring), 0 12px 30px rgb(0 0 0 / .5); padding: 6px; }
+  .menu div { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; font-size: 13.5px; }
+  .menu div:first-child { background: rgb(255 255 255 / .05); }
+  .menu .box { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--muted); display: grid; place-items: center; }
+  .menu .box.on { background: var(--primary); box-shadow: none; }
+  .menu small { margin-left: auto; color: var(--muted); }
+  ul.notes { color: var(--muted); margin: 14px 0 0 18px; max-width: 900px; }
+  ul.notes li { margin: 4px 0; } ul.notes b { color: var(--fg); font-weight: 500; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 11px; border-radius: 999px; background: var(--field); font-size: 12.5px; }
+  .tag .ms { font-size: 15px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Sessions filter bar · mockup 26</h1>
+  <p>Today the bar is one long row of mixed controls (date, three quick filters, More filters, search, bookmark). When the window is a bit narrow it breaks in a random place, and the search box lands on a line of its own. Two cleaner layouts below, each shown wide (1024 px) and narrow (720 px). Phones keep the mockup 25 layout.</p>
+</header>
+
+<section>
+  <h2>Today <small>for comparison</small></h2>
+  <div class="frames">
+    <div class="frame w720"><span class="w">720 px</span>
+      <h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div>
+      <div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="sep"></span><span class="chip">Errors</span><span class="chip">Failed requests</span><span class="chip">Slow pages</span><span class="sep"></span><span class="btn"><span class="ms">tune</span>More filters</span></div>
+      <div class="row"><span class="search"><span class="ms">search</span>Search users<kbd>/</kbd></span><span class="btn ic"><span class="ms">bookmark</span></span></div>
+      <div class="table"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>A · Two fixed rows <small>Recommended</small></h2>
+  <p>Row 1 is "find": search takes the free space, then date, More filters and saved searches. Row 2 is "quick filters", with a small label and colour dots that match the badges in the table. It is always two rows, so it never breaks in a random place.</p>
+  <div class="frames">
+    <div class="frame w1024"><span class="w">1024 px</span>
+      <h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div>
+      <div class="row"><span class="search"><span class="ms">search</span>Search users<kbd>/</kbd></span><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="btn on"><span class="ms">tune</span>More filters<span class="count">2</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div>
+      <div class="row"><span class="label">Show only</span><span class="chip on"><span class="dot" style="background:var(--danger)"></span>Errors</span><span class="chip"><span class="dot" style="background:var(--warn)"></span>Failed requests</span><span class="chip"><span class="dot" style="background:var(--slow)"></span>Slow pages</span></div>
+      <div class="table"></div>
+    </div>
+    <div class="frame w720"><span class="w">720 px</span>
+      <h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div>
+      <div class="row"><span class="search"><span class="ms">search</span>Search users<kbd>/</kbd></span><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="btn on"><span class="ms">tune</span>More filters<span class="count">2</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div>
+      <div class="row"><span class="label">Show only</span><span class="chip on"><span class="dot" style="background:var(--danger)"></span>Errors</span><span class="chip"><span class="dot" style="background:var(--warn)"></span>Failed requests</span><span class="chip"><span class="dot" style="background:var(--slow)"></span>Slow pages</span></div>
+      <div class="table"></div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Search first:</b> it is the control people use most, so it gets the most room.</li>
+    <li><b>More filters</b> turns blue and shows a count when the query builder has conditions.</li>
+    <li><b>Quick filters</b> sit on their own row; the colour dot matches the error / failed / slow badges in the list.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>B · One row, quick filters in a menu <small>Most compact</small></h2>
+  <p>Everything fits on one line: date, search, a "Signals" menu that holds Errors, Failed requests and Slow pages as tick boxes, More filters and saved searches. Turned-on filters show as small removable tags under the bar, so you still see what is on.</p>
+  <div class="frames">
+    <div class="frame w1024"><span class="w">1024 px · Signals menu open</span>
+      <h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div>
+      <div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="search"><span class="ms">search</span>Search users<kbd>/</kbd></span><span class="btn on"><span class="ms">bolt</span>Signals<span class="count">1</span><span class="ms">expand_more</span></span><span class="btn"><span class="ms">tune</span>More filters</span><span class="btn ic"><span class="ms">bookmark</span></span></div>
+      <div style="display:flex;justify-content:flex-start;padding-left:430px"><div class="menu">
+        <div><span class="box on"><span class="ms" style="font-size:14px;color:#fff">check</span></span><span class="dot" style="background:var(--danger)"></span>Errors<small>12</small></div>
+        <div><span class="box"></span><span class="dot" style="background:var(--warn)"></span>Failed requests<small>4</small></div>
+        <div><span class="box"></span><span class="dot" style="background:var(--slow)"></span>Slow pages<small>2</small></div>
+      </div></div>
+    </div>
+    <div class="frame w720"><span class="w">720 px · one filter on</span>
+      <h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div>
+      <div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="search"><span class="ms">search</span>Search users<kbd>/</kbd></span><span class="btn on"><span class="ms">bolt</span>Signals<span class="count">1</span></span><span class="btn ic"><span class="ms">tune</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div>
+      <div class="row"><span class="tag"><span class="dot" style="background:var(--danger)"></span>Errors<span class="ms">close</span></span></div>
+      <div class="table"></div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Cost:</b> quick filters take two clicks instead of one.</li>
+    <li>At 720 px "More filters" becomes an icon so the row still fits.</li>
+    <li>The numbers in the menu (sessions per signal in the chosen dates) are optional; they need one extra count query.</li>
+  </ul>
+</section>
+<div style="height:30px"></div>
+</body>
+</html>

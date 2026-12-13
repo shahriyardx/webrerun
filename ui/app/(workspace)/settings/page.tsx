@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FieldError } from "react-hook-form";
 import { z } from "zod";
 import { CircleAlert, CircleCheck, Fingerprint, Info, Lock, LogOut, MonitorSmartphone, Plus, type LucideIcon } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,8 @@ import { useWorkspace } from "../workspace";
 
 // Account page from docs/mockups/18-sign-in-and-passkeys.html, frame C.
 const LINE = "border-t border-foreground/7";
-const BTN = "h-8 rounded-md px-3 text-[13px]";
-const FIELD = "h-9 rounded-md px-3 text-[13.5px] md:text-[13.5px]";
+const BTN = "h-8 rounded-control px-3 text-[13px]";
+const FIELD = "h-9 rounded-control px-3 text-[13.5px] md:text-[13.5px]";
 const BAD = "text-destructive hover:bg-destructive/10 hover:text-destructive";
 const added = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -135,10 +135,10 @@ function PasskeysCard() {
         <Row title="Your passkeys" description="Stored on your device or in your password manager.">
           {passkeys.error ? <Message error={passkeys.error.message} /> : passkeys.loading ? (
             <div role="status" aria-label="Loading passkeys" className="grid gap-2">
-              {[0, 1].map((i) => <Skeleton key={i} className="h-11 w-full rounded-lg" />)}
+              {[0, 1].map((i) => <Skeleton key={i} className="h-11 w-full rounded-item" />)}
             </div>
           ) : list.length ? (
-            <ul aria-label="Your passkeys" className="overflow-hidden rounded-lg shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_9%,transparent)]">
+            <ul aria-label="Your passkeys" className="overflow-hidden rounded-menu shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_9%,transparent)]">
               {list.map((passkey) => (
                 <li key={passkey.id} className={cn(LINE, "flex items-center gap-3 py-[9px] pr-2 pl-3.5 first:border-t-0")}>
                   <Fingerprint className="size-[19px] shrink-0 text-muted-foreground" aria-hidden />
@@ -160,12 +160,12 @@ function PasskeysCard() {
               <Input id="passkey-name" placeholder="e.g. Work laptop" autoComplete="off" className={FIELD} {...invalid("passkey-name", errors.name)} {...form.register("name")} />
             </Field>
           ) : (
-            <p className="flex items-center gap-2 rounded-md bg-tonal px-3 py-2 text-[13px] text-tonal-foreground">
+            <p className="flex items-center gap-2 rounded-control bg-tonal px-3 py-2 text-[13px] text-tonal-foreground">
               <Info className="size-4 shrink-0" aria-hidden />This browser cannot create passkeys. Use a recent Chrome, Edge, Firefox or Safari.
             </p>
           )}
           {state.again && (
-            <p role="alert" className="flex items-center gap-2 rounded-md bg-destructive/10 py-1.5 pr-1.5 pl-3 text-[13px] text-destructive">
+            <p role="alert" className="flex items-center gap-2 rounded-control bg-destructive/10 py-1.5 pr-1.5 pl-3 text-[13px] text-destructive">
               <CircleAlert className="size-4 shrink-0" aria-hidden />{state.error}
               <Button type="button" variant="outline" size="sm" className={cn(BTN, "ml-auto")} onClick={() => void signOut("/auth/logout")}>Sign in again</Button>
             </p>
@@ -212,9 +212,9 @@ function SettingsCard({ icon: Icon, title, description, children }: {
   icon: LucideIcon; title: string; description: string; children: React.ReactNode;
 }) {
   return (
-    <Card className="gap-0 rounded-[12px] py-0">
+    <Card className="gap-0 py-0">
       <div className="flex items-center gap-3 px-5 py-4">
-        <IconTile className="rounded-md [&_svg]:size-[18px]"><Icon /></IconTile>
+        <IconTile className="[&_svg]:size-[18px]"><Icon /></IconTile>
         <div>
           <h2 className="text-[15px] font-semibold tracking-[-0.005em]">{title}</h2>
           <p className="text-[13px] text-muted-foreground">{description}</p>

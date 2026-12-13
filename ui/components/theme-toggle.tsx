@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Contrast, Moon, Sun } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { themeKey, type Theme } from "@/lib/theme";
@@ -22,9 +22,9 @@ export function ThemeMenuItem() {
   return (
     <DropdownMenuItem aria-label={"Theme: " + theme + ". Switch to " + next} onSelect={(event) => { event.preventDefault(); choose(next); }}>
       <Contrast aria-hidden /> Theme
-      <span aria-hidden className="ml-auto flex gap-0.5 rounded-full bg-foreground/8 p-0.5">
+      <span aria-hidden className="ml-auto flex gap-0.5 rounded-control bg-foreground/8 p-0.5">
         {([["light", Sun], ["dark", Moon]] as const).map(([value, Icon]) => (
-          <span key={value} className={cn("grid h-6 w-7 place-items-center rounded-full", theme === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>
+          <span key={value} className={cn("grid h-6 w-7 place-items-center rounded-item", theme === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>
             <Icon className="size-3.5!" />
           </span>
         ))}

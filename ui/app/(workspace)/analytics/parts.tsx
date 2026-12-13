@@ -20,7 +20,7 @@ export function CardHead({ title, sub, children, className }: {
 /** Soft inset panel used for "nothing to show yet" states. */
 export function EmptyBox({ art, title, children }: { art: React.ReactNode; title: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="m-4 grid justify-items-center gap-2 rounded-xl bg-surface-box bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_srgb,var(--primary)_12%,transparent),transparent_70%)] px-5 pt-10 pb-10 text-center shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_6%,transparent)]">
+    <div className="m-4 grid justify-items-center gap-2 rounded-menu bg-surface-box bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_srgb,var(--primary)_12%,transparent),transparent_70%)] px-5 pt-10 pb-10 text-center shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_6%,transparent)]">
       {art}
       <h4 className="mt-1 text-[15px] font-semibold">{title}</h4>
       <p className="max-w-[300px] text-[13px] text-muted-foreground">{children}</p>
@@ -33,7 +33,7 @@ export function GhostFunnel() {
     <div aria-hidden className="flex h-14 items-end gap-1.5">
       {[["100%", 1], ["68%", 0.8], ["44%", 0.6], ["24%", 0.45]].map(([height, opacity]) => (
         <i key={height} style={{ height, opacity }}
-          className="w-[26px] rounded-[7px] bg-primary/22 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_25%,transparent)]" />
+          className="w-[26px] rounded-item bg-primary/22 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_25%,transparent)]" />
       ))}
     </div>
   );

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Bookmark, BookmarkPlus, X } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export function SavedSearches({ project, query, searches }: { project: string; q
   return (
     <Popover onOpenChange={(open) => { if (!open) setSaving(false); }}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon-sm" aria-label="Saved searches" title="Saved searches" className={cn(barButton, "w-8 px-0 max-sm:-order-1 max-sm:size-10 max-sm:rounded-full")}>
+        <Button variant="outline" size="icon-sm" aria-label="Saved searches" title="Saved searches" className={cn(barButton, "w-8 px-0 max-sm:-order-1 max-sm:size-10")}>
           <Bookmark />
         </Button>
       </PopoverTrigger>
@@ -56,22 +56,22 @@ export function SavedSearches({ project, query, searches }: { project: string; q
             <p className="text-[13px] font-medium">Save the current search</p>
             <div>
               <Input id="saved-search-name" placeholder="Name this search" aria-label="Saved search name" autoFocus
-                className="h-8 rounded-[8px] px-2.5 text-[13px] md:text-[13px]" {...invalid("saved-search-name", errors.name)} {...save.register("name")} />
+                className="h-8 px-2.5 text-[13px] md:text-[13px]" {...invalid("saved-search-name", errors.name)} {...save.register("name")} />
               <FieldMessage id="saved-search-name" error={errors.name} />
             </div>
-            <Button type="submit" size="sm" className="h-8 justify-self-end rounded-[8px] px-2.5 text-[13px]" disabled={pending}>Save search</Button>
+            <Button type="submit" size="sm" className="h-8 justify-self-end px-2.5 text-[13px]" disabled={pending}>Save search</Button>
           </form>
         ) : (
           <>
             <p className={barMenuHeading}>Saved searches</p>
             {searches.map(({ id, name, query }) => (
-              <div key={id} className="group/saved flex min-w-0 items-center rounded-[7px] hover:bg-accent dark:hover:bg-[oklch(0.275_0_0)]">
+              <div key={id} className="group/saved flex min-w-0 items-center rounded-item hover:bg-accent dark:hover:bg-[oklch(0.275_0_0)]">
                 <Link to={"/sessions?" + query} title={name} className={cn(barMenuItem, "min-w-0 flex-1 hover:bg-transparent dark:hover:bg-transparent")}>
                   <Bookmark /><span className="truncate">{name}</span>
                 </Link>
                 <form onSubmit={submitRemove(id)} noValidate>
                   <button type="submit" disabled={pending} aria-label={"Remove saved search " + name}
-                    className="grid size-[30px] place-items-center rounded-[7px] text-muted-foreground opacity-0 outline-none group-hover/saved:opacity-100 hover:text-destructive focus-visible:text-destructive focus-visible:opacity-100">
+                    className="grid size-[30px] place-items-center rounded-item text-muted-foreground opacity-0 outline-none group-hover/saved:opacity-100 hover:text-destructive focus-visible:text-destructive focus-visible:opacity-100">
                     <X className="size-4" aria-hidden />
                   </button>
                 </form>

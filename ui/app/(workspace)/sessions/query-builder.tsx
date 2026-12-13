@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, Plus, Search, X } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,8 +11,8 @@ import {
 } from "@/lib/query";
 import { barMenu, barMenuHeading } from "./filters";
 
-const control = "h-8 rounded-[8px] bg-field px-2.5 text-[13px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent)] outline-none focus-visible:shadow-(--quiet-hover)";
-const quiet = "h-8 rounded-[8px] px-2.5 text-[13px]";
+const control = "h-8 rounded-control bg-field px-2.5 text-[13px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent)] outline-none focus-visible:shadow-(--quiet-hover)";
+const quiet = "h-8 rounded-control px-2.5 text-[13px]";
 
 function FieldPicker({ value, onPick }: { value: string; onPick: (id: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -40,7 +40,7 @@ function FieldPicker({ value, onPick }: { value: string; onPick: (id: string) =>
                 {items.map((field) => (
                   <button key={field.id} type="button" role="option" aria-selected={field.id === value}
                     onClick={() => { onPick(field.id); setOpen(false); }}
-                    className="flex h-[30px] w-full items-center rounded-[7px] px-2 text-left text-[13px] hover:bg-accent aria-selected:text-primary">
+                    className="flex h-[30px] w-full items-center rounded-item px-2 text-left text-[13px] hover:bg-accent aria-selected:text-primary">
                     {field.label}
                   </button>
                 ))}
@@ -112,7 +112,7 @@ function GroupView({ group, path, level, full, showProblems, set }: {
   const nested = level > 1;
   return (
     <div role={nested ? "group" : undefined} aria-label={nested ? "Condition group" : undefined}
-      className={cn("grid gap-1.5", nested && "rounded-[10px] bg-surface-box p-2.5 shadow-(--hairline)")}>
+      className={cn("grid gap-1.5", nested && "rounded-menu bg-surface-box p-2.5 shadow-(--hairline)")}>
       {nested && (
         <div className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
           <MatchSwitch group={group} onChange={(next) => set(path, () => next)} />
@@ -136,12 +136,12 @@ function GroupView({ group, path, level, full, showProblems, set }: {
         );
       })}
       <div className="flex gap-1.5 pl-[50px]">
-        <Button type="button" variant="ghost" size="sm" className={quiet} disabled={full}
+        <Button type="button" variant="outline" size="sm" className={quiet} disabled={full}
           onClick={() => set(path, (node) => ({ ...(node as Group), c: [...(node as Group).c, newCondition()] }))}>
           <Plus data-icon="inline-start" />Add condition
         </Button>
         {level < queryLimits.depth && (
-          <Button type="button" variant="ghost" size="sm" className={quiet} disabled={full}
+          <Button type="button" variant="outline" size="sm" className={quiet} disabled={full}
             onClick={() => set(path, (node) => ({ ...(node as Group), c: [...(node as Group).c, { m: "any", c: [newCondition()] }] }))}>
             <Plus data-icon="inline-start" />Add group
           </Button>
@@ -152,9 +152,9 @@ function GroupView({ group, path, level, full, showProblems, set }: {
 }
 
 function MatchSwitch({ group, onChange }: { group: Group; onChange: (next: Group) => void }) {
-  const item = "h-6 rounded-[6px] px-2 text-[12.5px] font-medium text-muted-foreground aria-pressed:bg-surface aria-pressed:text-foreground aria-pressed:shadow-(--hairline)";
+  const item = "h-6 rounded-item px-2 text-[12.5px] font-medium text-muted-foreground aria-pressed:bg-surface aria-pressed:text-foreground aria-pressed:shadow-(--hairline)";
   return (
-    <span className="inline-flex items-center gap-0.5 rounded-[8px] bg-field p-0.5">
+    <span className="inline-flex items-center gap-0.5 rounded-control bg-field p-0.5">
       <button type="button" aria-pressed={group.m === "all"} className={item} onClick={() => onChange({ ...group, m: "all" })}>All</button>
       <button type="button" aria-pressed={group.m === "any"} className={item} onClick={() => onChange({ ...group, m: "any" })}>Any</button>
       <button type="button" aria-pressed={!!group.not} className={item} onClick={() => onChange({ ...group, not: !group.not || undefined })}>Not</button>
@@ -195,7 +195,7 @@ export function QueryBuilder({ initial, onApply, onCancel }: {
         <span className="ml-auto text-xs text-muted-foreground">{conditionCount(root)} / {queryLimits.conditions} conditions</span>
       </div>
       <GroupView group={root} path={[]} level={1} full={full} showProblems={showProblems} set={set} />
-      <div className="-mx-3.5 -mb-3.5 flex items-center justify-end gap-1.5 rounded-b-[12px] border-t bg-surface-box px-3.5 py-2.5">
+      <div className="-mx-3.5 -mb-3.5 flex items-center justify-end gap-1.5 rounded-b-menu border-t bg-surface-box px-3.5 py-2.5">
         <Button type="button" variant="ghost" size="sm" className={quiet} onClick={onCancel}>Cancel</Button>
         <Button type="button" size="sm" className={quiet} onClick={apply}>Apply</Button>
       </div>

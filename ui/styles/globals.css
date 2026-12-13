@@ -42,5 +42,5 @@
 }
 
 .session-play {
-  @apply ml-auto grid size-8 shrink-0 place-items-center rounded-full bg-(--quiet-bg) text-muted-foreground shadow-(--quiet-ring) transition group-hover:bg-primary group-hover:text-primary-foreground group-hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] group-focus-visible:shadow-(--quiet-hover);
+  @apply ml-auto grid size-8 shrink-0 place-items-center rounded-control bg-(--quiet-bg) text-muted-foreground shadow-(--quiet-ring) transition group-hover:bg-primary group-hover:text-primary-foreground group-hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] group-focus-visible:shadow-(--quiet-hover);
 }

@@ -1,0 +1,98 @@
+<!DOCTYPE html><html lang="en" class="dark"><head><meta charset="utf-8"><title>WebRerun — Calmer applied filters (mockup 28)</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0&display=block" rel="stylesheet">
+<style>
+  :root { --bg:#0a0a0a; --card:#161616; --field:#1f1f1f; --line:rgb(255 255 255 / .09); --ring:inset 0 0 0 1px rgb(255 255 255 / .1); --fg:#f5f5f5; --muted:#a1a1a1; --primary:#3b82f6; --danger:#f87171; --warn:#fbbf24; --slow:#c084fc; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.45 "Google Sans Flex", system-ui, sans-serif; padding: 40px; }
+  .ms { font-family: "Material Symbols Rounded"; font-size: 18px; line-height: 1; font-weight: 400; }
+  header.page h1 { font-size: 22px; font-weight: 600; }
+  header.page p { color: var(--muted); max-width: 900px; margin-top: 6px; }
+  section { margin-top: 40px; }
+  section > h2 { font-size: 17px; font-weight: 600; display: flex; gap: 10px; align-items: baseline; }
+  section > h2 small { color: var(--primary); font-size: 13px; font-weight: 500; }
+  section > p { color: var(--muted); max-width: 900px; margin: 4px 0 14px; }
+  .frames { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .frame { border-radius: 14px; box-shadow: var(--ring); padding: 22px 24px 18px; background: var(--bg); }
+  .frame > span.w { display: block; color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .w1024 { width: 1024px; } .w720 { width: 720px; }
+  h3.t { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  .sub { color: var(--muted); font-size: 13px; margin: 2px 0 16px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 10px; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: 999px; background: var(--field); box-shadow: var(--ring); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+  .btn .ms { color: var(--muted); }
+  .btn.ic { width: 36px; padding: 0; justify-content: center; }
+  .btn.on { box-shadow: inset 0 0 0 1px var(--primary); color: #93c5fd; }
+  .btn.on .ms { color: #93c5fd; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; box-shadow: var(--ring); font-size: 13px; color: var(--fg); white-space: nowrap; }
+  .chip.on { background: color-mix(in srgb, var(--primary) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 70%, transparent); }
+  .dot { width: 7px; height: 7px; border-radius: 9px; display: inline-block; }
+  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  .search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--field); color: var(--muted); font-size: 13.5px; flex: 1; min-width: 200px; }
+  .search kbd { margin-left: auto; font: 11px "Geist Mono"; padding: 1px 6px; border-radius: 6px; box-shadow: var(--ring); }
+  .label { color: var(--muted); font-size: 12.5px; margin-right: 2px; }
+  .count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--primary); color: #fff; font-size: 11px; display: inline-grid; place-items: center; font-weight: 600; }
+  .table { margin-top: 14px; height: 70px; border-radius: 14px; background: var(--card); }
+  .menu { margin-top: 6px; width: 250px; border-radius: 14px; background: #1c1c1c; box-shadow: var(--ring), 0 12px 30px rgb(0 0 0 / .5); padding: 6px; }
+  .menu div { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; font-size: 13.5px; }
+  .menu div:first-child { background: rgb(255 255 255 / .05); }
+  .menu .box { width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--muted); display: grid; place-items: center; }
+  .menu .box.on { background: var(--primary); box-shadow: none; }
+  .menu small { margin-left: auto; color: var(--muted); }
+  ul.notes { color: var(--muted); margin: 14px 0 0 18px; max-width: 900px; }
+  ul.notes li { margin: 4px 0; } ul.notes b { color: var(--fg); font-weight: 500; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 11px; border-radius: 999px; background: var(--field); font-size: 12.5px; }
+  .tag .ms { font-size: 15px; color: var(--muted); }
+</style><style>
+  .qt { display:inline-flex; align-items:center; height:30px; border-radius:8px; background:var(--field); box-shadow:var(--ring); font-size:12.5px; overflow:hidden; white-space:nowrap; }
+  .qt .k { color:var(--muted); padding-left:10px; }
+  .qt .o { color:var(--muted); padding:0 5px; }
+  .qt .v { font-weight:500; }
+  .qt .v.mono { font:500 12px "Geist Mono", monospace; }
+  .qt .x { display:grid; place-items:center; width:26px; height:100%; color:var(--muted); }
+  .qt .x .ms { font-size:15px; }
+  .qt .pad { padding-right:4px; }
+  .and { color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; padding:0 2px; }
+  .grp { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 4px 0 9px; border-radius:10px; box-shadow:inset 0 0 0 1px rgb(255 255 255 / .14); border:1px dashed rgb(255 255 255 / .0); background:rgb(255 255 255 / .02); }
+  .grp > .lbl { color:var(--muted); font-size:11.5px; }
+  .grp .qt { height:26px; }
+  .clear { color:var(--muted); font-size:12.5px; margin-left:4px; }
+  .sum { display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 4px 0 11px; border-radius:8px; background:color-mix(in srgb, var(--primary) 12%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); color:#bfdbfe; font-size:13px; font-weight:500; }
+  .sum .ms { color:#93c5fd; }
+  .sum .x { display:grid; place-items:center; width:24px; height:24px; color:#93c5fd; }
+  .pop { margin-top:8px; width:380px; border-radius:14px; background:#1c1c1c; box-shadow:var(--ring), 0 12px 30px rgb(0 0 0 / .5); padding:12px 14px; }
+  .pop h4 { font-size:12px; color:var(--muted); font-weight:500; margin-bottom:8px; }
+  .pop li { list-style:none; display:flex; gap:8px; align-items:baseline; padding:5px 0; font-size:13px; border-top:1px solid var(--line); }
+  .pop li:first-child { border-top:0; }
+  .pop li .j { width:34px; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  .pop .foot { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
+</style><style>
+  .line { display:flex; align-items:center; gap:10px; margin-top:10px; font-size:13px; color:var(--muted); min-width:0; }
+  .line .ms { font-size:17px; }
+  .line .s { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .line b { color:var(--fg); font-weight:500; }
+  .line code { font:12px "Geist Mono", monospace; color:var(--fg); }
+  .line .sep { color:rgb(255 255 255 / .25); padding:0 6px; width:auto; height:auto; background:none; margin:0; }
+  .line a { color:var(--primary); text-decoration:none; white-space:nowrap; }
+  .line a.mute { color:var(--muted); }
+  .vc { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 4px 0 9px; border-radius:999px; background:rgb(255 255 255 / .06); font-size:12.5px; color:var(--fg); white-space:nowrap; }
+  .vc .ms { font-size:15px; color:var(--muted); }
+  .vc .x { display:grid; place-items:center; width:20px; height:20px; border-radius:99px; color:var(--muted); }
+  .vc code { font:12px "Geist Mono", monospace; }
+  .vc .or { color:var(--muted); font-size:11.5px; }
+</style></head><body>
+<header class="page"><h1>Calmer applied filters · mockup 28</h1><p>Option A from mockup 27 is built, but with framed tags, AND/OR words and a group box it looks busy. Two quieter ways to show the same query: Device is Mobile, URL contains /checkout, and (console errors OR status 404).</p></header>
+<section><h2>Built now (27 A) <small>for comparison</small></h2><div class="frames"><div class="frame w1024"><span class="w">1024 px</span><h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div><div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="search" style="flex:0 0 300px"><span class="ms">search</span>Search users<kbd>/</kbd></span><span style="margin-left:auto"></span><span class="btn"><span class="ms">bolt</span>Signals<span class="ms">expand_more</span></span><span class="btn on"><span class="ms">tune</span>More filters<span class="count">4</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div>
+<div class="row" style="gap:6px"><span class="qt"><span class="k">Device type</span><span class="o">is</span><span class="v">Mobile</span><span class="x"><span class="ms">close</span></span></span><span class="and">and</span><span class="qt"><span class="k">Visited URL</span><span class="o">contains</span><span class="v mono">/checkout</span><span class="x"><span class="ms">close</span></span></span><span class="and">and</span><span class="grp"><span class="lbl">Any of</span><span class="qt"><span class="k">Had console errors</span><span class="pad"></span><span class="x"><span class="ms">close</span></span></span><span class="and">or</span><span class="qt"><span class="k">Request status</span><span class="o">is</span><span class="v mono">404</span><span class="x"><span class="ms">close</span></span></span></span><span class="clear">Clear all</span></div><div class="table"></div></div></div></section>
+
+<section><h2>C · One quiet line <small>Recommended</small></h2><p>No boxes. One line of plain text under the bar: a filter icon, short names in grey, values in white, a dot between conditions. "Edit" opens the builder; "Clear" removes it all. If it is too long, it ends with "…" and the full text shows on hover.</p>
+<div class="frames"><div class="frame w1024"><span class="w">1024 px</span><h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div><div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="search" style="flex:0 0 300px"><span class="ms">search</span>Search users<kbd>/</kbd></span><span style="margin-left:auto"></span><span class="btn"><span class="ms">bolt</span>Signals<span class="ms">expand_more</span></span><span class="btn on"><span class="ms">tune</span>More filters<span class="count">4</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div><div class="line"><span class="ms">filter_alt</span><span class="s">Device <b>Mobile</b><span class="sep">·</span>URL contains <code>/checkout</code><span class="sep">·</span>Any of: <b>console errors</b>, <b>status 404</b></span><a href="#">Edit</a><a class="mute" href="#">Clear</a></div><div class="table"></div></div>
+<div class="frame w720"><span class="w">720 px</span><h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div><div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days</span><span class="search"><span class="ms">search</span>Search users</span><span class="btn"><span class="ms">bolt</span>Signals</span><span class="btn ic on"><span class="ms">tune</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div><div class="line"><span class="ms">filter_alt</span><span class="s">Device <b>Mobile</b><span class="sep">·</span>URL contains <code>/checkout</code><span class="sep">·</span>Any of: <b>console…</b></span><a href="#">Edit</a><a class="mute" href="#">Clear</a></div><div class="table"></div></div></div>
+<ul class="notes"><li><b>Calmest:</b> reads like a sentence, takes one line, no borders.</li><li><b>Cost:</b> no × per condition; you remove one inside the builder.</li></ul></section>
+
+<section><h2>D · Value chips with icons <small>Keeps × per condition</small></h2><p>Soft chips with no border that show only the value, with a small icon for the kind of filter (phone = device, link = page URL, warning = errors). The full wording ("Device type is Mobile") shows on hover. A group becomes one chip ("Console errors or 404").</p>
+<div class="frames"><div class="frame w1024"><span class="w">1024 px</span><h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div><div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days<span class="ms">expand_more</span></span><span class="search" style="flex:0 0 300px"><span class="ms">search</span>Search users<kbd>/</kbd></span><span style="margin-left:auto"></span><span class="btn"><span class="ms">bolt</span>Signals<span class="ms">expand_more</span></span><span class="btn on"><span class="ms">tune</span>More filters<span class="count">4</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div><div class="row" style="gap:6px"><span class="vc"><span class="ms">smartphone</span>Mobile<span class="x"><span class="ms" style="font-size:14px">close</span></span></span><span class="vc"><span class="ms">link</span><code>/checkout</code><span class="x"><span class="ms" style="font-size:14px">close</span></span></span><span class="vc"><span class="ms">error</span>Console errors <span class="or">or</span> <code>404</code><span class="x"><span class="ms" style="font-size:14px">close</span></span></span><a href="#" style="color:var(--muted);font-size:12.5px;margin-left:4px;text-decoration:none">Clear all</a></div><div class="table"></div></div>
+<div class="frame w720"><span class="w">720 px</span><h3 class="t">Sessions</h3><div class="sub">Find and replay recordings by user, page, or browser activity.</div><div class="row"><span class="btn"><span class="ms">calendar_today</span>Last 7 days</span><span class="search"><span class="ms">search</span>Search users</span><span class="btn"><span class="ms">bolt</span>Signals</span><span class="btn ic on"><span class="ms">tune</span></span><span class="btn ic"><span class="ms">bookmark</span></span></div><div class="row" style="gap:6px"><span class="vc"><span class="ms">smartphone</span>Mobile<span class="x"><span class="ms" style="font-size:14px">close</span></span></span><span class="vc"><span class="ms">link</span><code>/checkout</code><span class="x"><span class="ms" style="font-size:14px">close</span></span></span><span class="vc"><span class="ms">error</span>Console errors <span class="or">or</span> <code>404</code><span class="x"><span class="ms" style="font-size:14px">close</span></span></span><a href="#" style="color:var(--muted);font-size:12.5px;margin-left:4px;text-decoration:none">Clear all</a></div><div class="table"></div></div></div>
+<ul class="notes"><li><b>Short:</b> about half the width of the built tags; still one × per condition.</li><li><b>Cost:</b> you read the icon to know which filter it is; the full words are on hover.</li></ul></section>
+<div style="height:30px"></div></body></html>

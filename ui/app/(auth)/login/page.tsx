@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { CircleAlert, Fingerprint } from "lucide-react";
 import { z } from "zod";
 
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { email, FieldMessage, invalid, useZodForm } from "@/lib/form";
-import { api, ApiError } from "@/lib/http";
+import { api, ApiError, nextPath } from "@/lib/http";
 import { canSignInWithPasskey, passkeyError, signInWithPasskey } from "@/lib/passkey";
 
 const schema = z.object({
@@ -20,6 +20,7 @@ const schema = z.object({
 /** Mockup 18, frames A and A2. */
 export default function LoginPage() {
   const navigate = useNavigate();
+  const next = nextPath(useSearchParams()[0].get("next"));
   const [error, setError] = useState("");
   const [passkeyPending, setPasskeyPending] = useState(false);
   const [passkeys] = useState(canSignInWithPasskey);
@@ -41,7 +42,7 @@ export default function LoginPage() {
       else setError(passkeyError(cause));
       return;
     }
-    navigate("/sessions", { replace: true });
+    navigate(next, { replace: true });
   });
 
   async function passkey() {
@@ -49,7 +50,7 @@ export default function LoginPage() {
     setError("");
     try {
       await signInWithPasskey();
-      navigate("/sessions", { replace: true });
+      navigate(next, { replace: true });
     } catch (cause) {
       setError(passkeyError(cause));
       setPasskeyPending(false);

@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, useLocation } from "react-router";
 
 import LoginPage from "@/app/(auth)/login/page";
 import SetupPage from "@/app/(auth)/setup/page";
+import ConnectPage from "@/app/(auth)/connect/page";
 import WorkspaceLayout from "@/app/(workspace)/layout";
 import { NotFound } from "@/components/page-state";
 
@@ -25,6 +26,7 @@ function OldOverviewLink() {
 export const router = createBrowserRouter([
   { path: "/login", Component: LoginPage },
   { path: "/setup", Component: SetupPage },
+  { path: "/connect", Component: ConnectPage },
   {
     Component: WorkspaceLayout,
     children: [

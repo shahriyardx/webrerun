@@ -2,7 +2,7 @@
 
 import { afterEach, expect, test, vi } from "vitest";
 
-import { api, ApiError } from "./http";
+import { api, ApiError, nextPath } from "./http";
 
 const assign = vi.fn();
 function at(pathname: string) {
@@ -43,7 +43,12 @@ test("a 401 sends the browser to the login page", async () => {
   at("/sessions");
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ error: "unauthorized" }, { status: 401 }));
   await expect(api("/api/me")).rejects.toMatchObject({ status: 401 });
-  expect(assign).toHaveBeenCalledWith("/login");
+  expect(assign).toHaveBeenCalledWith("/login?next=%2Fsessions");
+});
+
+test("sign-in goes back only to a path on this site", () => {
+  expect(nextPath("/connect?client_id=a")).toBe("/connect?client_id=a");
+  for (const bad of [null, "", "https://evil.test", "//evil.test", "/\\evil.test", "javascript:alert(1)"]) expect(nextPath(bad)).toBe("/sessions");
 });
 
 test("a 401 on the login and setup pages is shown, not redirected", async () => {

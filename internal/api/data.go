@@ -47,6 +47,7 @@ func (d *Data) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/sessions/{project}/{sid}/network", projectOnly("project", false, d.details("network", "method, url, status, duration, size, error, request_body, response_body", func() any { return new([]model.Request) })))
 	mux.HandleFunc("GET /api/sessions/{project}/{sid}/pages", projectOnly("project", false, d.details("pageviews", "url, title", func() any { return new([]model.Page) })))
 	mux.HandleFunc("GET /api/sessions/{project}/{sid}/signals", projectOnly("project", false, d.signals))
+	mux.HandleFunc("GET /api/sessions/{project}/{sid}/timeline", projectOnly("project", false, d.timeline))
 	mux.HandleFunc("GET /api/sessions/{project}/{sid}/notes", projectOnly("project", false, d.notes))
 	mux.HandleFunc("POST /api/sessions/{project}/{sid}/notes", projectOnly("project", true, d.notes))
 	mux.HandleFunc("DELETE /api/sessions/{project}/{sid}/notes/{id}", projectOnly("project", true, d.notes))

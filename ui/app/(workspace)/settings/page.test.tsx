@@ -29,6 +29,7 @@ afterEach(() => {
 function answer(routes: Record<string, unknown> = {}) {
   api.mockImplementation(async (path: string) => {
     if (path === "/api/me/passkeys") return passkeys;
+    if (path === "/api/me/connections" && !(path in routes)) return [];
     if (!(path in routes)) throw new Error("Unexpected API request " + path);
     const value = routes[path];
     if (value instanceof Error) throw value;
@@ -132,4 +133,18 @@ test("sign out everywhere ends every session and goes to the login page", async 
   fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
   await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
   expect(api).toHaveBeenCalledWith("/auth/logout-everywhere", { method: "POST" });
+});
+
+test("connected AI tools are listed and can be disconnected", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  answer({
+    "/api/me/connections": [{ id: "g1", name: "Claude Code", scopes: ["read", "change"], created_at: "2026-12-13T10:00:00Z", last_used: "2026-12-13T11:00:00Z" }],
+    "/api/me/connections/g1": undefined,
+  });
+  renderAccount();
+  const list = await screen.findByRole("list", { name: "Connected AI tools" });
+  expect(within(list).getByText("Claude Code")).toBeTruthy();
+  expect(within(list).getByText(/Read, Change/)).toBeTruthy();
+  fireEvent.click(within(list).getByRole("button", { name: "Disconnect Claude Code" }));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("/api/me/connections/g1", { method: "DELETE" }));
 });

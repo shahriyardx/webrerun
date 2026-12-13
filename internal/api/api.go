@@ -35,6 +35,8 @@ type API struct {
 
 	webauthn    *webauthn.WebAuthn
 	webauthnErr error
+
+	protected *http.ServeMux // the /api routes; MCP tools call them in-process
 }
 
 func New(store *kv.Store, users Users, retention retention, data *Data, opt Options) *API {
@@ -45,7 +47,7 @@ func New(store *kv.Store, users Users, retention retention, data *Data, opt Opti
 	return a
 }
 
-// Handler serves /api/* and /auth/*.
+// Handler serves /api/* and /auth/*, and /mcp, /oauth/* and /.well-known/* for AI tools.
 func (a *API) Handler() http.Handler {
 	protected := http.NewServeMux()
 	protected.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +56,10 @@ func (a *API) Handler() http.Handler {
 	protected.HandleFunc("PUT /api/me/password", a.changePassword)
 	protected.HandleFunc("GET /api/me/passkeys", a.listPasskeys)
 	protected.HandleFunc("DELETE /api/me/passkeys/{id}", a.deletePasskey)
+	protected.HandleFunc("GET /api/me/connections", a.listConnections)
+	protected.HandleFunc("DELETE /api/me/connections/{id}", a.deleteConnection)
+	protected.HandleFunc("GET /api/oauth/client", a.connectInfo)
+	protected.HandleFunc("POST /api/oauth/approve", a.approve)
 	protected.HandleFunc("GET /api/meta", a.meta)
 	protected.HandleFunc("GET /api/settings", ownerOnly(func(w http.ResponseWriter, r *http.Request) { httpx.JSON(w, 200, a.store.Settings()) }))
 	protected.HandleFunc("PUT /api/settings", ownerOnly(a.putSettings))
@@ -75,6 +81,8 @@ func (a *API) Handler() http.Handler {
 		protected.HandleFunc("PUT /api/issues/{project}/{id}", projectOnly("project", true, a.setIssueStatus))
 	}
 	protected.HandleFunc("/api/", notFound)
+	a.protected = protected
+	machine := withCORS(a.machineRoutes())
 
 	public := http.NewServeMux()
 	public.HandleFunc("GET /auth/setup", a.getSetup)
@@ -90,6 +98,10 @@ func (a *API) Handler() http.Handler {
 	public.Handle("/api/", a.withSession(protected))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
+		if isMachinePath(r.URL.Path) {
+			machine.ServeHTTP(w, r)
+			return
+		}
 		if !auth.SameOrigin(r, a.opt.Origin) {
 			httpx.Error(w, 403, "cross-origin request rejected")
 			return

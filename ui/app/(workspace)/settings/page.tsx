@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FieldError } from "react-hook-form";
 import { z } from "zod";
-import { CircleAlert, CircleCheck, Fingerprint, Info, Lock, LogOut, MonitorSmartphone, Plus, type LucideIcon } from "lucide-react";
+import { Bot, CircleAlert, CircleCheck, Copy, Fingerprint, Info, Lock, LogOut, MonitorSmartphone, Plus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { PasswordInput } from "@/components/password-input";
@@ -41,6 +41,7 @@ export default function AccountPage() {
       <div className="grid gap-4">
         <PasswordCard />
         <PasskeysCard />
+        <ConnectionsCard />
         <SignOutCard />
       </div>
     </div>
@@ -207,6 +208,73 @@ async function signOut(path: string) {
 }
 
 // ---- Building blocks (same look as docs/mockups/12-account.html) ----
+
+type Connection = { id: string; name: string; scopes: string[]; created_at: string; last_used: string };
+
+const scopeNames: Record<string, string> = { read: "Read", change: "Change", delete: "Delete" };
+const used = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** AI tools connected over MCP (OAuth). Each one can be cut off here. */
+function ConnectionsCard() {
+  const connections = useApi<Connection[]>("/api/me/connections");
+  const [removing, setRemoving] = useState("");
+  const [removeError, setRemoveError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const command = "claude mcp add --transport http webrerun " + location.origin + "/mcp";
+
+  async function disconnect(connection: Connection) {
+    if (!window.confirm(`Disconnect “${connection.name}”? It can no longer use your account.`)) return;
+    setRemoving(connection.id);
+    setRemoveError("");
+    try {
+      await api("/api/me/connections/" + encodeURIComponent(connection.id), { method: "DELETE" });
+      refresh();
+    } catch (error) {
+      setRemoveError(apiMessage(error));
+    }
+    setRemoving("");
+  }
+
+  const list = connections.data ?? [];
+  return (
+    <SettingsCard icon={Bot} title="AI tools" description="Let Claude Code and other MCP tools read recordings and debug errors as you.">
+      <Row title="Connect a tool" description="Add this server address to the tool. It opens WebRerun to ask for your OK.">
+        <div className="flex min-w-0 items-center gap-2 rounded-control bg-surface-box py-1 pr-1 pl-3 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_9%,transparent)]">
+          <code className="min-w-0 flex-1 truncate font-mono text-[12.5px]">{command}</code>
+          <Button type="button" variant="ghost" size="sm" className={BTN} aria-label="Copy command"
+            onClick={() => { void navigator.clipboard?.writeText(command); setCopied(true); }}>
+            <Copy />{copied ? "Copied" : "Copy"}
+          </Button>
+        </div>
+      </Row>
+      <Row title="Connected tools" description="Each tool can do only what your role and its ticked boxes allow.">
+        {connections.error ? <Message error={connections.error.message} /> : connections.loading ? (
+          <div role="status" aria-label="Loading AI tools" className="grid gap-2">
+            {[0, 1].map((i) => <Skeleton key={i} className="h-11 w-full rounded-item" />)}
+          </div>
+        ) : list.length ? (
+          <ul aria-label="Connected AI tools" className="overflow-hidden rounded-menu shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_9%,transparent)]">
+            {list.map((connection) => (
+              <li key={connection.id} className={cn(LINE, "flex items-center gap-3 py-[9px] pr-2 pl-3.5 first:border-t-0")}>
+                <Bot className="size-[19px] shrink-0 text-muted-foreground" aria-hidden />
+                <div className="min-w-0">
+                  <b className="block truncate text-[13.5px] font-medium">{connection.name}</b>
+                  <small className="text-xs text-muted-foreground">
+                    {connection.scopes.map((s) => scopeNames[s] ?? s).join(", ")}
+                    {!isNaN(Date.parse(connection.last_used)) && " · used " + used.format(new Date(connection.last_used))}
+                  </small>
+                </div>
+                <Button type="button" variant="ghost" size="sm" className={cn(BTN, BAD, "ml-auto")} disabled={removing === connection.id}
+                  aria-label={"Disconnect " + connection.name} onClick={() => void disconnect(connection)}>Disconnect</Button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="flex min-h-8 items-center text-[13px] text-muted-foreground">No AI tools connected.</p>}
+        {removeError && <Message error={removeError} />}
+      </Row>
+    </SettingsCard>
+  );
+}
 
 function SettingsCard({ icon: Icon, title, description, children }: {
   icon: LucideIcon; title: string; description: string; children: React.ReactNode;

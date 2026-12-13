@@ -19,8 +19,6 @@ test("filters by status and search, then sorts client-side", () => {
   expect(ids(visibleIssues(issues, { status: "open", query: "", sort: "last_seen", desc: false }))).toEqual(["b", "a"]);
   expect(ids(visibleIssues(issues, { status: "open", query: " typeerror ", sort: "last_seen", desc: true }))).toEqual(["a"]);
   expect(ids(visibleIssues(issues, { status: "resolved", query: "", sort: "last_seen", desc: true }))).toEqual(["c"]);
-  // A just-resolved issue stays in the open tab until the tab changes.
-  expect(ids(visibleIssues(issues, { status: "open", query: "", sort: "last_seen", desc: true, kept: new Set(["c"]) }))).toEqual(["a", "b", "c"]);
 });
 
 test("formats relative and short UTC times", () => {

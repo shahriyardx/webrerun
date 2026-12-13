@@ -237,10 +237,16 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     const issue = page.getByRole("listitem").filter({ hasText: "Synthetic demo error" });
     await expect(issue).toBeVisible();
     await expect(issue.getByRole("link", { name: /open replay/i })).toHaveAttribute("href", /\/sessions\/.*\?t=\d+/);
+    // A resolved issue leaves the Open list at once; reopen it from the Resolved tab.
+    await issue.hover();
     await issue.getByRole("button", { name: "Resolve", exact: true }).click();
-    await expect(issue.getByText("Resolved", { exact: true })).toBeVisible();
+    await expect(issue).toHaveCount(0);
+    await page.getByRole("tab", { name: /^Resolved/ }).click();
+    await issue.hover();
     await issue.getByRole("button", { name: "Reopen", exact: true }).click();
-    await expect(issue.getByRole("button", { name: "Resolve", exact: true })).toBeVisible();
+    await expect(issue).toHaveCount(0);
+    await page.getByRole("tab", { name: /^Open/ }).click();
+    await expect(issue).toBeVisible();
   });
 
   await test.step("map recorded clicks on a picture of the page", async () => {

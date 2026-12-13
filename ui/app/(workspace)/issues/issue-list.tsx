@@ -1,14 +1,15 @@
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import {
   ArrowDown, ArrowDownWideNarrow, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, BellOff, ChartColumn, Check,
   ChevronDown, CircleAlert, CircleCheck, Clock, Copy, Ellipsis, History, Link2Off, MonitorPlay, Play,
-  EllipsisVertical, RefreshCw, RotateCcw, Search, SquareTerminal, Users,
+  EllipsisVertical, ListChecks, RefreshCw, RotateCcw, Search, SquareTerminal, Users, X,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -16,7 +17,7 @@ import {
 import { Kbd } from "@/components/ui/kbd";
 import { clock, dateTime } from "@/lib/format";
 import { sessionPath } from "@/lib/models";
-import { saveIssueStatus } from "./actions";
+import { saveIssueStatus, saveIssueStatuses } from "./actions";
 import { ago, shortTime, visibleIssues, type Issue, type IssueSort, type IssueStatus } from "./issue-filter";
 
 const number = new Intl.NumberFormat("en");
@@ -58,9 +59,36 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
   const [sort, setSort] = useState<IssueSort>("last_seen");
   const [desc, setDesc] = useState(true);
   const [expanded, setExpanded] = useState("");
-  const [kept, setKept] = useState(() => new Set<string>());
+  // Mockup 34, option A: tick rows, then the filter bar turns into bulk actions.
+  const [selected, setSelected] = useState(() => new Set<string>());
+  const [anchor, setAnchor] = useState("");
+  const [bulkError, setBulkError] = useState("");
+  const [bulkPending, setBulkPending] = useState(false);
   const search = useRef<HTMLInputElement>(null);
-  const shown = visibleIssues(issues, { status, query, sort, desc, kept });
+  const shown = visibleIssues(issues, { status, query, sort, desc });
+  const chosen = shown.filter((issue) => selected.has(issue.id));
+  const selecting = canManage && chosen.length > 0;
+  const clearSelection = () => { setSelected(new Set()); setAnchor(""); };
+
+  /** Ticks or unticks one row; with Shift, every row from the last ticked one to this one. */
+  function check(id: string, on: boolean, range: boolean) {
+    const ids = shown.map((issue) => issue.id);
+    const from = ids.indexOf(anchor), to = ids.indexOf(id);
+    const span = range && from >= 0 && to >= 0 ? ids.slice(Math.min(from, to), Math.max(from, to) + 1) : [id];
+    setSelected((previous) => {
+      const next = new Set(previous);
+      for (const item of span) if (on) next.add(item); else next.delete(item);
+      return next;
+    });
+    setAnchor(id);
+  }
+
+  async function bulk(next: IssueStatus) {
+    setBulkPending(true);
+    setBulkError(await saveIssueStatuses(project, chosen.map((issue) => issue.id), next));
+    setBulkPending(false);
+    clearSelection();
+  }
   const sortLabel = sorts.find((item) => item.sort === sort)!.label;
   const byTime = sort === "last_seen" || sort === "first_seen";
   const SortArrow = desc ? ArrowDown : ArrowUp;
@@ -76,13 +104,32 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
     return () => removeEventListener("keydown", focus);
   }, []);
 
+  useEffect(() => {
+    if (!selecting) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") clearSelection(); };
+    addEventListener("keydown", escape);
+    return () => removeEventListener("keydown", escape);
+  }, [selecting]);
+
   return (
     <TabsPrimitive.Root
       value={status}
-      onValueChange={(value) => { setStatus(value as IssueStatus); setKept(new Set()); setExpanded(""); }}
+      onValueChange={(value) => { setStatus(value as IssueStatus); clearSelection(); setBulkError(""); setExpanded(""); }}
     >
       {/* Mockup 30, option A: the filter bar sits above the list, like Sessions; status is a segmented switch. */}
       <div className="mb-3 flex flex-wrap items-center gap-1.5 max-sm:gap-2">
+      {selecting ? (
+        <div role="toolbar" aria-label="Selected issues" className="flex h-8 items-center gap-1.5 max-sm:h-10 max-sm:flex-1">
+          <span aria-live="polite" className="mr-1 text-[13px] font-semibold tabular-nums">{chosen.length} selected</span>
+          {status === "open" ? <>
+            <Button size="sm" className="h-8" disabled={bulkPending} onClick={() => void bulk("resolved")}><Check data-icon="inline-start" aria-hidden />Resolve</Button>
+            <Button variant="outline" size="sm" className="h-8" disabled={bulkPending} onClick={() => void bulk("ignored")}><BellOff data-icon="inline-start" aria-hidden />Ignore</Button>
+          </> : (
+            <Button size="sm" className="h-8" disabled={bulkPending} onClick={() => void bulk("open")}><RotateCcw data-icon="inline-start" aria-hidden />Reopen</Button>
+          )}
+          <Button variant="ghost" size="sm" className="h-8 text-muted-foreground" onClick={clearSelection}><X data-icon="inline-start" aria-hidden />Clear</Button>
+        </div>
+      ) : <>
       <label className="flex h-8 w-[300px] min-w-[180px] items-center gap-2 rounded-control bg-field px-2.5 text-muted-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent),inset_0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:shadow-(--quiet-hover) max-sm:h-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
         <Search className="size-[17px] shrink-0" aria-hidden />
         <input
@@ -97,6 +144,7 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
         <Kbd className="h-[18px] bg-surface-high px-1.5 font-normal text-muted-foreground shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)] max-sm:hidden">/</Kbd>
       </label>
       <span aria-live="polite" className="sr-only">{number.format(shown.length)} {status} {shown.length === 1 ? "issue" : "issues"}</span>
+      </>}
       <TabsPrimitive.List aria-label="Issue status" className="ml-auto inline-flex h-8 items-center gap-0.5 rounded-control bg-field p-[3px] shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_8%,transparent)] max-sm:order-1 max-sm:ml-0 max-sm:h-10 max-sm:w-full">
         {tabs.map(({ status: value, label }) => {
           const count = issues.filter((issue) => issue.status === value).length;
@@ -114,7 +162,7 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
           );
         })}
       </TabsPrimitive.List>
-      <div className="contents">
+      <div className={selecting ? "hidden" : "contents"}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-[13px] max-sm:size-10 max-sm:p-0! [&_svg:not([class*='size-'])]:size-[17px]">
@@ -141,11 +189,18 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
       </div>
       </div>
 
+      {bulkError && <p role="alert" className="mb-3 flex items-center gap-2 rounded-control bg-destructive/10 px-3 py-2 text-[13px] text-destructive"><CircleAlert className="size-4 shrink-0" aria-hidden />{bulkError}</p>}
       <TabsPrimitive.Content value={status} className="overflow-hidden rounded-card bg-surface shadow-(--hairline) outline-none">
         <div className="relative overflow-x-auto">
           <div className="min-w-[760px] max-sm:min-w-0">
-            <div className={COLS + " max-sm:hidden border-b border-foreground/9 text-xs font-medium whitespace-nowrap text-muted-foreground"} aria-hidden>
-              <span className="py-2.5 pr-3 pl-[22px]">Issue</span>
+            <div className={COLS + " max-sm:hidden items-center border-b border-foreground/9 text-xs font-medium whitespace-nowrap text-muted-foreground"}>
+              <span className="flex items-center gap-3 py-2.5 pr-3 pl-[26px]">
+                {canManage && shown.length > 0 && (
+                  <Checkbox aria-label="Select all issues on this page" checked={chosen.length === shown.length ? true : chosen.length ? "indeterminate" : false}
+                    onCheckedChange={() => (chosen.length === shown.length ? clearSelection() : setSelected(new Set(shown.map((issue) => issue.id))))} />
+                )}
+                <span aria-hidden>Issue</span>
+              </span>
               {columns.map((column) => (
                 <span key={column.sort} className={"px-3 py-2.5 text-right" + (sort === column.sort ? " text-foreground" : "")}>
                   {column.label}{sort === column.sort && <SortArrow className="ml-0.5 inline size-4 align-[-3px]" />}
@@ -168,7 +223,9 @@ export function IssueList({ issues, project, canManage, plus, now, newest, older
                     tab={status}
                     open={expanded === issue.id}
                     onToggle={() => setExpanded(expanded === issue.id ? "" : issue.id)}
-                    onChange={() => setKept((previous) => new Set(previous).add(issue.id))}
+                    selecting={selecting}
+                    checked={selected.has(issue.id)}
+                    onCheck={(on, range) => check(issue.id, on, range)}
                   />
                 ))}
               </ul>
@@ -201,16 +258,15 @@ function PageLink({ href, children }: { href: string; children: React.ReactNode 
   return <Button variant="outline" size="sm" asChild><Link to={href}>{children}</Link></Button>;
 }
 
-function IssueRow({ issue, project, canManage, now, tab, open, onToggle, onChange }: {
+function IssueRow({ issue, project, canManage, now, tab, open, onToggle, selecting, checked, onCheck }: {
   issue: Issue; project: string; canManage: boolean; now: number; tab: IssueStatus;
-  open: boolean; onToggle: () => void; onChange: () => void;
+  open: boolean; onToggle: () => void; selecting: boolean; checked: boolean; onCheck: (on: boolean, range: boolean) => void;
 }) {
   const [error, action, pending] = useActionState(saveIssueStatus.bind(null, project, issue.id), "");
   const replay = issue.replay_offset >= 0 ? "/sessions/" + sessionPath(project, issue.session_id) + "?t=" + issue.replay_offset : "";
   const isNew = now - issue.first_seen < 86_400_000;
 
   function save(status: IssueStatus) {
-    onChange();
     const data = new FormData();
     data.set("status", status);
     startTransition(() => action(data));
@@ -224,7 +280,15 @@ function IssueRow({ issue, project, canManage, now, tab, open, onToggle, onChang
           "bg-[color-mix(in_srgb,var(--primary)_6%,var(--surface-1))] shadow-[inset_3px_0_0_var(--primary)]" : "hover:bg-surface-box")}
       >
         <div className="grid min-w-0 grid-cols-[26px_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 py-2.5 pr-3 pl-[22px] max-sm:flex-1 max-sm:items-start max-sm:p-0">
-          <StatusMark status={issue.status} />
+          {canManage ? (
+            // The status icon gives way to a tick box on hover, and for every row once one is ticked.
+            <span className="row-span-2 grid size-[26px] place-items-center" onClick={(event) => event.stopPropagation()}>
+              <span className={"col-start-1 row-start-1 " + (selecting ? "hidden" : "group-hover/row:hidden")}><StatusMark status={issue.status} /></span>
+              <Checkbox aria-label={"Select " + issue.message} checked={checked}
+                className={"col-start-1 row-start-1 " + (selecting ? "" : "hidden group-hover/row:grid")}
+                onClick={(event: MouseEvent) => { event.preventDefault(); onCheck(!checked, event.shiftKey); }} />
+            </span>
+          ) : <StatusMark status={issue.status} />}
           <div className="flex min-w-0 items-center gap-2 max-sm:flex-wrap max-sm:gap-y-1">
             <button
               type="button"
@@ -254,6 +318,7 @@ function IssueRow({ issue, project, canManage, now, tab, open, onToggle, onChang
                 <DropdownMenuItem disabled={pending} onSelect={() => save("resolved")}><Check aria-hidden />Resolve</DropdownMenuItem>
                 <DropdownMenuItem disabled={pending} onSelect={() => save("ignored")}><BellOff aria-hidden />Ignore</DropdownMenuItem>
               </> : <DropdownMenuItem disabled={pending} onSelect={() => save("open")}><RotateCcw aria-hidden />Reopen</DropdownMenuItem>)}
+              {canManage && <DropdownMenuItem onSelect={() => onCheck(!checked, false)}><ListChecks aria-hidden />{checked ? "Unselect" : "Select"}</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => navigator.clipboard?.writeText(issue.message)}><Copy aria-hidden />Copy message</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

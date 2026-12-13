@@ -43,3 +43,45 @@ test("the phone ⋮ menu reopens a resolved issue", async () => {
   fireEvent.click(screen.getByRole("menuitem", { name: "Reopen" }));
   await waitFor(() => expect(api).toHaveBeenCalledWith("/api/issues/123456789abc/issue-1", { method: "PUT", body: '{"status":"open"}' }));
 });
+
+const many = ["a", "b", "c", "d"].map((id, index): Issue => ({ ...issue, id, message: "Error " + id, last_seen: now - index * 1000 }));
+const renderMany = (issues = many) =>
+  render(<MemoryRouter><IssueList issues={issues} project="123456789abc" canManage plus="" now={now} newest="" older="" /></MemoryRouter>);
+
+test("ticked issues resolve together, and Shift-click ticks a range", async () => {
+  api.mockReset();
+  api.mockResolvedValue({});
+  renderMany();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select Error a" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select Error c" }), { shiftKey: true });
+  const bar = screen.getByRole("toolbar", { name: "Selected issues" });
+  expect(bar.textContent).toContain("3 selected");
+  expect(screen.queryByRole("searchbox", { name: "Search error messages" })).toBeNull();
+  fireEvent.click(within(bar).getByRole("button", { name: "Resolve" }));
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(3));
+  for (const id of ["a", "b", "c"]) expect(api).toHaveBeenCalledWith("/api/issues/123456789abc/" + id, { method: "PUT", body: '{"status":"resolved"}' });
+  await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected issues" })).toBeNull());
+});
+
+test("select all ticks the page, and Esc or Clear empties the selection", () => {
+  renderMany();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select all issues on this page" }));
+  expect(screen.getByRole("toolbar", { name: "Selected issues" }).textContent).toContain("4 selected");
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(screen.queryByRole("toolbar", { name: "Selected issues" })).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select Error b" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(screen.queryByRole("toolbar")).toBeNull();
+});
+
+test("a resolved issue leaves the open list right away", () => {
+  const { rerender } = renderMany();
+  rerender(<MemoryRouter><IssueList issues={many.map((i) => i.id === "a" ? { ...i, status: "resolved" } : i)} project="123456789abc" canManage plus="" now={now} newest="" older="" /></MemoryRouter>);
+  expect(screen.queryByText("Error a")).toBeNull();
+  expect(screen.getByText("Error b")).toBeTruthy();
+});
+
+test("viewers get no tick boxes", () => {
+  render(<MemoryRouter><IssueList issues={many} project="123456789abc" canManage={false} plus="" now={now} newest="" older="" /></MemoryRouter>);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+});

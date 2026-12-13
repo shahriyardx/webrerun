@@ -17,15 +17,14 @@ export type IssueSort = "last_seen" | "first_seen" | "occurrences" | "affected_u
 
 /**
  * The API returns one page sorted by last seen, so status, search and sort are
- * applied here. `kept` issues stay in the list after a status change until the
- * tab changes, so the row can still be undone in place.
+ * applied here. A changed issue leaves its tab as soon as its status changes.
  */
-export function visibleIssues(issues: Issue[], { status, query, sort, desc, kept = new Set<string>() }: {
-  status: IssueStatus; query: string; sort: IssueSort; desc: boolean; kept?: Set<string>;
+export function visibleIssues(issues: Issue[], { status, query, sort, desc }: {
+  status: IssueStatus; query: string; sort: IssueSort; desc: boolean;
 }) {
   const needle = query.trim().toLowerCase();
   return issues
-    .filter((issue) => (issue.status === status || kept.has(issue.id)) && issue.message.toLowerCase().includes(needle))
+    .filter((issue) => issue.status === status && issue.message.toLowerCase().includes(needle))
     .sort((a, b) => desc ? b[sort] - a[sort] : a[sort] - b[sort]);
 }
 

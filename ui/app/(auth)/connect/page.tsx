@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { CircleAlert, Eye, PencilLine, ShieldAlert, Trash2, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, Eye, PencilLine, ShieldAlert, Trash2, type LucideIcon } from "lucide-react";
 
 import { AuthCard, authButton } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,7 @@ export default function ConnectPage() {
   const [failure, setError] = useState("");
   const error = unsupported ? "This AI tool sent a sign-in request WebRerun does not support." : failure;
   const [pending, setPending] = useState(false);
+  const [done, setDone] = useState<"allowed" | "denied" | "">("");
   const [scopes, setScopes] = useState<Set<Scope>>(new Set(["read", "change", "delete"]));
 
   useEffect(() => {
@@ -53,6 +54,9 @@ export default function ConnectPage() {
           scopes: [...scopes], allow,
         }),
       });
+      // The tool often takes the answer in its own app (claude.ai hands it to
+      // Claude), so this tab may stay open: say it is done instead of spinning.
+      setDone(allow ? "allowed" : "denied");
       window.location.assign(redirect);
     } catch (cause) {
       setError(apiMessage(cause));
@@ -69,6 +73,17 @@ export default function ConnectPage() {
     });
   }
 
+  if (done && tool) {
+    return (
+      <AuthCard title={done === "allowed" ? "Connected" : "Not connected"}
+        description={done === "allowed" ? <>Go back to <b className="font-medium text-foreground">{tool.name}</b>. You can close this tab.</> : "You denied access. You can close this tab."}>
+        <p role="status" className="flex items-center gap-2 rounded-control bg-surface-box px-3 py-2.5 text-[13px] text-muted-foreground">
+          <CircleCheck className={cn("size-4 shrink-0", done === "allowed" && "text-success")} aria-hidden />
+          {done === "allowed" ? "Disconnect it any time on your Account page." : "Nothing was shared."}
+        </p>
+      </AuthCard>
+    );
+  }
   if (error && !tool) {
     return (
       <AuthCard title="Can't connect" description="Start the connection again from your AI tool.">

@@ -37,6 +37,8 @@ test("allow sends the ticked choices and returns to the tool", async () => {
   fireEvent.click(screen.getByRole("checkbox", { name: /Delete/ }));
   fireEvent.click(screen.getByRole("button", { name: "Allow" }));
   await waitFor(() => expect(assign).toHaveBeenCalledWith("http://localhost:5000/cb?code=x"));
+  expect(await screen.findByRole("heading", { name: "Connected" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
   const body = JSON.parse(api.mock.calls.find(([path]) => path === "/api/oauth/approve")![1].body);
   expect(body).toMatchObject({ client_id: "c1", state: "s1", code_challenge_method: "S256", allow: true, scopes: ["read", "change"] });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Controller, useForm, type UseFormReturn } from "react-hook-form";
 import {
-  Check, ChevronDown, ChevronUp, CircleAlert, CircleDot, Code, CodeXml, FileCode, Globe, Info, Key, Laptop, Link, Package, Plus,
+  Check, ChevronDown, ChevronUp, Code, CodeXml, FileCode, Globe, Info, Key, Laptop, Link, Package, Plus,
   SquareTerminal, Trash2, User, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import {
   type ProjectBody, type ProjectFields,
 } from "./form-data";
 import {
-  CodeBlock, CopyButton, FooterStatus, IconInput, Section, SectionFooter, SectionHeader, Segmented, SettingGroup, SettingRow, SwitchRow,
+  CodeBlock, CopyButton, FooterStatus, IconInput, RadioCards, Section, SectionFooter, SectionHeader, Segmented, SettingGroup, SettingRow, SwitchRow,
   fieldSurface, hint, noSpinner,
 } from "./parts";
 import { SourceMapCard } from "./source-maps";
@@ -183,9 +183,9 @@ function ProjectEditor({ project, ingest, sessions, onCreated, children }: {
           </SettingRow>
           <SettingRow title={titles.recording_mode} description="Record every eligible visit, or upload one only when an error occurs." changed={dirty("recording_mode")}>
             <Controller control={control} name="recording_mode" render={({ field }) => (
-              <Segmented name={id + "-recording-mode"} label="Capture mode" value={field.value} onValueChange={field.onChange} options={[
-                { value: "all", label: "Record eligible sessions", description: "Every eligible visit is recorded.", icon: <CircleDot /> },
-                { value: "on_error", label: "Upload when an error occurs", description: "Keep a short buffer and send it only after an error.", icon: <CircleAlert /> },
+              <RadioCards name={id + "-recording-mode"} label="Capture mode" value={field.value} onValueChange={field.onChange} options={[
+                { value: "all", label: "Record eligible sessions", description: "Every eligible visit is recorded." },
+                { value: "on_error", label: "Upload when an error occurs", description: "Keep a short buffer and send it only after an error." },
               ]} />
             )} />
           </SettingRow>

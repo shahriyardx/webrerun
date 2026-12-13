@@ -174,6 +174,28 @@ export function Segmented({ name, label, options, value, onValueChange, stack = 
   );
 }
 
+/** Radio choices drawn as cards (dot, title, help line) at every width; two across when the row is wide. */
+export function RadioCards({ name, label, options, value, onValueChange }: {
+  name: string; label: string; value: string; onValueChange: (value: string) => void;
+  options: { value: string; label: React.ReactNode; description?: string }[];
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid gap-2 @lg:grid-cols-2">
+      {options.map((option) => (
+        <label key={option.value} className="group/option flex cursor-pointer items-start gap-3 rounded-control p-3.5 text-sm font-medium shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_10%,transparent)] transition has-checked:bg-primary/8 has-checked:shadow-[inset_0_0_0_1.5px_var(--primary)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 dark:has-checked:bg-primary/10">
+          <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value}
+            onChange={(event) => onValueChange(event.target.value)} />
+          <span aria-hidden className="mt-px size-[18px] shrink-0 rounded-full shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--foreground)_30%,transparent)] group-has-checked/option:bg-white group-has-checked/option:shadow-[inset_0_0_0_5px_var(--primary)]" />
+          <span className="grid">
+            {option.label}
+            {option.description && <span className="text-[12.5px] font-normal text-muted-foreground">{option.description}</span>}
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function CopyButton({ text, label, className, variant = "outline", children = "Copy", compact }: {
   text: string; label: string; className?: string; variant?: "outline" | "ghost"; children?: string;
   /** Icon only on phones (the aria-label still names it). */

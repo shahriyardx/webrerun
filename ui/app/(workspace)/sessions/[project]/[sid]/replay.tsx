@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type Player from "rrweb-player";
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CloudOff, Gauge, Link2, Lock, MousePointer2Off, MousePointerClick, Tag } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CloudOff, Gauge, Lock, MousePointer2Off, MousePointerClick, Tag } from "lucide-react";
 import "rrweb-player/dist/style.css";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { clock, duration as formatDuration, formatBytes } from "@/lib/format";
@@ -226,6 +225,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
   const errors = logs.filter((entry) => entry.level === "error").length;
   const failures = network.filter(failed).length;
   const clicks = interactions.filter(({ kind }) => kind !== "custom_event").length;
+  // No Signals lane: the Signals tab beside the player already lists them.
   const lanes: { label: string; color: string; markers: Marker[] }[] = [
     { label: "Errors", color: "var(--destructive)", markers: [
       ...logs.filter((entry) => entry.level === "error").map(({ ts }) =>
@@ -233,10 +233,6 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
       ...network.filter(failed).map(({ ts, method, url }) =>
         ({ ts, label: "Failed request · " + method + " " + url.split("?")[0], Icon: CloudOff, color: "var(--destructive)", tab: "network" })),
     ].sort((a, b) => a.ts - b.ts) },
-    { label: "Signals", color: "var(--muted-foreground)", markers: interactions.map(({ ts, kind, name }) => {
-      const { label, Icon, color } = signalDetails[kind];
-      return { ts, label: name ? label + " · " + name : label, Icon, color, tab: "signals" };
-    }) },
     { label: "Slow pages", color: "var(--chart-2)", markers: measurements.filter((measurement) => !vitalGood(measurement)).map((measurement) => ({
       ts: measurement.ts, label: measurement.kind.toUpperCase() + " · " + vitalValue(measurement),
       Icon: Gauge, color: "var(--chart-2)", tab: "pages",
@@ -263,9 +259,6 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
       <header className="mt-0.5 mb-[18px] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 max-sm:grid-cols-1 max-sm:gap-3.5">
         <div className="flex min-w-0 items-center gap-3.5 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:gap-y-0">{heading}</div>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" className="max-sm:h-11 max-sm:flex-1" onClick={() => void share(Math.min(time, timeline.length))}>
-            <Link2 data-icon="inline-start" />Copy link at <span className="font-mono">{clock(time)}</span>
-          </Button>
           {actions}
         </div>
       </header>

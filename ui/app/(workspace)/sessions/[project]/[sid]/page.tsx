@@ -1,9 +1,10 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, CircleAlert, CircleStop, Clock, CloudOff, FileText, Monitor, Timer, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Info } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Loading, NotFound, PageError } from "@/components/page-state";
 import { dateTime, duration } from "@/lib/format";
 import { validSession, type Log, type NetworkRequest, type PageView, type Session, type Signal } from "@/lib/models";
@@ -15,16 +16,13 @@ import { ReplayWorkspace } from "./replay";
 import type { ReplayNote } from "./replay-notes";
 import { DeleteSession } from "./delete";
 
-const plural = (count: number, word: string) => count + " " + word + (count === 1 ? "" : "s");
-
-/** Desktop: icon and value inline. Phones: a grid cell with a small label above a truncated value. */
-function Fact({ label, Icon, wide, children }: { label: string; Icon: LucideIcon; wide?: boolean; children: ReactNode }) {
+/** One row of the Details popover: a label on the left, the value on the right. */
+function Detail({ label, mono, children }: { label: string; mono?: boolean; children: ReactNode }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 max-sm:grid max-sm:min-w-0 max-sm:gap-0.5", wide && "max-sm:col-span-2")}>
-      <Icon className="size-4 max-sm:hidden" aria-hidden />
-      <small className="text-[11px] sm:hidden">{label}</small>
-      <span className="contents max-sm:block max-sm:truncate max-sm:text-foreground">{children}</span>
-    </span>
+    <div className="flex items-baseline justify-between gap-4 rounded-item px-2.5 py-[7px] text-[13px]">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className={cn("min-w-0 truncate text-right", mono && "font-mono text-[12.5px]")}>{children}</dd>
+    </div>
   );
 }
 
@@ -59,17 +57,34 @@ function Replay({ project, sid }: { project: string; sid: string }) {
   const parsedTime = startAt === null ? 0 : Number(startAt);
   const initialTime = Number.isFinite(parsedTime) ? Math.max(0, parsedTime) : 0;
   const title = session.name || session.email || session.user_id || "Anonymous session";
-  const device = [[session.browser, session.os].filter(Boolean).join(" / "), session.device && session.device[0].toUpperCase() + session.device.slice(1)]
-    .filter(Boolean).join(" · ");
-  const meta = [
-    session.name && session.email && <span key="email" className="font-mono text-[12.5px] text-foreground/78 max-sm:hidden">{session.email}</span>,
-    <Fact key="start" label="When" Icon={Clock}>{dateTime(session.started_at)}</Fact>,
-    <Fact key="length" label="Length" Icon={Timer}><span className="font-mono text-[12.5px] text-foreground/78">{duration(session.last_seen - session.started_at)}</span></Fact>,
-    <Fact key="device" label="Device" Icon={Monitor} wide={device.length + (session.width > 0 ? 11 : 0) > 24}>{device || "Device unknown"}
-      {session.width > 0 && session.height > 0 && <> · <span className="font-mono text-[12.5px] text-foreground/78">{session.width}×{session.height}</span></>}</Fact>,
-    session.pages > 0 && <Fact key="pages" label="Pages" Icon={FileText}>
-      <span className="max-sm:hidden">{plural(session.pages, "page")}</span><span className="sm:hidden">{session.pages}</span></Fact>,
-  ].filter(Boolean);
+  // Mockup 32, option A: the header keeps who and on what; everything else is in Details.
+  const kind = session.device && session.device.toLowerCase();
+  const device = session.browser ? session.browser + (kind ? " on " + kind : "") : session.os || (kind && kind[0].toUpperCase() + kind.slice(1));
+  const email = session.email && session.email !== title ? session.email : "";
+  const line = [email && <span key="email" className="truncate font-mono text-[12.5px] text-foreground/78">{email}</span>,
+    device && <span key="device" className="shrink-0 whitespace-nowrap">{device}</span>].filter(Boolean);
+  const capitalized = (text: string) => text && text[0].toUpperCase() + text.slice(1);
+
+  const details = (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="Session details" className="shrink-0 text-muted-foreground"><Info /></Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[300px] p-1.5">
+        <dl aria-label="Session details">
+          <Detail label="Started">{dateTime(session.started_at)}</Detail>
+          <Detail label="Length" mono>{duration(session.last_seen - session.started_at)}</Detail>
+          {session.browser && <Detail label="Browser">{session.browser}</Detail>}
+          {session.os && <Detail label="System">{session.os}</Detail>}
+          {session.device && <Detail label="Device">{capitalized(session.device)}</Detail>}
+          {session.width > 0 && session.height > 0 && <Detail label="Screen" mono>{session.width}×{session.height}</Detail>}
+          <Detail label="Pages">{session.pages}</Detail>
+          {session.user_id && <Detail label="User ID" mono>{session.user_id}</Detail>}
+          <Detail label="Session ID" mono>{sid}</Detail>
+        </dl>
+      </PopoverContent>
+    </Popover>
+  );
 
   const heading = (
     <>
@@ -80,28 +95,20 @@ function Replay({ project, sid }: { project: string; sid: string }) {
           <ArrowLeft className="size-5 max-sm:size-[18px]" /><span className="sm:hidden">Sessions</span>
         </Link>
       </Button>
-      <Avatar name={title} className="size-[46px] text-[15.5px] shadow-[0_0_0_3px_var(--background),0_0_0_4px_color-mix(in_srgb,var(--foreground)_10%,transparent)] max-sm:row-span-2 max-sm:size-10 max-sm:text-sm" />
-      <div className="min-w-0 max-sm:contents">
-        <div className="flex flex-wrap items-center gap-2 max-sm:contents">
-          <h1 className="mr-1 text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] wrap-anywhere max-sm:mr-0 max-sm:truncate max-sm:text-xl">{title}</h1>
-          {session.name && session.email && <span className="truncate font-mono text-[12.5px] text-muted-foreground sm:hidden">{session.email}</span>}
-          {/* Phones: one line of status pills (Ended is left out), or none at all. */}
-          <span className={cn("contents max-sm:col-span-2 max-sm:mt-3 max-sm:flex-wrap max-sm:gap-1.5",
-            session.live || session.errors > 0 || session.failed > 0 ? "max-sm:flex" : "max-sm:hidden")}>
-          {session.live
-            ? <Badge variant="success" className="gap-1.5"><span className="size-1.5 animate-pulse rounded-full bg-current" />Live</Badge>
-            : <Badge variant="secondary" className="border-border bg-surface-high text-foreground max-sm:hidden"><CircleStop />Ended</Badge>}
-          {session.errors > 0 && <Badge variant="destructive"><CircleAlert />{plural(session.errors, "error")}</Badge>}
-          {session.failed > 0 && <Badge variant="warning"><CloudOff />{plural(session.failed, "failed request")}</Badge>}
-          </span>
+      <Avatar name={title} className="size-[42px] text-[15px] shadow-[0_0_0_3px_var(--background),0_0_0_4px_color-mix(in_srgb,var(--foreground)_10%,transparent)] max-sm:size-10 max-sm:text-sm" />
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="truncate text-[21px] leading-[1.2] font-semibold tracking-[-0.02em] max-sm:text-[19px]">{title}</h1>
+          {session.live && <Badge variant="success" className="shrink-0 gap-1.5"><span className="size-1.5 animate-pulse rounded-full bg-current" />Live</Badge>}
         </div>
-        <div className="mt-[5px] flex flex-wrap items-center gap-2.5 text-[13px] text-muted-foreground max-sm:col-span-2 max-sm:mt-3 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-2 max-sm:text-[12.5px]">
-          {meta.map((item, index) => (
+        <div className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+          {line.map((item, index) => (
             <Fragment key={index}>
-              {index > 0 && <i className="size-[3px] rounded-full bg-current opacity-55 max-sm:hidden" aria-hidden />}
+              {index > 0 && <i className="size-[3px] shrink-0 rounded-full bg-current opacity-55" aria-hidden />}
               {item}
             </Fragment>
           ))}
+          {details}
         </div>
       </div>
     </>

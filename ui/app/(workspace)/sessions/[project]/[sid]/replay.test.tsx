@@ -46,7 +46,7 @@ test("a console row seeks the player and displays recorded HTML as text", async 
   expect(goto).toHaveBeenLastCalledWith(1200, false);
 });
 
-test("timeline markers jump to the recorded interaction and custom event", async () => {
+test("timeline markers jump to the recorded error and failed request", async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([
     { timestamp: 1000, type: 2, data: {} }, { timestamp: 4000, type: 3, data: {} },
@@ -57,8 +57,8 @@ test("timeline markers jump to the recorded interaction and custom event", async
     startedAt={1000}
     duration={3000}
     initialTime={0}
-    logs={[]}
-    network={[]}
+    logs={[{ ts: 1750, level: "error", message: "Example error" }]}
+    network={[{ ts: 2250, method: "GET", url: "/api/cart?x=1", status: 500, duration: 1, size: 0, error: "", request_body: "", response_body: "" }]}
     pages={[]}
     signals={[
       { ts: 1750, kind: "rage_click", name: "", properties: {}, value: 4, page_ts: 1000, url: "/cart" },
@@ -68,13 +68,16 @@ test("timeline markers jump to the recorded interaction and custom event", async
   />);
 
   await waitFor(() => expect(goto).toHaveBeenCalledWith(0, false));
-  fireEvent.click(screen.getByRole("button", { name: /Rage click.*at/ }));
+  // Signals have no timeline lane (the Signals tab lists them); errors and failed requests do.
+  expect(screen.queryByRole("button", { name: /Rage click.*at/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Console error.*at/ }));
   expect(goto).toHaveBeenLastCalledWith(750, false);
-  fireEvent.click(screen.getByRole("button", { name: /Dead click.*at/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Failed request.*at/ }));
   expect(goto).toHaveBeenLastCalledWith(1250, false);
-  fireEvent.click(screen.getByRole("button", { name: /Checkout submitted.*at/ }));
-  expect(goto).toHaveBeenLastCalledWith(2250, false);
-  expect(new URL(window.location.href).searchParams.get("t")).toBe("2250");
+  expect(new URL(window.location.href).searchParams.get("t")).toBe("1250");
+  const tab = screen.getByRole("tab", { name: /Signals/ });
+  fireEvent.mouseDown(tab);
+  fireEvent.click(tab);
   const details = screen.getByRole("tabpanel", { name: "Signals" });
   expect(within(details).getByText("Checkout submitted")).toBeTruthy();
   expect(within(details).getByText(text)).toBeTruthy();
@@ -91,15 +94,12 @@ test("a marker chosen while playback loads seeks on the loaded player timeline",
     startedAt={750}
     duration={3250}
     initialTime={0}
-    logs={[]}
+    logs={[{ ts: 2250, level: "error", message: "Example error" }]}
     network={[]}
     pages={[]}
-    signals={[
-      { ts: 2250, kind: "dead_click", name: "", properties: {}, value: 0, page_ts: 1000, url: "/cart" },
-    ]}
   />);
 
-  fireEvent.click(screen.getByRole("button", { name: /Dead click.*at/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Console error.*at/ }));
   response.resolve(Response.json([
     { timestamp: 1000, type: 2, data: {} }, { timestamp: 4000, type: 3, data: {} },
   ]));

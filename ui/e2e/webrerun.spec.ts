@@ -360,7 +360,7 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     await page.getByRole("textbox", { name: "Replay note", exact: true }).fill("Review this checkout.");
     await page.getByRole("button", { name: "Add note" }).click();
     await expect(page.getByText("Review this checkout.")).toBeVisible();
-    await page.getByRole("button", { name: /^Copy link at \d\d:\d\d$/ }).click();
+    await page.getByRole("button", { name: /^Copy replay link at \d\d:\d\d$/ }).first().click();
     await expect(page.getByRole("status").filter({ hasText: /Replay link copied|\/sessions\/.+\?t=/ })).toBeVisible();
 
     replayPage = new URL(page.url()).pathname;

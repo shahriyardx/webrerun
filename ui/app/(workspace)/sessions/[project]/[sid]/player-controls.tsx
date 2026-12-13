@@ -1,14 +1,15 @@
-import { Maximize, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { Maximize, PanelRight, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { clock } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const SPEEDS = [1, 2, 4, 8];
 const ghost = "replay-tip relative text-foreground/72 hover:text-foreground max-sm:size-9";
 
 /** Our own control bar for rrweb-player (its built-in one is always white). */
-export function PlayerControls({ time, length, playing, speed, skipInactive, disabled, onToggle, onSeek, onSpeed, onSkipInactive, onFullscreen }: {
+export function PlayerControls({ time, length, playing, speed, skipInactive, disabled, onToggle, onSeek, onSpeed, onSkipInactive, onFullscreen, activity }: {
   time: number;
   length: number;
   playing: boolean;
@@ -20,6 +21,8 @@ export function PlayerControls({ time, length, playing, speed, skipInactive, dis
   onSpeed: (speed: number) => void;
   onSkipInactive: () => void;
   onFullscreen: () => void;
+  /** The Console / Network side panel: open or not, and how many errors and failed requests it holds. */
+  activity?: { open: boolean; problems: number; onToggle: () => void };
 }) {
   const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
   return (
@@ -48,6 +51,15 @@ export function PlayerControls({ time, length, playing, speed, skipInactive, dis
         </div>
         <Button variant="secondary" size="sm" className="ml-auto px-2.5 font-mono text-[12.5px] font-semibold sm:hidden" disabled={disabled}
           aria-label={"Playback speed " + speed + "×, change to " + next + "×"} onClick={() => onSpeed(next)}>{speed}×</Button>
+        {activity && (
+          <Button variant="outline" size="sm" aria-pressed={activity.open} onClick={activity.onToggle}
+            aria-label={(activity.open ? "Hide" : "Show") + " console and network" + (activity.problems ? ", " + activity.problems + " problems" : "")}
+            className={cn("gap-1.5 max-sm:size-9 max-sm:p-0!", activity.open && "text-primary shadow-[inset_0_0_0_1px_var(--primary)]")}>
+            <PanelRight className="size-[17px]" />
+            <span className="max-sm:sr-only">Console &amp; network</span>
+            {activity.problems > 0 && <span className="font-mono text-[11px] text-destructive tabular-nums max-sm:sr-only">{activity.problems}</span>}
+          </Button>
+        )}
         <Button variant="ghost" size="icon" className={ghost} data-tip="Full screen" aria-label="Full screen" disabled={disabled}
           onClick={onFullscreen}><Maximize className="size-5" /></Button>
       </div>

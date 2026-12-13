@@ -327,11 +327,12 @@ test("records, replays, rotates, and administers sessions in Chromium", async ({
     const full = await frameWidth();
     await page.evaluate(() => document.exitFullscreen());
     await expect.poll(frameWidth).toBeLessThan(full - 100);
+    // The Console / Network panel starts hidden; a timeline marker opens it.
+    await expect(page.getByRole("region", { name: "Session activity" })).toHaveCount(0);
     const timeline = page.locator("[aria-label='Timeline markers']");
-    await expect(timeline.getByRole("button", { name: /Rage click/i }).first()).toBeVisible();
-    await expect(timeline.getByRole("button", { name: /Dead click/i }).first()).toBeVisible();
-    await timeline.getByRole("button", { name: /checkout_started/ }).first().click();
+    await timeline.getByRole("button", { name: /Console error/ }).first().click();
     await expect(page).toHaveURL(/\?t=\d+/);
+    await page.getByRole("tab", { name: /Signals/ }).click();
     await expect(page.getByRole("tabpanel", { name: "Signals" })).toContainText("pro");
     await page.getByRole("tab", { name: "Console" }).click();
     const error = page.getByRole("button", { name: /Synthetic demo error/ });

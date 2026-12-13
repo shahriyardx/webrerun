@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("rrweb-player", () => ({
@@ -15,6 +15,17 @@ vi.mock("rrweb-player", () => ({
 }));
 
 import { ReplayWorkspace } from "./replay";
+
+// Node ships its own (empty) localStorage that hides jsdom's, so each test gets a small in-memory one.
+beforeEach(() => {
+  const items = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+    clear: () => items.clear(),
+  });
+});
 
 afterEach(() => {
   cleanup();
@@ -39,6 +50,7 @@ test("a console row seeks the player and displays recorded HTML as text", async 
     pages={[]}
   />);
   await waitFor(() => expect(goto).toHaveBeenCalledWith(0, false));
+  fireEvent.click(screen.getByRole("button", { name: "Show console and network, 1 problems" }));
   const log = screen.getByRole("button", { name: /img src=x/ });
   expect(log.textContent).toContain(text);
   expect(container.querySelector("img")).toBeNull();
@@ -170,4 +182,24 @@ test("Web Vitals show the latest measurement for each visit to the same URL", as
   expect(within(second).getByText("Good")).toBeTruthy();
   expect(within(second).getByText("500 ms")).toBeTruthy();
   expect(within(second).getByText("Needs improvement")).toBeTruthy();
+});
+
+test("the console and network panel starts hidden, opens on demand and is remembered", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([
+    { timestamp: 1000, type: 2, data: {} }, { timestamp: 4000, type: 3, data: {} },
+  ]));
+  const replay = () => <ReplayWorkspace url="/api/sessions/example/session/events" startedAt={1000} duration={3000} initialTime={0}
+    logs={[{ ts: 1200, level: "error", message: "Example error" }]} network={[]} pages={[]} />;
+  const { unmount } = render(replay());
+  expect(screen.queryByRole("region", { name: "Session activity" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Show console and network/ }));
+  expect(screen.getByRole("region", { name: "Session activity" })).toBeTruthy();
+  unmount();
+
+  render(replay());
+  expect(screen.getByRole("region", { name: "Session activity" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Hide console and network" }));
+  expect(screen.queryByRole("region", { name: "Session activity" })).toBeNull();
+  expect(localStorage.getItem("webrerun.replay-activity")).toBe("closed");
 });

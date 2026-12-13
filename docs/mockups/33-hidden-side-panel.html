@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="en" class="dark"><head><meta charset="utf-8"><title>WebRerun — Hidden side panel (mockup 33)</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0a;--card:#161616;--field:#1f1f1f;--fg:#f5f5f5;--muted:#a1a1a1;--line:rgb(255 255 255/.08);--primary:#3b82f6}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--fg);font:14px/1.45 "Google Sans Flex",system-ui,sans-serif;padding:40px}
+.mono{font-family:"Google Sans Code",monospace;font-size:12px}
+h1{font-size:22px;font-weight:600}header p{color:var(--muted);max-width:1000px;margin-top:6px}
+section{margin-top:30px}section>h2{font-size:16px;font-weight:600}section>h2 em{font-style:normal;color:var(--primary);font-size:13px;margin-left:8px}
+section>p{color:var(--muted);font-size:13px;margin:4px 0 12px;max-width:1000px}
+.row{display:flex;gap:24px}.frame{width:820px;padding:18px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line)}.frame>small{display:block;color:var(--muted);font-size:11px;margin-bottom:10px}
+.player{background:var(--card);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.bar{display:flex;height:34px;align-items:center;padding:0 14px;color:var(--muted)}
+.page{flex:1;background:#2a2a2a;margin:0 14px;border-radius:14px;display:grid;place-items:center}
+.site{width:62%;height:78%;background:#fff;border-radius:6px;padding:18px;display:grid;gap:10px;align-content:start}.site b{color:#111;font-size:20px}.site span{height:12px;background:#e5e7eb;border-radius:4px}.site .btn{height:28px;width:40%;background:#2563eb}
+.tl{display:flex;align-items:center;gap:10px;padding:12px 14px 4px;font-size:12px;color:var(--muted)}.lane{display:flex;align-items:center;gap:6px;width:64px}.dot{width:6px;height:6px;border-radius:9px;background:#f87171}
+.track{flex:1;height:10px;border-radius:8px;background:rgb(255 255 255/.05);position:relative}.track i{position:absolute;top:2px;width:6px;height:6px;border-radius:9px;background:#f87171}
+.ctl{display:flex;align-items:center;gap:12px;padding:10px 14px 14px}.play{width:32px;height:32px;border-radius:10px;background:var(--primary);display:grid;place-items:center;font-size:12px}
+.spd{color:var(--muted);font-size:12px;word-spacing:6px}
+.tog{margin-left:auto;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:10px;background:var(--field);box-shadow:inset 0 0 0 1px rgb(255 255 255/.1);font-size:12.5px;font-weight:500}
+.tog em{font-style:normal;font-family:"Google Sans Code";font-size:11px;color:#f87171}.tog.on{box-shadow:inset 0 0 0 1px var(--primary);color:#93c5fd}
+.panel{width:300px;flex:none;background:var(--card);border-radius:16px;overflow:hidden}
+.panel.over{position:absolute;top:44px;right:14px;bottom:70px;box-shadow:inset 0 0 0 1px rgb(255 255 255/.1),0 16px 40px rgb(0 0 0/.6);background:#1b1b1b}
+.tabs{display:flex;gap:14px;padding:12px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);align-items:center}.tabs b{color:var(--fg);font-weight:500}.tabs em{font-style:normal;font-family:"Google Sans Code";font-size:10.5px;margin-left:3px}.x{margin-left:auto}
+.sum{padding:10px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}.sum b{color:var(--fg)}.sum .r{color:#f87171}
+.log{padding:9px 14px;font-size:12px;border-bottom:1px solid var(--line)}.log .t{color:var(--muted);margin-right:8px}.e{font-size:10px;background:rgb(248 113 113/.15);color:#f87171;padding:1px 5px;border-radius:5px;margin-right:6px}
+</style></head><body>
+<header><h1>Hidden side panel · mockup 33</h1><p>The Console / Network / Pages / Signals panel starts hidden, so the player takes the full width. One button in the player's control bar opens it; its red count shows errors so you know when to look. WebRerun remembers your choice. Clicking an error marker on the timeline opens the panel at that entry.</p></header>
+<section><h2>Closed (both options, the default)</h2><div class="frame"><small>1280 px · player full width</small><div class="player" style="height:470px"><div class="bar"><span class="mono">localhost:8090/checkout</span><span style="margin-left:auto" class="mono">82%</span></div>
+<div class="page"><div class="site"><b>Checkout</b><span></span><span></span><span class="btn"></span></div></div>
+<div class="tl"><span class="lane"><i class="dot"></i>Errors</span><div class="track"><i style="left:62%"></i></div></div>
+<div class="ctl"><span class="play">▶</span><span class="mono">00:12 / 00:47</span><span class="spd">1× 2× 4× 8×</span><span class="tog">▤ Console & network<em>3</em></span></div></div></div></section>
+<section><h2>A · Opens beside the player<em>Recommended</em></h2><p>The player shrinks to make room, like today but only when you ask. Nothing is covered.</p><div class="frame"><small>1280 px · open</small><div style="display:flex;gap:14px"><div class="player" style="flex:1" style="height:470px"><div class="bar"><span class="mono">localhost:8090/checkout</span><span style="margin-left:auto" class="mono">82%</span></div>
+<div class="page"><div class="site"><b>Checkout</b><span></span><span></span><span class="btn"></span></div></div>
+<div class="tl"><span class="lane"><i class="dot"></i>Errors</span><div class="track"><i style="left:62%"></i></div></div>
+<div class="ctl"><span class="play">▶</span><span class="mono">00:12 / 00:47</span><span class="spd">1× 2× 4× 8×</span><span class="tog on">▤ Console & network<em>3</em></span></div></div><div class="panel"><div class="tabs"><b>Console <em>3</em></b><span>Network <em>58</em></span><span>Pages <em>2</em></span><span>Signals <em>0</em></span><span class="x">✕</span></div>
+<div class="sum"><b>3</b> messages · <b class="r">1</b> error</div>
+<div class="log"><span class="mono t">00:11</span><span class="e">ERROR</span> TypeError: Cannot read properties of undefined</div>
+<div class="log"><span class="mono t">00:09</span> fetch /api/cart 200</div><div class="log"><span class="mono t">00:02</span> app ready</div></div></div></div></section>
+<section><h2>B · Opens over the player</h2><p>A floating panel on top of the player's right side. The player keeps its full size, but the panel covers part of the page while open.</p><div class="frame"><small>1280 px · open</small><div style="position:relative"><div class="player" style="height:470px"><div class="bar"><span class="mono">localhost:8090/checkout</span><span style="margin-left:auto" class="mono">82%</span></div>
+<div class="page"><div class="site"><b>Checkout</b><span></span><span></span><span class="btn"></span></div></div>
+<div class="tl"><span class="lane"><i class="dot"></i>Errors</span><div class="track"><i style="left:62%"></i></div></div>
+<div class="ctl"><span class="play">▶</span><span class="mono">00:12 / 00:47</span><span class="spd">1× 2× 4× 8×</span><span class="tog on">▤ Console & network<em>3</em></span></div></div><div class="panel over"><div class="tabs"><b>Console <em>3</em></b><span>Network <em>58</em></span><span>Pages <em>2</em></span><span>Signals <em>0</em></span><span class="x">✕</span></div>
+<div class="sum"><b>3</b> messages · <b class="r">1</b> error</div>
+<div class="log"><span class="mono t">00:11</span><span class="e">ERROR</span> TypeError: Cannot read properties of undefined</div>
+<div class="log"><span class="mono t">00:09</span> fetch /api/cart 200</div><div class="log"><span class="mono t">00:02</span> app ready</div></div></div></div></section>
+</body></html>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type Player from "rrweb-player";
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CloudOff, Gauge, Lock, MousePointer2Off, MousePointerClick, Tag } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CloudOff, Gauge, Lock, X, MousePointer2Off, MousePointerClick, Tag } from "lucide-react";
 import "rrweb-player/dist/style.css";
 
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { clock, duration as formatDuration, formatBytes } from "@/lib/format";
 import type { Log, NetworkRequest, PageView, Signal } from "@/lib/models";
 import { replayEvents } from "@/lib/replay-events";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isWebVital, pageVisits, PageWebVitals, vitalGood, vitalValue } from "./replay-vitals";
 import { ReplayTimeline, type Marker } from "./replay-timeline";
@@ -65,6 +66,12 @@ const count = "font-mono text-[11.5px] font-normal text-muted-foreground tabular
 const panelTab = "h-full flex-none rounded-none px-2.5 text-[13px] after:bottom-0! after:inset-x-2.5! focus-visible:rounded-item";
 const scroll = "min-h-0 overflow-auto pt-1 pb-2 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]";
 
+const activityKey = "webrerun.replay-activity";
+
+function readActivity() {
+  try { return localStorage.getItem(activityKey) === "open"; } catch { return false; }
+}
+
 export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, network, pages, signals = [], notes, heading, actions }: {
   url: string;
   startedAt: number;
@@ -92,6 +99,13 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
   const [expanded, setExpanded] = useState<number | null>(null);
   const [openLog, setOpenLog] = useState<number | null>(null);
   const [tab, setTab] = useState("console");
+  // Mockup 33, option A: Console / Network / Pages / Signals start hidden so the
+  // player gets the full width; the choice is remembered.
+  const [activity, setActivity] = useState(() => readActivity());
+  const showActivity = (open: boolean) => {
+    setActivity(open);
+    try { localStorage.setItem(activityKey, open ? "open" : "closed"); } catch { /* private mode */ }
+  };
   const [time, setTime] = useState(initialTime);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -263,7 +277,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
         </div>
       </header>
 
-      <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_384px]">
+      <div className={cn("mb-4 grid gap-4", activity && "xl:grid-cols-[minmax(0,1fr)_384px]")}>
         <section ref={panel} aria-label="Session playback" className="flex min-w-0 flex-col rounded-card bg-surface shadow-(--hairline)">
           <div className="flex h-10 items-center gap-1.5 px-4 text-xs text-muted-foreground">
             {location?.secure && <Lock className="size-[13px] shrink-0" aria-hidden />}
@@ -287,17 +301,18 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
             </div>
           </div>
           <ReplayTimeline lanes={lanes} timeline={timeline} time={time} selected={selected} disabled={!ready}
-            onSeek={({ ts, tab }) => { setTab(tab); seek(ts); }}
+            onSeek={({ ts, tab }) => { setTab(tab); showActivity(true); seek(ts); }}
             onScrub={(offset) => seek(timeline.start + offset)} />
           <PlayerControls time={time} length={timeline.length} playing={playing} speed={speed} skipInactive={skipInactive} disabled={!ready}
             onToggle={() => player.current?.toggle()}
             onSeek={(offset) => seek(timeline.start + offset)}
             onSpeed={(value) => { player.current?.setSpeed(value); setSpeed(value); }}
             onSkipInactive={() => { player.current?.toggleSkipInactive(); setSkipInactive(!skipInactive); }}
-            onFullscreen={() => void (document.fullscreenElement ? document.exitFullscreen() : panel.current?.requestFullscreen())} />
+            onFullscreen={() => void (document.fullscreenElement ? document.exitFullscreen() : panel.current?.requestFullscreen())}
+            activity={{ open: activity, problems: errors + failures, onToggle: () => showActivity(!activity) }} />
         </section>
 
-        <section aria-label="Session activity" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-card bg-surface shadow-(--hairline) max-xl:h-[34rem] xl:[contain:size]">
+        {activity && <section aria-label="Session activity" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-card bg-surface shadow-(--hairline) max-xl:h-[34rem] xl:[contain:size]">
           <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
             <div className="border-b border-foreground/8 px-2">
               <TabsList variant="line" className="h-11! w-full gap-0 p-0">
@@ -305,6 +320,8 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
                 <TabsTrigger value="network" className={panelTab}>Network<span className={count} aria-hidden>{network.length}</span></TabsTrigger>
                 <TabsTrigger value="pages" className={panelTab}>Pages<span className={count} aria-hidden>{visits.length}</span></TabsTrigger>
                 <TabsTrigger value="signals" className={panelTab}>Signals<span className={count} aria-hidden>{interactions.length}</span></TabsTrigger>
+                <Button type="button" variant="ghost" size="icon-sm" className="my-auto ml-auto shrink-0 text-muted-foreground" aria-label="Hide console and network"
+                  onClick={() => showActivity(false)}><X /></Button>
               </TabsList>
             </div>
             <p className="border-b border-foreground/6 px-4 py-2.5 text-[12.5px] text-muted-foreground">{summary}</p>
@@ -417,7 +434,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
               }) : <p className="activity-empty">No click signals or custom events were recorded.</p>}
             </TabsContent>
           </Tabs>
-        </section>
+        </section>}
       </div>
 
       {notes && <ReplayNotes project={notes.project} sid={notes.sid} notes={notes.entries} canWrite={notes.canWrite}

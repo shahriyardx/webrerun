@@ -102,6 +102,10 @@ func TestOAuthRegistrationChecksRedirects(t *testing.T) {
 	for _, uri := range []string{"javascript:alert(1)", "http://evil.test/cb", "data:text/html,x", "https://ok.test/cb#frag"} {
 		machine(t, h, "POST", "/oauth/register", "application/json", `{"redirect_uris":["`+uri+`"]}`, "", 400)
 	}
+	// Real tools send standard metadata WebRerun does not use; it is ignored.
+	machine(t, h, "POST", "/oauth/register", "application/json", `{"client_name":"Claude Code (webrerun)","redirect_uris":["http://localhost:51234/callback"],`+
+		`"grant_types":["authorization_code","refresh_token"],"response_types":["code"],"token_endpoint_auth_method":"none","scope":"read change delete"}`, "", 201)
+	machine(t, h, "POST", "/oauth/register", "application/json", `not json`, "", 400)
 	for _, uri := range []string{"https://claude.ai/api/mcp/auth_callback", "http://127.0.0.1:3000/cb", "cursor://anysphere.cursor-mcp/oauth/callback"} {
 		machine(t, h, "POST", "/oauth/register", "application/json", `{"redirect_uris":["`+uri+`"]}`, "", 201)
 	}

@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -117,8 +118,11 @@ func (a *API) registerClient(w http.ResponseWriter, r *http.Request) {
 		Name         string   `json:"client_name"`
 		RedirectURIs []string `json:"redirect_uris"`
 	}
-	if err := httpx.ReadJSON(w, r, &in); err != nil {
-		writeOAuthError(w, oauthError{400, "invalid_client_metadata", err.Error()})
+	// Tools send more metadata than WebRerun uses (grant_types, scope, logo_uri…).
+	// RFC 7591 says to ignore what the server does not use, so this decoder,
+	// unlike httpx.ReadJSON, allows unknown fields.
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
+		writeOAuthError(w, oauthError{400, "invalid_client_metadata", "send the client metadata as a JSON object"})
 		return
 	}
 	in.Name = strings.TrimSpace(in.Name)

@@ -18,11 +18,12 @@ func UI() http.Handler {
 }
 
 // The replay draws the recorded page in a same-origin iframe that inherits
-// this policy, so recorded images, media and inline styles must load:
-// img-src and media-src allow http(s), style-src allows inline styles, and
-// frame-src allows blob: frames.
+// this policy, so recorded images, media, fonts and inline styles must load:
+// img-src, media-src and font-src allow http(s) (icon fonts otherwise show
+// as their ligature text), style-src allows inline styles, and frame-src
+// allows blob: frames.
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data:; " +
+	"img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data: https: http:; " +
 	"connect-src 'self'; frame-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 
 func serveUI(files fs.FS) http.Handler {

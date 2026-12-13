@@ -153,6 +153,8 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
           props: {
             ...bounds(), events, autoPlay: false, skipInactive: true, speedOption: [1, 2, 4, 8],
             showWarning: false, showController: false, UNSAFE_replayCanvas: false,
+            // rrweb-player never draws above 100% by default; 0 lets a small recording fill a wide player.
+            maxScale: 0,
           },
         });
         player.current = instance;
@@ -288,7 +290,7 @@ export function ReplayWorkspace({ url, startedAt, duration, initialTime, logs, n
           </div>
           <div ref={frame} className={cn("mx-3 overflow-hidden rounded-menu bg-surface-box", fullscreen && "flex min-h-0 flex-1 items-center")}>
             <div className="mx-auto w-full overflow-hidden" style={ratio && !fullscreen ? { maxWidth: Math.round(MAX_HEIGHT / ratio) } : undefined}>
-              <div ref={target} data-replay-player className="replay-player bg-white" hidden={!ready} />
+              <div ref={target} data-replay-player className="replay-player" hidden={!ready} />
               {status === "loading" && (
                 <div role="status" aria-label="Loading recording" className="aspect-[16/10] p-3"><Skeleton className="size-full rounded-item" /></div>
               )}

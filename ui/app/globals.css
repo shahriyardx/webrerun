@@ -413,7 +413,12 @@
   box-shadow: none;
   float: none;
 }
-.replay-player .rr-player__frame { background: #fff; }
+/* The frame is sized to the recording; centre it when the player is wider (full screen).
+   Space around the recording keeps the dark surface; only the recorded page
+   itself gets white, for sites that set no background of their own. */
+.replay-player .rr-player__viewport { margin-inline: auto; }
+.replay-player .rr-player__frame { background: transparent; }
+.replay-player .replayer-wrapper > iframe { background: #fff; }
 
 /* Click map page picture: the rebuilt page fills the stage; the overlay draws on top. */
 .click-picture .rr-player, .click-picture .rr-player__frame {

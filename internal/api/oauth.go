@@ -179,8 +179,12 @@ func (a *API) connectInfo(w http.ResponseWriter, r *http.Request) {
 		reply(w, err)
 		return
 	}
+	// The name is whatever the tool registered, so the page also shows where
+	// the access goes, and warns when that is not this computer.
 	u, _ := url.Parse(q.Get("redirect_uri"))
-	httpx.JSON(w, 200, map[string]any{"name": c.Name, "redirect_host": cmpOr(u.Host, u.Scheme)})
+	ip := net.ParseIP(u.Hostname())
+	local := u.Scheme == "http" && (u.Hostname() == "localhost" || (ip != nil && ip.IsLoopback()))
+	httpx.JSON(w, 200, map[string]any{"name": c.Name, "redirect_host": cmpOr(u.Host, u.Scheme), "local": local})
 }
 
 func cmpOr(a, b string) string {

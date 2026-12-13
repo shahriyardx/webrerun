@@ -19,10 +19,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(query = search) {
+function open(query = search, host = "localhost:5000") {
   vi.stubGlobal("location", { ...window.location, assign });
   api.mockImplementation(async (path: string) => {
-    if (path.startsWith("/api/oauth/client?")) return { name: "Claude Code", redirect_host: "localhost:5000" };
+    if (path.startsWith("/api/oauth/client?")) return { name: "Claude Code", redirect_host: host, local: host.startsWith("localhost") };
     if (path === "/api/me") return { traits: { email: "me@example.test" } };
     if (path === "/api/oauth/approve") return { redirect: "http://localhost:5000/cb?code=x" };
     throw new Error("Unexpected API request " + path);
@@ -52,4 +52,10 @@ test("a request that is not a code request is refused", async () => {
   open("?client_id=c1");
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+});
+
+test("a tool that sends access to another site gets a warning", async () => {
+  open(search, "evil.example");
+  expect(await screen.findByText(/a link from someone else may not be what it says/)).toBeTruthy();
+  expect(screen.getByText("evil.example")).toBeTruthy();
 });

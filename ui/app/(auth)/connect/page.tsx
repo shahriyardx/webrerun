@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { CircleAlert, Eye, PencilLine, Trash2, type LucideIcon } from "lucide-react";
+import { CircleAlert, Eye, PencilLine, ShieldAlert, Trash2, type LucideIcon } from "lucide-react";
 
 import { AuthCard, authButton } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ export default function ConnectPage() {
   const [params] = useSearchParams();
   const clientID = params.get("client_id") ?? "";
   const redirectURI = params.get("redirect_uri") ?? "";
-  const [tool, setTool] = useState<{ name: string; redirect_host: string } | null>(null);
+  const [tool, setTool] = useState<{ name: string; redirect_host: string; local: boolean } | null>(null);
   const [email, setEmail] = useState("");
   const unsupported = params.get("response_type") !== "code";
   const [failure, setError] = useState("");
@@ -36,7 +36,7 @@ export default function ConnectPage() {
     if (unsupported) return;
     const query = new URLSearchParams({ client_id: clientID, redirect_uri: redirectURI });
     Promise.all([
-      api<{ name: string; redirect_host: string }>("/api/oauth/client?" + query),
+      api<{ name: string; redirect_host: string; local: boolean }>("/api/oauth/client?" + query),
       api<{ traits: { email: string } }>("/api/me"),
     ]).then(([client, me]) => { setTool(client); setEmail(me.traits.email); }, (cause) => setError(apiMessage(cause)));
   }, [unsupported, clientID, redirectURI]);
@@ -86,6 +86,13 @@ export default function ConnectPage() {
       description={<><b className="font-medium text-foreground">{tool.name}</b> wants to use WebRerun as <b className="font-medium text-foreground">{email}</b>. It can do only what your role allows.</>}
       note={<>After you allow, you go back to {tool.redirect_host}. Disconnect it any time on your Account page.</>}
     >
+      <p className={cn("flex items-start gap-2 rounded-control px-3 py-2.5 text-[12.5px]", tool.local ? "bg-surface-box text-muted-foreground" : "bg-amber-400/10 text-amber-700 dark:text-amber-300")}>
+        <ShieldAlert className="mt-px size-4 shrink-0" aria-hidden />
+        <span>
+          Access goes to <b className="font-mono font-medium">{tool.redirect_host}</b>.{" "}
+          {tool.local ? "That is a tool on this computer." : "Allow only if you just started this from " + tool.name + " yourself. A tool picks its own name, so a link from someone else may not be what it says."}
+        </span>
+      </p>
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-[13px] font-medium">Let it:</legend>
         {choices.map(({ scope, icon: Icon, title, text }) => (

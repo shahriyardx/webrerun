@@ -252,7 +252,8 @@ function InstallCard({ id, ingest, projectKey, sessions }: { id: string; ingest:
   return (
     <Section className="@container">
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 px-6 py-5 max-sm:px-4">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        {/* The title keeps 240px; when the row is short the key and button wrap below it instead of squeezing it. */}
+        <div className="flex min-w-[min(100%,240px)] flex-1 items-center gap-2.5">
           <CodeXml className={cn("size-5 shrink-0", fresh ? "text-primary" : "text-muted-foreground")} />
           <div className="min-w-0">
             <h2 className="text-[17px] font-semibold tracking-[-0.01em]">Install the recorder</h2>
@@ -338,7 +339,7 @@ function OriginsField({ id, form }: { id: string; form: ProjectForm }) {
     )}
     <div>
       <div className="flex gap-2">
-        <IconInput id={id} icon={<Link />} className="flex-1" inputClassName="font-mono text-[13px]" placeholder="https://app.example.com"
+        <IconInput id={id} icon={<Link />} className="min-w-0 flex-1" inputClassName="font-mono text-[13px]" placeholder="https://app.example.com"
           {...invalid(id, error)} {...form.register("origin")}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void list.add(); } }} />
         <Button type="button" variant="outline" className="shrink-0" onClick={() => void list.add()}><Plus data-icon="inline-start" />Add<span className="max-sm:sr-only"> website</span></Button>

@@ -96,9 +96,13 @@ const (
 		WHERE ` + overviewProject + ` AND started_at >= ` + fromMS + ` AND started_at < ` + toMS +
 		overviewGroup + `) GROUP BY hour ORDER BY hour SETTINGS optimize_aggregation_in_order = 1`
 
-	overviewErrorsSQL = `SELECT msg AS message, uniqExact(session_id) AS sessions
-		FROM logs WHERE ` + overviewEvents + ` AND level = 'error' AND msg != ''
-		GROUP BY msg ORDER BY sessions DESC, msg LIMIT 5`
+	// Grouped like Issues (first line of the message), so resolved and ignored
+	// issues can be left out; extra rows leave room for the ones skipped.
+	overviewErrorsSQL = `SELECT ` + issueFingerprint + ` AS id, title AS message, uniqExact(session_id) AS sessions,
+		toUnixTimestamp64Milli(max(ts)) AS last_seen
+		FROM (SELECT session_id, ts, trimBoth(splitByChar('\n', msg)[1]) AS title
+			FROM logs WHERE ` + overviewEvents + ` AND level = 'error')
+		WHERE title != '' GROUP BY title ORDER BY sessions DESC, title LIMIT 100`
 
 	overviewBrowsersSQL = `SELECT browser_name AS browser, count() AS sessions
 		FROM (SELECT if(max(browser) = '', 'Unknown', max(browser)) AS browser_name
@@ -170,6 +174,11 @@ func (d *Data) overview(w http.ResponseWriter, r *http.Request) {
 		Total   uint64 `json:"network_requests"`
 		Failed  uint64 `json:"failed_requests"`
 	}
+	var topErrors []struct {
+		overviewError
+		ID       string `json:"id"`
+		LastSeen int64  `json:"last_seen"`
+	}
 	var hours []overviewHour
 	var storage []overviewStorage
 	type overviewQuery struct {
@@ -181,7 +190,7 @@ func (d *Data) overview(w http.ResponseWriter, r *http.Request) {
 		{"session metrics", overviewSessionsSQL, &summaries},
 		{"network metrics", overviewNetworkSQL, &network},
 		{"hourly activity", overviewHourlySQL, &hours},
-		{"top errors", overviewErrorsSQL, &data.TopErrors},
+		{"top errors", overviewErrorsSQL, &topErrors},
 		{"browser share", overviewBrowsersSQL, &data.Browsers},
 		{"top pages", overviewPagesSQL, &data.Pages},
 		{"recent sessions", overviewRecentSQL, &data.Recent},
@@ -194,6 +203,24 @@ func (d *Data) overview(w http.ResponseWriter, r *http.Request) {
 			reply(w, fmt.Errorf("overview %s: %w", q.name, err))
 			return
 		}
+	}
+
+	data.TopErrors = []overviewError{}
+	for _, row := range topErrors {
+		if len(data.TopErrors) == 5 {
+			break
+		}
+		if d.shared != nil {
+			state, err := d.shared.IssueState(r.Context(), project, row.ID)
+			if err != nil {
+				reply(w, err)
+				return
+			}
+			if effectiveIssueStatus(state, row.LastSeen) != "open" {
+				continue
+			}
+		}
+		data.TopErrors = append(data.TopErrors, row.overviewError)
 	}
 
 	periods := [2]*overviewMetrics{&data.Previous, &data.Current}

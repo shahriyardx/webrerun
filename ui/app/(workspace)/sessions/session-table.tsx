@@ -12,13 +12,13 @@ import { sessionQuery, type SessionFilters } from "@/lib/filters";
 import { sessionPath, type Session, type SessionPage } from "@/lib/models";
 import { loadMore } from "./actions";
 
-const deviceIcons: Record<string, typeof Monitor> = { mobile: Smartphone, tablet: Tablet, bot: Bot };
+export const deviceIcons: Record<string, typeof Monitor> = { mobile: Smartphone, tablet: Tablet, bot: Bot };
 const time = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
 const shortDay = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 const keyHint = "h-5 bg-surface-high px-1.5 font-normal text-muted-foreground shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)]";
 
 // Times are UTC, like the rest of the app.
-function startedLabel(ms: number, now = Date.now()) {
+export function startedLabel(ms: number, now = Date.now()) {
   const days = Math.floor(now / 864e5) - Math.floor(ms / 864e5);
   return (days === 0 ? "Today" : days === 1 ? "Yesterday" : shortDay.format(ms)) + ", " + time.format(ms);
 }

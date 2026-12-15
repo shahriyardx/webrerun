@@ -44,6 +44,9 @@ type Project struct {
 	SampleRate    float64  `json:"sample_rate"`
 	MaskInputs    bool     `json:"mask_inputs"`
 	NetworkBodies bool     `json:"network_bodies"`
+	// OtherSiteRequests records requests to websites other than the page's own
+	// (analytics, ad trackers). Off by default: they are dropped when written.
+	OtherSiteRequests bool `json:"other_site_requests"`
 	RecordingRules
 }
 

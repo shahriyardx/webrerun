@@ -132,7 +132,7 @@ var tools = []toolDef{
 	{name: "update_project", scope: scopeChange, method: "PUT", path: "/api/projects/{id}",
 		params: []toolParam{need("id", "string", "path", "Project ID."), opt("name", "string", "body", ""), opt("origins", "array", "body", "Allowed website origins."),
 			opt("sample_rate", "number", "body", "Share of visits to record, 0 to 1."), opt("mask_inputs", "boolean", "body", "Hide typed text."),
-			opt("network_bodies", "boolean", "body", "Record request and response bodies."), opt("recording_mode", "string", "body", "always or on_error."),
+			opt("network_bodies", "boolean", "body", "Record request and response bodies."), opt("other_site_requests", "boolean", "body", "Record requests to other websites (analytics, trackers)."), opt("recording_mode", "string", "body", "always or on_error."),
 			opt("require_identity", "boolean", "body", ""), opt("require_consent", "boolean", "body", ""),
 			opt("path_prefixes", "array", "body", "Only record these page paths."), opt("backend_session_header", "boolean", "body", "")},
 		desc: "Change a project's recording settings. Only the fields you pass change."},

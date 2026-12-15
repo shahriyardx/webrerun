@@ -6,6 +6,7 @@ export interface Project {
   sample_rate: number;
   mask_inputs: boolean;
   network_bodies: boolean;
+  other_site_requests?: boolean;
   recording_mode?: "all" | "on_error";
   require_identity?: boolean;
   require_consent?: boolean;

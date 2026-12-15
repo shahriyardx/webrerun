@@ -355,6 +355,7 @@ func (a *API) putProject(w http.ResponseWriter, r *http.Request) {
 		SampleRate           *float64  `json:"sample_rate"`
 		MaskInputs           *bool     `json:"mask_inputs"`
 		NetworkBodies        *bool     `json:"network_bodies"`
+		OtherSiteRequests    *bool     `json:"other_site_requests"`
 		RecordingMode        *string   `json:"recording_mode"`
 		RequireIdentity      *bool     `json:"require_identity"`
 		RequireConsent       *bool     `json:"require_consent"`
@@ -379,6 +380,9 @@ func (a *API) putProject(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.NetworkBodies != nil {
 		p.NetworkBodies = *in.NetworkBodies
+	}
+	if in.OtherSiteRequests != nil {
+		p.OtherSiteRequests = *in.OtherSiteRequests
 	}
 	if in.RecordingMode != nil {
 		p.RecordingMode = *in.RecordingMode

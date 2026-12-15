@@ -107,14 +107,14 @@ function RemoveProjectButton({ id }: { id: string }) {
 }
 
 type ProjectForm = UseFormReturn<ProjectFields, unknown, ProjectBody>;
-type ToggleField = "require_identity" | "require_consent" | "backend_session_header" | "mask_inputs" | "network_bodies";
+type ToggleField = "require_identity" | "require_consent" | "backend_session_header" | "mask_inputs" | "network_bodies" | "other_site_requests";
 
 /** Row titles, also used to say in the save bar what changed (`origin` and `path` are the text still in their boxes). */
 const titles = {
   name: "Project name", origins: "Allowed websites", origin: "Allowed websites", sample_rate: "Record rate", recording_mode: "Capture mode",
   path_prefixes: "Page paths", path: "Page paths", require_identity: "Require an identified user", require_consent: "Require recording consent",
   backend_session_header: "Send a session ID header to the site’s backend", mask_inputs: "Mask input values",
-  network_bodies: "Save text request and response bodies",
+  network_bodies: "Save text request and response bodies", other_site_requests: "Record requests to other sites",
 } satisfies Record<keyof ProjectFields, string>;
 
 /**
@@ -195,6 +195,7 @@ function ProjectEditor({ project, ingest, sessions, onCreated, children }: {
           {toggle("require_identity", <>Only record after <code>webrerun.identify()</code> is called.</>)}
           {toggle("require_consent", "Wait for your site to signal the visitor agreed to be recorded.")}
           {toggle("backend_session_header", "Lets your server logs link back to the replay.")}
+          {toggle("other_site_requests", "Off: requests to other websites, like analytics and ad trackers, are not recorded, so their failures do not show as yours. Requests to your own site and its subdomains are always recorded.")}
         </SettingGroup>
         <SettingGroup title="Privacy">
           {toggle("mask_inputs", "Typed text is replaced with ••• before it is sent.")}

@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="en" class="dark"><head><meta charset="utf-8"><title>WebRerun — Skip other sites' requests (mockup 35)</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0a;--card:#161616;--fg:#f5f5f5;--muted:#a1a1a1;--line:rgb(255 255 255/.08);--primary:#3b82f6}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--fg);font:14px/1.45 "Google Sans Flex",system-ui,sans-serif;padding:40px}
+h1{font-size:22px;font-weight:600}header p,section>p{color:var(--muted);max-width:900px;margin-top:6px;font-size:13.5px}
+section{margin-top:28px}section>h2{font-size:16px;font-weight:600}
+.card{width:860px;margin-top:12px;background:var(--card);border-radius:16px;padding:6px 22px}
+.gt{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:14px 0 6px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:14px 0;border-top:1px solid var(--line)}
+.row b{font-weight:500;font-size:14px;display:block}.row small{color:var(--muted);font-size:12.5px;display:block;max-width:600px;margin-top:2px}
+.row.new{box-shadow:inset 3px 0 0 var(--primary);margin:0 -22px;padding:14px 22px;background:rgb(59 130 246/.05)}
+code{font-family:"Google Sans Code",monospace;font-size:12px}
+.sw{width:36px;height:20px;border-radius:99px;background:#3a3a3a;position:relative;flex:none}.sw i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:99px;background:#fff}
+.sw.on{background:var(--primary)}.sw.on i{left:18px}
+.net{width:860px;margin-top:12px;background:var(--card);border-radius:16px;overflow:hidden;font-size:13px}
+.nh{padding:10px 18px;color:var(--muted);border-bottom:1px solid var(--line)}.nh b{color:var(--fg)}.red{color:#f87171!important}
+.nr{display:flex;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);font-family:"Google Sans Code",monospace;font-size:12.5px}.nr>span:last-child{margin-left:auto}
+.m{color:var(--muted);width:40px}.ok{color:#4ade80}.gone{opacity:.35;text-decoration:line-through}
+</style></head><body>
+<header><h1>Skip other sites' requests · mockup 35</h1><p>One switch in Projects → Settings → Recording. It is off for every project, new and existing. "Other site" means a different website than the page: on <code>ccbot.app</code>, a request to <code>api.ccbot.app</code> is yours, a request to <code>analytics.google.com</code> is not. Sample data is made up.</p></header>
+<section><h2>Projects → Settings → Recording</h2><p>The new row (marked blue here only) sits at the end of the Recording group.</p><div class="card"><div class="gt">Recording</div><div class="row"><div><b>Require an identified user</b><small>Only record after <code>webrerun.identify()</code> is called.</small></div><span class="sw"><i></i></span></div><div class="row"><div><b>Require recording consent</b><small>Wait for your site to signal the visitor agreed to be recorded.</small></div><span class="sw"><i></i></span></div><div class="row"><div><b>Send a session ID header to the site’s backend</b><small>Lets your server logs link back to the replay.</small></div><span class="sw on"><i></i></span></div><div class="row new"><div><b>Record requests to other sites</b><small>Off: requests to other websites, like analytics and ad trackers, are not recorded, so their failures do not show as yours. Requests to your own site and its subdomains are always recorded.</small></div><span class="sw"><i></i></span></div></div></section>
+<section><h2>Effect on a replay's Network tab</h2><p>With the switch off, the Google Analytics request is never recorded: no red marker, no count, no row. (The struck-out row is shown here only to explain; it will not appear.)</p><div class="net"><div class="nh">Network · <b>14</b> requests · <b class="red">0</b> failed</div>
+<div class="nr"><span class="m">GET</span>api.ccbot.app/guilds/1569…<span class="ok">200</span></div>
+<div class="nr"><span class="m">POST</span>ccbot.app/api/command<span class="ok">200</span></div>
+<div class="nr gone"><span class="m">POST</span>region1.analytics.google.com/g/collect<span>not recorded</span></div></div></section>
+</body></html>

@@ -328,6 +328,13 @@ func (w *Writer) acceptPrepared(batch incomingBatch, now time.Time, settings kv.
 				meta.Network[i].RequestBody, meta.Network[i].ResponseBody = "", ""
 			}
 		}
+		if !ok || !projectSettings.OtherSiteRequests {
+			pages := append([]string{meta.URL}, projectSettings.Origins...)
+			for _, page := range meta.Pages {
+				pages = append(pages, page.URL)
+			}
+			meta.Network = model.OwnRequests(meta.Network, pages...)
+		}
 	}
 	if s.blockedSet && seq > s.blocked {
 		_ = msg.NakWithDelay(2 * time.Second)

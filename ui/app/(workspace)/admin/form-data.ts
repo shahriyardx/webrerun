@@ -75,6 +75,7 @@ export const projectSchema = z.object({
   path: z.string().refine((text) => words(text).every(isPathPrefix), "Paths begin with / and have no query or fragment."),
   mask_inputs: z.boolean(),
   network_bodies: z.boolean(),
+  other_site_requests: z.boolean(),
   require_identity: z.boolean(),
   require_consent: z.boolean(),
   backend_session_header: z.boolean(),
@@ -95,6 +96,7 @@ export function projectFields(project?: Partial<ProjectBody>): ProjectFields {
     name: project?.name ?? "", origins: project?.origins ?? [], origin: "", sample_rate: project?.sample_rate ?? 100,
     recording_mode: project?.recording_mode ?? "all", path_prefixes: project?.path_prefixes ?? [], path: "",
     mask_inputs: project?.mask_inputs ?? true, network_bodies: project?.network_bodies ?? false,
+    other_site_requests: project?.other_site_requests ?? false,
     require_identity: project?.require_identity ?? false, require_consent: project?.require_consent ?? false,
     backend_session_header: project?.backend_session_header ?? false,
   };

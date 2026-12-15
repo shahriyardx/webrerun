@@ -15,6 +15,7 @@ import { Avatar } from "./avatar";
 import { ReplayWorkspace } from "./replay";
 import type { ReplayNote } from "./replay-notes";
 import { DeleteSession } from "./delete";
+import { UserSessions } from "./user-sessions";
 
 /** One row of the Details popover: a label on the left, the value on the right. */
 function Detail({ label, mono, children }: { label: string; mono?: boolean; children: ReactNode }) {
@@ -68,7 +69,7 @@ function Replay({ project, sid }: { project: string; sid: string }) {
   const details = (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Session details" className="shrink-0 text-muted-foreground"><Info /></Button>
+        <Button variant="ghost" size="icon-sm" aria-label="Session details" className="-my-1 size-6 shrink-0 text-muted-foreground max-sm:size-8 [&_svg]:size-[15px]!"><Info /></Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[300px] p-1.5">
         <dl aria-label="Session details">
@@ -101,7 +102,7 @@ function Replay({ project, sid }: { project: string; sid: string }) {
           <h1 className="truncate text-[21px] leading-[1.2] font-semibold tracking-[-0.02em] max-sm:text-[19px]">{title}</h1>
           {session.live && <Badge variant="success" className="shrink-0 gap-1.5"><span className="size-1.5 animate-pulse rounded-full bg-current" />Live</Badge>}
         </div>
-        <div className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
           {line.map((item, index) => (
             <Fragment key={index}>
               {index > 0 && <i className="size-[3px] shrink-0 rounded-full bg-current opacity-55" aria-hidden />}
@@ -115,10 +116,13 @@ function Replay({ project, sid }: { project: string; sid: string }) {
   );
 
   return (
+    <>
     <ReplayWorkspace key={path} url={root + "/events"} startedAt={session.started_at} duration={session.last_seen - session.started_at}
       initialTime={initialTime} logs={logs} network={network} pages={pages} signals={signals}
       heading={heading}
       actions={(user.role === "owner" || user.role === "admin") && <DeleteSession project={project} sid={sid} live={session.live} />}
       notes={{ project, sid, entries: notes, canWrite: user.role !== "viewer" }} />
+    <UserSessions key={"others:" + path} session={session} />
+    </>
   );
 }

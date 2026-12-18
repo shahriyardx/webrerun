@@ -10,6 +10,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { avatarColor, dateTime, duration } from "@/lib/format";
 import { sessionQuery, type SessionFilters } from "@/lib/filters";
 import { sessionPath, type Session, type SessionPage } from "@/lib/models";
+import { visitFromFilters, visitParam, type Visit } from "@/lib/visit";
 import { loadMore } from "./actions";
 
 export const deviceIcons: Record<string, typeof Monitor> = { mobile: Smartphone, tablet: Tablet, bot: Bot };
@@ -50,8 +51,9 @@ export function LiveBadge({ children = "Live" }: { children?: ReactNode }) {
   return <Badge variant="success" className="gap-1.5"><Dot />{children}</Badge>;
 }
 
-function Row({ session }: { session: Session }) {
-  const href = "/sessions/" + sessionPath(session.project_id, session.session_id);
+/** With a Visited URL search, the replay opens at the first visit to that page. */
+function Row({ session, visit }: { session: Session; visit: Visit | null }) {
+  const href = "/sessions/" + sessionPath(session.project_id, session.session_id) + (visit ? "?visit=" + encodeURIComponent(visitParam(visit)) : "");
   const person = who(session);
   const length = session.last_seen - session.started_at;
   const color = avatarColor(session.user_id || session.email || session.name);
@@ -165,6 +167,7 @@ export function SessionTable({
   if (!page.sessions.length && !preview) return <div className="empty-state"><h2>No matching recordings</h2><p>New recordings will appear here as they arrive. Try a wider date range or clear filters.</p></div>;
 
   const query = sessionQuery(filters);
+  const visit = visitFromFilters(filters);
   const th = "border-y border-foreground/7 bg-surface-box px-3.5 py-2.5 text-left text-[12.5px] font-medium whitespace-nowrap text-muted-foreground dark:bg-[oklch(0.19_0_0)]";
   return (
     <section className="animate-in overflow-hidden rounded-card bg-surface shadow-(--hairline) delay-75 duration-500 fade-in-0 slide-in-from-bottom-[6px]" aria-label="Recordings">
@@ -184,7 +187,7 @@ export function SessionTable({
               </tr>
             </thead>
             <tbody className="max-sm:block">
-              {page.sessions.map((session) => <Row key={session.project_id + "/" + session.session_id + "/" + session.started_at} session={session} />)}
+              {page.sessions.map((session) => <Row key={session.project_id + "/" + session.session_id + "/" + session.started_at} session={session} visit={visit} />)}
             </tbody>
           </table>
         </div> :

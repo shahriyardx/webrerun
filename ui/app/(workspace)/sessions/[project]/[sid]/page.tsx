@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Loading, NotFound, PageError } from "@/components/page-state";
 import { dateTime, duration } from "@/lib/format";
+import { parseVisit, visitOffset } from "@/lib/visit";
 import { validSession, type Log, type NetworkRequest, type PageView, type Session, type Signal } from "@/lib/models";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,8 @@ function Replay({ project, sid }: { project: string; sid: string }) {
   };
   // The start time comes from the link once; later ?t= changes come from the player itself.
   const [startAt] = useState(() => query.get("t"));
+  // From a Visited URL search: open where that page was first visited, unless ?t= says otherwise.
+  const [visit] = useState(() => parseVisit(query.get("visit")));
   const failed = Object.values(loaded).find((part) => part.error)?.error;
   if (failed?.status === 404) return <NotFound />;
   if (failed) return <PageError message={failed.message} />;
@@ -55,7 +58,8 @@ function Replay({ project, sid }: { project: string; sid: string }) {
   if (!session || Object.values(loaded).some((part) => part.loading)) return <Loading shape="replay" />;
   const [logs, network, pages, signals, notes] = [loaded.logs.data ?? [], loaded.network.data ?? [], loaded.pages.data ?? [],
     loaded.signals.data ?? [], loaded.notes.data ?? []];
-  const parsedTime = startAt === null ? 0 : Number(startAt);
+  const visited = startAt === null && visit ? visitOffset(visit, pages, session.started_at) : null;
+  const parsedTime = visited ?? (startAt === null ? 0 : Number(startAt));
   const initialTime = Number.isFinite(parsedTime) ? Math.max(0, parsedTime) : 0;
   const title = session.name || session.email || session.user_id || "Anonymous session";
   // Mockup 32, option A: the header keeps who and on what; everything else is in Details.

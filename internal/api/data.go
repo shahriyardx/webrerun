@@ -44,7 +44,7 @@ func (d *Data) routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/sessions/{project}/{sid}", projectOnly("project", true, d.removeSession))
 	mux.HandleFunc("GET /api/sessions/{project}/{sid}/events", projectOnly("project", false, d.events))
 	mux.HandleFunc("GET /api/sessions/{project}/{sid}/logs", projectOnly("project", false, d.details("logs", "level, msg AS message", func() any { return new([]model.Log) })))
-	mux.HandleFunc("GET /api/sessions/{project}/{sid}/network", projectOnly("project", false, d.details("network", "method, url, status, duration, size, error, request_body, response_body", func() any { return new([]model.Request) })))
+	mux.HandleFunc("GET /api/sessions/{project}/{sid}/network", projectOnly("project", false, d.network))
 	mux.HandleFunc("GET /api/sessions/{project}/{sid}/pages", projectOnly("project", false, d.details("pageviews", "url, title", func() any { return new([]model.Page) })))
 	mux.HandleFunc("GET /api/sessions/{project}/{sid}/signals", projectOnly("project", false, d.signals))
 	mux.HandleFunc("GET /api/sessions/{project}/{sid}/timeline", projectOnly("project", false, d.timeline))
@@ -95,6 +95,9 @@ const sessionBase = `SELECT project_id, session_id, started_at_ms AS started_at,
 const groupSessions = ` GROUP BY project_id, started_at, session_id)`
 const sessionOrder = ` ORDER BY started_at DESC, session_id DESC`
 const sessionKey = `project_id = {project:String} AND session_id = {sid:String}`
+// maxSessionOffset bounds offsets into a session (one year), so they cannot overflow a date.
+const maxSessionOffset = 365 * 24 * 3600 * 1000
+
 const fromMS = `fromUnixTimestamp64Milli({from:Int64}, 'UTC')`
 const toMS = `fromUnixTimestamp64Milli({to:Int64}, 'UTC')`
 
@@ -295,6 +298,71 @@ func (d *Data) details(table, columns string, out func() any) http.HandlerFunc {
 		}
 		httpx.JSON(w, 200, rows)
 	}
+}
+
+const networkSQL = "SELECT toUnixTimestamp64Milli(network.ts) AS ts, method, url, status, duration, size, error, request_body, response_body FROM network WHERE " + sessionKey
+
+// network lists a session's requests. Optional filters: url (part of the
+// address, any case), failed=true (no answer, or status 400 and up), and
+// from_ms / until_ms, in milliseconds from the session start.
+func (d *Data) network(w http.ResponseWriter, r *http.Request) {
+	project, sid := r.PathValue("project"), r.PathValue("sid")
+	p, err := sessionParams(project, sid)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	q, where := r.URL.Query(), ""
+	if part := strings.TrimSpace(q.Get("url")); part != "" {
+		if len(part) > 512 {
+			reply(w, fault{400, "filter is too long"})
+			return
+		}
+		where += ` AND positionCaseInsensitiveUTF8(url, {url:String}) > 0`
+		p["url"] = part
+	}
+	switch q.Get("failed") {
+	case "", "false":
+	case "true":
+		where += ` AND (status = 0 OR status >= 400)`
+	default:
+		reply(w, fault{400, "failed must be true or false"})
+		return
+	}
+	offsets := map[string]int64{}
+	for _, name := range []string{"from_ms", "until_ms"} {
+		raw := q.Get(name)
+		if raw == "" {
+			continue
+		}
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n < 0 || n > maxSessionOffset {
+			reply(w, fault{400, name + " must be a number of milliseconds from the session start"})
+			return
+		}
+		offsets[name] = n
+	}
+	if len(offsets) > 0 {
+		s, err := d.lookup(r.Context(), project, sid)
+		if err != nil {
+			reply(w, err)
+			return
+		}
+		if n, ok := offsets["from_ms"]; ok {
+			where += ` AND network.ts >= ` + fromMS
+			p["from"] = ch.Millis(s.StartedAt + n)
+		}
+		if n, ok := offsets["until_ms"]; ok {
+			where += ` AND network.ts <= ` + toMS
+			p["to"] = ch.Millis(s.StartedAt + n)
+		}
+	}
+	rows := []model.Request{}
+	if err := d.index.Query(r.Context(), networkSQL+where+" ORDER BY network.ts LIMIT 25000", p, &rows); err != nil {
+		reply(w, err)
+		return
+	}
+	httpx.JSON(w, 200, rows)
 }
 
 func (d *Data) deleteSession(ctx context.Context, s Session) error {

@@ -232,9 +232,12 @@ func TestSourceMapUsesExactCompiledURL(t *testing.T) {
 	logs := []model.Log{
 		{Level: "error", Message: "TypeError\n  at fn (" + script + ":1:1)"},
 		{Level: "error", Message: "TypeError\n  at fn (https://example.test/assets/index.js?v=1:1:1)"},
+		// Firefox and Safari frames, after the message line.
+		{Level: "error", Message: "TypeError: cart failed\nfn@" + script + ":1:1"},
 	}
 	(&Data{blobs: b}).applySourceMaps(t.Context(), project, logs)
-	if !strings.Contains(logs[0].MappedMessage, "src/main.ts:5:3") || logs[1].MappedMessage != "" {
+	if !strings.Contains(logs[0].MappedMessage, "src/main.ts:5:3") || logs[1].MappedMessage != "" ||
+		!strings.HasPrefix(logs[2].MappedMessage, "TypeError: cart failed\n") || !strings.Contains(logs[2].MappedMessage, "src/main.ts:5:3") {
 		t.Fatalf("mapped logs: %+v", logs)
 	}
 }

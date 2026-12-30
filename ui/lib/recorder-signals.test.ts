@@ -8,7 +8,7 @@ const origin = "https://example.test";
 
 type Signal = { kind: string; ts: number; page_ts?: number; url?: string; name?: string; value?: number; properties?: Record<string, unknown>;
   x?: number; y?: number; selector?: string; tag?: string };
-type Metadata = { pages: { ts: number; url: string }[]; signals?: Signal[]; consent?: boolean; capture_trigger?: boolean };
+type Metadata = { pages: { ts: number; url: string }[]; logs?: { level: string; message: string }[]; signals?: Signal[]; consent?: boolean; capture_trigger?: boolean };
 type Metric = { name: "LCP" | "CLS" | "INP"; value: number; navigationType: string; navigationURL?: string; navigationStartTime?: number };
 
 function fixture(sampleRate = 100, rules = {}) {
@@ -50,7 +50,7 @@ function fixture(sampleRate = 100, rules = {}) {
       }
       return new Response(null, { status: 202 });
     },
-    Blob, CompressionStream, Response, Request, Headers, TextDecoder, URL, URLSearchParams, crypto, queueMicrotask,
+    Blob, CompressionStream, Error, Response, Request, Headers, TextDecoder, URL, URLSearchParams, crypto, queueMicrotask,
     Date: class extends Date { static now() { return now; } },
     performance: { now: () => now - start },
     console: { error: (...args: unknown[]) => void args }, navigator: {}, localStorage: storage, sessionStorage: storage,
@@ -89,6 +89,7 @@ function fixture(sampleRate = 100, rules = {}) {
         if (task.at <= now) { timers.delete(id); task.callback(); }
       }
     },
+    emit: (name: string, event: object) => listeners.get(name)?.(event),
     report: (metric: Metric) => reports.get(metric.name)?.(metric),
   };
 }
@@ -277,4 +278,28 @@ test("backend correlation preserves headers and scopes the session ID to the sit
   expect(tab.requests[0].headers.get("X-WebRerun-Session-ID")).toMatch(/^[a-f0-9]{32}$/);
   expect(tab.requests[0].headers.get("X-App")).toBe("current");
   expect(tab.requests[1].headers.has("X-WebRerun-Session-ID")).toBe(false);
+});
+
+const frame = "https://example.test/app.js:1:2096";
+function browserError(name: string, message: string, stack: string | undefined) {
+  return Object.assign(new Error(message), { name, stack });
+}
+
+test.each([
+  ["Chrome", browserError("TypeError", "cart failed", "TypeError: cart failed\n    at a (" + frame + ")"), "TypeError: cart failed\n    at a (" + frame + ")"],
+  ["Chrome, name set after creation", browserError("TRPCClientError", "cart failed", "Error: cart failed\n    at a (" + frame + ")"), "TRPCClientError: cart failed\n    at a (" + frame + ")"],
+  ["Chrome, no frames", browserError("TRPCClientError", "cart failed", "Error: cart failed"), "TRPCClientError: cart failed"],
+  ["Firefox", browserError("TypeError", "cart failed", "a@" + frame + "\nb@" + frame + "\n"), "TypeError: cart failed\na@" + frame + "\nb@" + frame],
+  ["Safari", browserError("TypeError", "cart failed", "a@" + frame + "\nglobal code@" + frame), "TypeError: cart failed\na@" + frame + "\nglobal code@" + frame],
+  ["no message", browserError("Error", "", "a@" + frame), "Error\na@" + frame],
+  ["no stack", browserError("RangeError", "too big", undefined), "RangeError: too big"],
+])("errors keep their name and message once, then the stack: %s", async (_browser, error, expected) => {
+  const tab = fixture();
+  await tab.start();
+  tab.context.console.error("save failed:", error);
+  tab.emit("error", { error, message: "ignored" });
+  tab.emit("unhandledrejection", { reason: error });
+  tab.flush();
+  await expect.poll(() => tab.sent.length).toBe(1);
+  expect(tab.sent[0].logs?.map((log) => log.message)).toEqual(["save failed: " + expected, expected, expected]);
 });

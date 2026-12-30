@@ -590,8 +590,23 @@
     deadClick = { observer, timer };
   }
 
+  // "Name: message", then the frames. Chrome's stack already starts with that line (with the name the
+  // error had when it was created); Firefox and Safari stacks hold only the frames.
+  function describeError(error) {
+    const name = text(error.name, 200) || "Error";
+    const message = text(error.message, 2000);
+    const title = message ? name + ": " + message : name;
+    const stack = text(error.stack, 20000).trim();
+    if (stack.startsWith(title)) return stack.slice(0, 2000);
+    const chromeFrames = stack.search(/^\s+at /m);
+    let frames = stack;
+    if (chromeFrames >= 0) frames = stack.slice(chromeFrames).replace(/^\n+/, "");
+    else if (message && stack.endsWith(message)) frames = ""; // Chrome, no frames.
+    return (frames ? title + "\n" + frames : title).slice(0, 2000);
+  }
+
   function describe(value, depth = 0) {
-    if (value instanceof Error) return text(value.stack || value.message, 2000);
+    if (value instanceof Error) return describeError(value);
     if (value === null || value === undefined) return String(value);
     if (typeof value === "symbol" || typeof value === "function") return typeof value;
     if (typeof value !== "object") return text(value, 2000);
